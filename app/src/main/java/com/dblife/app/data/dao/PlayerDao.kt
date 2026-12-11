@@ -22,4 +22,34 @@ interface PlayerDao {
     /** Suma monedas al jugador de forma atómica (usar dentro de una transacción). */
     @Query("UPDATE player_state SET coins = coins + :amount WHERE id = :id")
     suspend fun addCoins(id: Int, amount: Int): Int
+
+    /**
+     * Gasta monedas solo si hay saldo y el jugador tiene vidas (mercado
+     * cerrado a 0 vidas). Devuelve las filas afectadas: 0 = no gastó nada.
+     * Usar dentro de una transacción.
+     */
+    @Query(
+        "UPDATE player_state SET coins = coins - :price " +
+            "WHERE id = :id AND coins >= :price AND lives > 0",
+    )
+    suspend fun spendCoins(id: Int, price: Int): Int
+
+    /** Quita 1 vida sin bajar de 0 (usar dentro de una transacción). */
+    @Query(
+        "UPDATE player_state SET lives = CASE WHEN lives > 0 THEN lives - 1 ELSE 0 END " +
+            "WHERE id = :id",
+    )
+    suspend fun loseLife(id: Int): Int
+
+    /** Suma 1 vida sin superar el máximo (usar dentro de una transacción). */
+    @Query("UPDATE player_state SET lives = MIN(lives + 1, :maxLives) WHERE id = :id")
+    suspend fun gainLife(id: Int, maxLives: Int): Int
+
+    /** Fija las vidas (resurrección) (usar dentro de una transacción). */
+    @Query("UPDATE player_state SET lives = :lives WHERE id = :id")
+    suspend fun setLives(id: Int, lives: Int): Int
+
+    /** Marca la configuración inicial como terminada (usar dentro de una transacción). */
+    @Query("UPDATE player_state SET setupCompleted = 1 WHERE id = :id")
+    suspend fun markSetupCompleted(id: Int): Int
 }

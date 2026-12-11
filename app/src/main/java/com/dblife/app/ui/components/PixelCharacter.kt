@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.dblife.app.ui.theme.LocalPixelBreathing
 import com.dblife.app.ui.theme.PixelColors
 import kotlinx.coroutines.delay
 
@@ -53,16 +54,22 @@ fun PixelCharacter(
     val jumpPx = with(density) { 18.dp.toPx() }
     val breathePx = with(density) { 3.dp.toPx() }
 
-    val infinite = rememberInfiniteTransition(label = "respirar")
-    val breathPhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "faseRespiracion",
-    )
+    // Sin respiración (tests / reducir movimiento) no se crea la transición
+    // infinita: su bucle de frames impediría sincronizar la UI en tests.
+    val breathPhase = if (LocalPixelBreathing.current) {
+        val infinite = rememberInfiniteTransition(label = "respirar")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "faseRespiracion",
+        ).value
+    } else {
+        0f
+    }
     // Respiración escalonada por píxeles: 0 → 1 → 2 → 1 → 0 pasos.
     val breathSteps = kotlin.math.round(breathPhase * 2f).toInt()
     val breathOffsetPx = -breathSteps * (breathePx / 2f)

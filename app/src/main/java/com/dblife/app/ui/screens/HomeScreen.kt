@@ -50,7 +50,12 @@ import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.MissionProgress
+import com.dblife.app.domain.PendingPunishment
 import com.dblife.app.domain.Player
+import com.dblife.app.domain.ResurrectionMission
+import com.dblife.app.domain.ShopCatalog
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelCharacter
 import com.dblife.app.ui.components.PixelCoin
@@ -71,6 +76,7 @@ import kotlin.math.sin
 @Composable
 fun HomeScreen(
     repository: GameRepository,
+    onOpenConfig: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val player by repository.player.collectAsStateWithLifecycle(
@@ -79,14 +85,49 @@ fun HomeScreen(
     val missions by repository.missions.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
+    val punishments by repository.punishments.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+    val punishmentDefs by repository.punishmentDefs.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+    val inventory by repository.inventory.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+    val resurrection by repository.resurrection.collectAsStateWithLifecycle(
+        initialValue = ResurrectionMission(
+            name = "Misión de resurrección",
+            iconKey = "heart",
+            targetQty = 1,
+            verifyType = com.dblife.app.domain.VerifyType.MANUAL,
+            currentQty = 0,
+        ),
+    )
+    val shieldQty = inventory.firstOrNull { it.itemKey == ShopCatalog.SHIELD }?.quantity ?: 0
 
     val scope = rememberCoroutineScope()
     var showNewMission by rememberSaveable { mutableStateOf(false) }
     var pendingMissionId by remember { mutableStateOf<Long?>(null) }
+    var pendingPunishmentId by remember { mutableStateOf<Long?>(null) }
+    var pendingResurrection by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var infoMessage by remember { mutableStateOf<String?>(null) }
     var celebrateKey by remember { mutableIntStateOf(0) }
     var rewardCoins by remember { mutableStateOf<Int?>(null) }
     var rewardKey by remember { mutableIntStateOf(0) }
+
+    // Al abrir Inicio se liquidan los periodos vencidos (idempotente en el
+    // repositorio). Los errores se muestran tal cual, sin genérico.
+    LaunchedEffect(Unit) {
+        try {
+            repository.settleElapsedPeriods()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errorMessage = e.message?.takeIf { it.isNotBlank() }
+                ?: "No se pudieron liquidar los periodos vencidos."
+        }
+    }
 
     fun addProgress(missionId: Long, delta: Int) {
         if (pendingMissionId != null || delta <= 0) return
@@ -105,9 +146,80 @@ fun HomeScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorMessage = "No se pudo guardar el progreso. Inténtalo de nuevo."
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo guardar el progreso. Inténtalo de nuevo."
             } finally {
                 pendingMissionId = null
+            }
+        }
+    }
+
+    fun completePunishment(punishmentId: Long) {
+        if (pendingPunishmentId != null) return
+        pendingPunishmentId = punishmentId
+        scope.launch {
+            try {
+                val done = repository.completePunishment(punishmentId)
+                errorMessage = null
+                infoMessage = if (done) {
+                    "Castigo cumplido."
+                } else {
+                    "Ese castigo ya no está pendiente."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo cumplir el castigo. Inténtalo de nuevo."
+            } finally {
+                pendingPunishmentId = null
+            }
+        }
+    }
+
+    fun annulPunishmentWithShield(punishmentId: Long) {
+        if (pendingPunishmentId != null) return
+        pendingPunishmentId = punishmentId
+        scope.launch {
+            try {
+                val done = repository.useShieldOnPunishment(punishmentId)
+                errorMessage = null
+                infoMessage = if (done) {
+                    "Castigo anulado con escudo."
+                } else {
+                    "No se pudo anular el castigo con escudo."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo anular el castigo con escudo."
+            } finally {
+                pendingPunishmentId = null
+            }
+        }
+    }
+
+    fun addResurrection(delta: Int) {
+        if (pendingResurrection || delta <= 0) return
+        pendingResurrection = true
+        scope.launch {
+            try {
+                val outcome = repository.addResurrectionProgress(delta)
+                errorMessage = null
+                if (outcome.justCompleted) {
+                    celebrateKey++
+                    infoMessage = "¡Has resucitado con ${GameConfig.reviveLives} vidas!"
+                } else {
+                    infoMessage = "Progreso de resurrección actualizado: ${outcome.newQty}."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo actualizar la misión de resurrección."
+            } finally {
+                pendingResurrection = false
             }
         }
     }
@@ -154,6 +266,23 @@ fun HomeScreen(
             }
         }
 
+        // Configuración se abre desde Inicio (sin 4ª pestaña) y está siempre visible.
+        Button(
+            onClick = onOpenConfig,
+            shape = RectangleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = PixelColors.WoodMid,
+                contentColor = PixelColors.Cream,
+            ),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .height(48.dp),
+        ) {
+            Text(text = "Configuración", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+
         if (errorMessage != null) {
             Surface(
                 color = PixelColors.Cream,
@@ -172,7 +301,25 @@ fun HomeScreen(
             }
         }
 
-        if (missions.isEmpty()) {
+        if (infoMessage != null) {
+            Surface(
+                color = PixelColors.Cream,
+                border = BorderStroke(2.dp, PixelColors.GreenDark),
+                shape = RectangleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = infoMessage.orEmpty(),
+                    fontSize = 14.sp,
+                    color = PixelColors.GreenDark,
+                    modifier = Modifier.padding(10.dp),
+                )
+            }
+        }
+
+        if (missions.isEmpty() && punishments.isEmpty() && player.lives > 0) {
             EmptyMissions(
                 onCreateMission = { showNewMission = true },
                 modifier = Modifier
@@ -197,6 +344,53 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // Resurrección: solo con 0 vidas (los mercados están cerrados).
+                if (player.lives == 0) {
+                    item(key = "resurrection") {
+                        ResurrectionCard(
+                            resurrection = resurrection,
+                            busy = pendingResurrection,
+                            onAddOne = { addResurrection(1) },
+                            onComplete = {
+                                // Mínimo 1: si el objetivo ya se alcanzó al bajarlo
+                                // en Configuración, este toque llama al repositorio
+                                // y resucita (corrección B1), no se queda sin salida.
+                                val remaining = (resurrection.targetQty - resurrection.currentQty)
+                                    .coerceAtLeast(1)
+                                addResurrection(remaining)
+                            },
+                        )
+                    }
+                }
+
+                // Castigos pendientes generados por periodos fallidos.
+                if (punishments.isNotEmpty()) {
+                    item(key = "punishments-header") {
+                        SectionHeader(label = "Castigos pendientes")
+                    }
+                    items(
+                        items = punishments,
+                        key = { "punishment-${it.id}" },
+                    ) { punishment ->
+                        PunishmentCard(
+                            punishment = punishment,
+                            showShieldButton = shieldQty > 0,
+                            busy = pendingPunishmentId != null,
+                            onComplete = { completePunishment(punishment.id) },
+                            onAnnulWithShield = { annulPunishmentWithShield(punishment.id) },
+                        )
+                    }
+                }
+
+                if (missions.isEmpty()) {
+                    item(key = "empty-missions") {
+                        EmptyMissions(
+                            onCreateMission = { showNewMission = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
                 orderedFrequencies.forEach { frequency ->
                     val sectionMissions = grouped[frequency].orEmpty()
                     if (sectionMissions.isNotEmpty()) {
@@ -230,8 +424,22 @@ fun HomeScreen(
     if (showNewMission) {
         NewMissionDialog(
             onDismiss = { showNewMission = false },
-            onCreate = { name, iconKey, frequency, targetQty ->
-                repository.createMission(name, iconKey, frequency, targetQty)
+            punishmentDefs = punishmentDefs,
+            onCreate = { name, iconKey, frequency, targetQty, punishmentId ->
+                repository.createMission(name, iconKey, frequency, targetQty, punishmentId)
+            },
+            onSavedCreated = { result ->
+                if (result.scheduledTuesday) {
+                    infoMessage = "Misión programada: se aplicará el martes"
+                    errorMessage = null
+                } else {
+                    infoMessage = null
+                }
+            },
+            onError = { message ->
+                // El diálogo ya muestra el mensaje tal cual; se deja también
+                // en Inicio para que siga visible al cerrarlo.
+                errorMessage = message
             },
         )
     }
@@ -241,6 +449,187 @@ private fun sectionLabel(frequency: MissionFrequency): String = when (frequency)
     MissionFrequency.DAILY -> "Diarias"
     MissionFrequency.WEEKLY -> "Semanales"
     MissionFrequency.MONTHLY -> "Mensuales"
+}
+
+/** Frecuencia en español (minúscula) para las tarjetas de castigo. */
+internal fun frequencyLabelLower(frequency: MissionFrequency): String = when (frequency) {
+    MissionFrequency.DAILY -> "diaria"
+    MissionFrequency.WEEKLY -> "semanal"
+    MissionFrequency.MONTHLY -> "mensual"
+}
+
+/** «hasta el 12 de diciembre de 2026»: fin exclusivo menos un día, en español. */
+internal fun punishmentDeadlineLabel(punishment: PendingPunishment): String {
+    val lastDay = punishment.deadlineEndExclusive.minusDays(1)
+    val formatter = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es"))
+    return "hasta el ${lastDay.format(formatter)}"
+}
+
+@Composable
+private fun PunishmentCard(
+    punishment: PendingPunishment,
+    showShieldButton: Boolean,
+    busy: Boolean,
+    onComplete: () -> Unit,
+    onAnnulWithShield: () -> Unit,
+) {
+    Surface(
+        color = PixelColors.CardBg,
+        border = BorderStroke(3.dp, PixelColors.ErrorRed),
+        shape = RectangleShape,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = punishment.punishmentName,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = PixelColors.Ink,
+            )
+            Text(
+                text = "Misión: ${punishment.missionName}",
+                fontSize = 14.sp,
+                color = PixelColors.WoodDark,
+            )
+            Text(
+                text = "Frecuencia: ${frequencyLabelLower(punishment.sourceFrequency)}",
+                fontSize = 14.sp,
+                color = PixelColors.WoodDark,
+            )
+            Text(
+                text = punishmentDeadlineLabel(punishment),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = PixelColors.ErrorRed,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onComplete,
+                    enabled = !busy,
+                    shape = RectangleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PixelColors.GreenAction,
+                        contentColor = PixelColors.Cream,
+                        disabledContainerColor = PixelColors.DisabledBg,
+                        disabledContentColor = PixelColors.DisabledInk,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Text(text = "Cumplido", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                if (showShieldButton) {
+                    Button(
+                        onClick = onAnnulWithShield,
+                        enabled = !busy,
+                        shape = RectangleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PixelColors.GoldAction,
+                            contentColor = PixelColors.Ink,
+                            disabledContainerColor = PixelColors.DisabledBg,
+                            disabledContentColor = PixelColors.DisabledInk,
+                        ),
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .height(46.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = "Anular con escudo",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResurrectionCard(
+    resurrection: ResurrectionMission,
+    busy: Boolean,
+    onAddOne: () -> Unit,
+    onComplete: () -> Unit,
+) {
+    Surface(
+        color = PixelColors.Cream,
+        border = BorderStroke(3.dp, PixelColors.WoodDark),
+        shape = RectangleShape,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = resurrection.name,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                color = PixelColors.Ink,
+            )
+            Text(
+                text = "Progreso: ${resurrection.currentQty} de ${resurrection.targetQty}",
+                fontSize = 14.sp,
+                color = PixelColors.WoodDark,
+            )
+            PixelProgressBar(
+                currentQty = resurrection.currentQty,
+                targetQty = resurrection.targetQty,
+                completed = resurrection.completed,
+            )
+            Text(
+                text = "Los mercados están cerrados hasta que resucites.",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = PixelColors.ErrorRed,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onAddOne,
+                    enabled = !busy,
+                    shape = RectangleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PixelColors.WoodMid,
+                        contentColor = PixelColors.Cream,
+                        disabledContainerColor = PixelColors.DisabledBg,
+                        disabledContentColor = PixelColors.DisabledInk,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Text(text = "+1", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = onComplete,
+                    enabled = !busy,
+                    shape = RectangleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PixelColors.GoldAction,
+                        contentColor = PixelColors.Ink,
+                        disabledContainerColor = PixelColors.DisabledBg,
+                        disabledContentColor = PixelColors.DisabledInk,
+                    ),
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .height(46.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Text(text = "Completar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
 }
 
 @Composable

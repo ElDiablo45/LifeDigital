@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.dblife.app.core.Clock
 import com.dblife.app.core.SystemClock
 import com.dblife.app.data.db.AppDatabase
+import com.dblife.app.data.db.MIGRATION_1_2
 import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.GameRepository
 
@@ -24,7 +25,8 @@ class AppContainer private constructor(
                 context.applicationContext,
                 AppDatabase::class.java,
                 DATABASE_NAME,
-            ).build()
+            ).addMigrations(MIGRATION_1_2)
+                .build()
             return AppContainer(RoomGameRepository(database, clock))
         }
 

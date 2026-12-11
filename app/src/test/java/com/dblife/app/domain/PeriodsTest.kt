@@ -72,6 +72,143 @@ class PeriodsTest {
     }
 
     @Test
+    fun `periodEndExclusive es el primer dia del siguiente periodo`() {
+        val lunes = LocalDate.of(2026, 12, 7)
+        assertEquals(
+            LocalDate.of(2026, 12, 8),
+            Periods.periodEndExclusive(lunes, MissionFrequency.DAILY),
+        )
+        assertEquals(
+            LocalDate.of(2026, 12, 14),
+            Periods.periodEndExclusive(lunes, MissionFrequency.WEEKLY),
+        )
+        assertEquals(
+            LocalDate.of(2027, 1, 1),
+            Periods.periodEndExclusive(LocalDate.of(2026, 12, 1), MissionFrequency.MONTHLY),
+        )
+        // Una fecha a mitad de periodo normaliza al mismo fin exclusivo.
+        assertEquals(
+            LocalDate.of(2026, 12, 14),
+            Periods.periodEndExclusive(LocalDate.of(2026, 12, 11), MissionFrequency.WEEKLY),
+        )
+        assertEquals(
+            LocalDate.of(2027, 1, 1),
+            Periods.periodEndExclusive(LocalDate.of(2026, 12, 11), MissionFrequency.MONTHLY),
+        )
+    }
+
+    @Test
+    fun `deadlineEndExclusive suma la gracia al fin del periodo`() {
+        // Diaria del lunes: gracia el martes; exclusivo el miércoles.
+        assertEquals(
+            LocalDate.of(2026, 12, 9),
+            Periods.deadlineEndExclusive(LocalDate.of(2026, 12, 7), MissionFrequency.DAILY),
+        )
+        // Semanal que cierra el domingo 13: gracia hasta el domingo 20; exclusivo el lunes 21.
+        assertEquals(
+            LocalDate.of(2026, 12, 21),
+            Periods.deadlineEndExclusive(LocalDate.of(2026, 12, 7), MissionFrequency.WEEKLY),
+        )
+        // Mensual que cierra el 31 de diciembre: 7 días de gracia con el séptimo
+        // día siendo el 7 de enero (23:59); exclusivo el 8 de enero.
+        assertEquals(
+            LocalDate.of(2027, 1, 8),
+            Periods.deadlineEndExclusive(LocalDate.of(2026, 12, 1), MissionFrequency.MONTHLY),
+        )
+    }
+
+    @Test
+    fun `completePeriodStarts de una mision creada hoy esta vacio`() {
+        val hoy = LocalDate.of(2026, 12, 11)
+        assertEquals(
+            emptyList<LocalDate>(),
+            Periods.completePeriodStarts(hoy, hoy, MissionFrequency.DAILY),
+        )
+        assertEquals(
+            emptyList<LocalDate>(),
+            Periods.completePeriodStarts(hoy, hoy, MissionFrequency.WEEKLY),
+        )
+        assertEquals(
+            emptyList<LocalDate>(),
+            Periods.completePeriodStarts(hoy, hoy, MissionFrequency.MONTHLY),
+        )
+    }
+
+    @Test
+    fun `completePeriodStarts lista los dias ya cerrados tras varios dias perdido`() {
+        // Creada el lunes 7; el jueves 10 están cerrados lunes, martes y miércoles.
+        assertEquals(
+            listOf(
+                LocalDate.of(2026, 12, 7),
+                LocalDate.of(2026, 12, 8),
+                LocalDate.of(2026, 12, 9),
+            ),
+            Periods.completePeriodStarts(
+                created = LocalDate.of(2026, 12, 7),
+                today = LocalDate.of(2026, 12, 10),
+                frequency = MissionFrequency.DAILY,
+            ),
+        )
+    }
+
+    @Test
+    fun `la semana en curso no se liquida hasta que cierra el domingo`() {
+        assertEquals(
+            emptyList<LocalDate>(),
+            Periods.completePeriodStarts(
+                created = LocalDate.of(2026, 12, 7),
+                today = LocalDate.of(2026, 12, 13),
+                frequency = MissionFrequency.WEEKLY,
+            ),
+        )
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 7)),
+            Periods.completePeriodStarts(
+                created = LocalDate.of(2026, 12, 7),
+                today = LocalDate.of(2026, 12, 14),
+                frequency = MissionFrequency.WEEKLY,
+            ),
+        )
+        // Varias semanas perdidas, y creada a mitad de semana.
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 14)),
+            Periods.completePeriodStarts(
+                created = LocalDate.of(2026, 12, 9),
+                today = LocalDate.of(2026, 12, 21),
+                frequency = MissionFrequency.WEEKLY,
+            ),
+        )
+    }
+
+    @Test
+    fun `completePeriodStarts cruza el cambio de mes`() {
+        assertEquals(
+            emptyList<LocalDate>(),
+            Periods.completePeriodStarts(
+                created = LocalDate.of(2026, 12, 11),
+                today = LocalDate.of(2026, 12, 31),
+                frequency = MissionFrequency.MONTHLY,
+            ),
+        )
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 1)),
+            Periods.completePeriodStarts(
+                created = LocalDate.of(2026, 12, 11),
+                today = LocalDate.of(2027, 1, 10),
+                frequency = MissionFrequency.MONTHLY,
+            ),
+        )
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 1)),
+            Periods.completePeriodStarts(
+                created = LocalDate.of(2026, 12, 1),
+                today = LocalDate.of(2027, 2, 1),
+                frequency = MissionFrequency.MONTHLY,
+            ),
+        )
+    }
+
+    @Test
     fun `periodStart devuelve el primer dia del periodo`() {
         val viernes = LocalDate.of(2026, 12, 11)
         assertEquals(viernes, Periods.periodStart(viernes, MissionFrequency.DAILY))
