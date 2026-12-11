@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.LifeDigital" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
