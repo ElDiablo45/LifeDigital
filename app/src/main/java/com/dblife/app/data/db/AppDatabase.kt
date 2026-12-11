@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dblife.app.data.dao.BlackCouponDao
 import com.dblife.app.data.dao.BlackItemDao
 import com.dblife.app.data.dao.BlackOfferDao
+import com.dblife.app.data.dao.CosmeticStateDao
 import com.dblife.app.data.dao.EffectStateDao
 import com.dblife.app.data.dao.InventoryDao
 import com.dblife.app.data.dao.MissionCompletionDao
@@ -22,6 +23,7 @@ import com.dblife.app.data.dao.TimerSessionDao
 import com.dblife.app.data.entity.BlackCouponEntity
 import com.dblife.app.data.entity.BlackItemDefEntity
 import com.dblife.app.data.entity.BlackOfferEntity
+import com.dblife.app.data.entity.CosmeticStateEntity
 import com.dblife.app.data.entity.EffectStateEntity
 import com.dblife.app.data.entity.InventoryItemEntity
 import com.dblife.app.data.entity.MissionCompletionEntity
@@ -36,7 +38,7 @@ import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
 import com.dblife.app.data.entity.TimerSessionEntity
 
-/** Base de datos Room (Fase 4: temporizador, salud y recordatorios, versión 5). */
+/** Base de datos Room (Fase 5: personalización cosmética, versión 6). */
 @Database(
     entities = [
         PlayerStateEntity::class,
@@ -55,8 +57,9 @@ import com.dblife.app.data.entity.TimerSessionEntity
         EffectStateEntity::class,
         TimerSessionEntity::class,
         ReminderEntity::class,
+        CosmeticStateEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -75,6 +78,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun effectStateDao(): EffectStateDao
     abstract fun timerSessionDao(): TimerSessionDao
     abstract fun reminderDao(): ReminderDao
+    abstract fun cosmeticStateDao(): CosmeticStateDao
 }
 
 /**
@@ -236,6 +240,23 @@ val MIGRATION_4_5: Migration = object : Migration(4, 5) {
             "CREATE TABLE IF NOT EXISTS `reminders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                 "`missionId` INTEGER, `timeMinutesOfDay` INTEGER NOT NULL, " +
                 "`enabled` INTEGER NOT NULL, `createdAtEpochMs` INTEGER NOT NULL)",
+        )
+    }
+}
+
+/**
+ * Migración explícita 5 → 6 (sin fallback destructivo: los datos de la
+ * Fase 4 se conservan). Crea vacía la tabla singleton `cosmetic_state` con
+ * el atuendo inicial `rogue` por defecto y sin accesorio. El CREATE TABLE
+ * reproduce exactamente el esquema que Room espera para la v6. La cadena
+ * completa queda 1 → 2 → 3 → 4 → 5 → 6.
+ */
+val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `cosmetic_state` (`id` INTEGER NOT NULL, " +
+                "`equippedClothes` TEXT NOT NULL DEFAULT 'rogue', " +
+                "`equippedAccessory` TEXT, PRIMARY KEY(`id`))",
         )
     }
 }

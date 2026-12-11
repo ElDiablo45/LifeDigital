@@ -14,6 +14,10 @@ interface MissionCompletionDao {
     @Query("SELECT * FROM mission_completions ORDER BY id ASC")
     fun observeCompletions(): Flow<List<MissionCompletionEntity>>
 
+    /** Todos los completados, para calendario y estadísticas (Fase 5). */
+    @Query("SELECT * FROM mission_completions ORDER BY missionId ASC, periodKey ASC")
+    suspend fun getCompletions(): List<MissionCompletionEntity>
+
     @Query("SELECT * FROM mission_completions WHERE missionId = :missionId AND periodKey = :periodKey")
     suspend fun getCompletion(missionId: Long, periodKey: String): MissionCompletionEntity?
 

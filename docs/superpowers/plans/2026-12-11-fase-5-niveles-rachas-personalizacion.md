@@ -46,7 +46,7 @@
 
 **Tests:** bonus (0→50 % por tramos, tope 50; recompensa diaria con racha 7 paga 11 y con racha 35 paga 15 en repo con FakeClock construyendo días perfectos), `buyCosmetic` (sin nivel no cobra, sin monedas no cobra, compra sube inventario una vez, repetir no duplica), `equipCosmetic` (no poseído false; outfit y accesorio cambian el estado; flower_pot equipable tras obtenerla por semilla o por inserción en test vía flujo semilla existente), `unequipAccessory`, calendario (mes con días perfectos/imperfectos/futuros/sin misiones), estadísticas puras (racha actual/mejor con huecos, semanal y mensual) + integración repo, migración 5→6 y cadena 1→6.
 
-- [ ] Tests en verde; sin tocar `ui/` ni `system/`.
+- [x] Tests en verde; sin tocar `ui/` ni `system/`. (131 tests: bonus de racha en el núcleo común, cosméticos con nivel, calendario/estadísticas y migración 5→6 verificados.)
 
 ### Task 2: UI Fase 5 (interfaz-pixel)
 

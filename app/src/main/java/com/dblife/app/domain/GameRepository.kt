@@ -1,6 +1,7 @@
 package com.dblife.app.domain
 
 import kotlinx.coroutines.flow.Flow
+import java.time.YearMonth
 
 /**
  * Contrato de juego que consume la UI.
@@ -365,4 +366,61 @@ interface GameRepository {
      * devuelve true). Un castigo que ya no está pendiente no se consume.
      */
     suspend fun consumePunishmentWarning(punishmentId: Long): Boolean
+
+    // ------------------------------------------------------------------
+    // Niveles, rachas, personalización, calendario y estadísticas (Fase 5)
+    // ------------------------------------------------------------------
+
+    /**
+     * Cosméticos equipados. Por defecto el atuendo inicial `rogue` sin
+     * accesorio. Desde la Fase 5 las recompensas en monedas al completar
+     * llevan el bonus de racha ([Levels.streakBonusPercent]) aplicado una
+     * sola vez en el núcleo común de completado: el XP no se multiplica.
+     */
+    val cosmetics: Flow<CosmeticState>
+
+    /**
+     * Compra un cosmético del catálogo ([CosmeticCatalog]): exige nivel
+     * (`player.level >= requiredLevel`), monedas suficientes, no poseerlo
+     * ya y tener vidas (mercados cerrados a 0), sin límite semanal. En una
+     * sola transacción descuenta, entrega 1 unidad al inventario y deja un
+     * registro de compra idempotente (`cosmetic-<key>-<uuid>`); repetir la
+     * compra no cobra ni duplica. La maceta `flower_pot` y el atuendo
+     * inicial `rogue` no son comprables.
+     * @return true solo si la compra se aplicó.
+     */
+    suspend fun buyCosmetic(key: String): Boolean
+
+    /**
+     * Equipa un cosmético poseído: un atuendo (`CLOTHES`) sustituye al
+     * equipado y un accesorio (`ACCESSORY`) sustituye al accesorio actual.
+     * La maceta `flower_pot` vale como accesorio si está en el inventario;
+     * el atuendo `rogue` se posee desde el principio. Equipar lo ya
+     * equipado también devuelve true (idempotente).
+     * @return false si la clave no es equipable o no se posee.
+     */
+    suspend fun equipCosmetic(key: String): Boolean
+
+    /**
+     * Quita el accesorio equipado (solo el accesorio; el atuendo no cambia).
+     * @return false si no había ningún accesorio equipado.
+     */
+    suspend fun unequipAccessory(): Boolean
+
+    /**
+     * Calendario de un mes (Fase 5), calculado desde misiones y completados
+     * persistidos sin liquidar nada: `FUTURE` si el día es posterior a hoy;
+     * `NONE` si ese día aún no había diarias creadas; `PERFECT` si todas las
+     * diarias creadas en o antes de ese día tienen completado ese día con
+     * cantidad ≥ objetivo; `IMPERFECT` en otro caso (incluidos días pasados
+     * sin liquidar aún). Los días de camping pasados no se recuerdan como
+     * tales: se valora solo lo completado, como se aceptó en el plan.
+     */
+    suspend fun calendarMonth(yearMonth: YearMonth): List<CalendarDay>
+
+    /**
+     * Estadísticas por misión (Fase 5) desde los completados persistidos,
+     * con la misma semántica pura que `missionStatistics` de Stats.kt.
+     */
+    suspend fun statistics(): List<MissionStatistics>
 }

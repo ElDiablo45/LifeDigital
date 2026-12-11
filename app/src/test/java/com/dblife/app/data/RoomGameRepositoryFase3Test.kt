@@ -9,6 +9,7 @@ import com.dblife.app.data.db.MIGRATION_1_2
 import com.dblife.app.data.db.MIGRATION_2_3
 import com.dblife.app.data.db.MIGRATION_3_4
 import com.dblife.app.data.db.MIGRATION_4_5
+import com.dblife.app.data.db.MIGRATION_5_6
 import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.ChangeScheduling
@@ -499,7 +500,7 @@ class RoomGameRepositoryFase3Test {
         }
 
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
         try {
@@ -616,7 +617,7 @@ class RoomGameRepositoryFase3Test {
         }
 
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
         try {

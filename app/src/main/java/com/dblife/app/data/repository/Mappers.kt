@@ -3,6 +3,7 @@ package com.dblife.app.data.repository
 import com.dblife.app.data.entity.BlackCouponEntity
 import com.dblife.app.data.entity.BlackItemDefEntity
 import com.dblife.app.data.entity.BlackOfferEntity
+import com.dblife.app.data.entity.CosmeticStateEntity
 import com.dblife.app.data.entity.EffectStateEntity
 import com.dblife.app.data.entity.InventoryItemEntity
 import com.dblife.app.data.entity.MissionEntity
@@ -21,6 +22,7 @@ import com.dblife.app.domain.InventoryItem
 import com.dblife.app.domain.Mission
 import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.CompletionOutcome
+import com.dblife.app.domain.CosmeticState
 import com.dblife.app.domain.PendingPunishment
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.PlayerEffects
@@ -151,6 +153,12 @@ internal fun ReminderEntity.toDomain(missionName: String?): Reminder = Reminder(
     missionName = missionName,
     timeMinutesOfDay = timeMinutesOfDay,
     enabled = enabled,
+)
+
+/** Mapping entidad Room → dominio (personalización equipada, Fase 5). */
+internal fun CosmeticStateEntity.toDomain(): CosmeticState = CosmeticState(
+    equippedClothes = equippedClothes,
+    equippedAccessory = equippedAccessory,
 )
 
 /** Resultado de progreso de la misión de resurrección (nunca paga monedas). */
