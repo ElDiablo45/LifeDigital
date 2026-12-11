@@ -14,12 +14,29 @@ import androidx.compose.ui.unit.sp
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.math.Position
+import io.github.sceneview.node.Node
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
 /** Modelo de la espiga 3D: KayKit Adventurers «Rogue» (CC0), con 84 animaciones embebidas. */
 const val KAYKIT_ROGUE_MODEL = "models/Rogue.glb"
+
+/** Nodos del glTF que se ocultan para un personaje sencillo, sin armas ni capa. */
+private val HiddenModelNodeNames = setOf(
+    "knife",
+    "knife_offhand",
+    "1h_crossbow",
+    "2h_crossbow",
+    "throwable",
+    "rogue_cape",
+)
+
+/** Oculta recursivamente los nodos de armas/accesorio indicados por nombre glTF. */
+private fun Node.hideSimpleCharacterNodes() {
+    if (name?.lowercase() in HiddenModelNodeNames) isVisible = false
+    childNodes.forEach { it.hideSimpleCharacterNodes() }
+}
 
 /**
  * Espiga SceneView (Filament): personaje glTF animado dentro de Compose.
@@ -63,7 +80,7 @@ fun Scene3DCharacter(
                 engine = engine,
                 modelLoader = modelLoader,
                 isOpaque = false,
-                autoFitContent = true,
+                autoFitContent = false,
                 cameraManipulator = null,
             ) {
                 ModelNode(
@@ -71,8 +88,9 @@ fun Scene3DCharacter(
                     autoAnimate = false,
                     animationName = animationName,
                     animationLoop = true,
-                    scaleToUnits = 1.0f,
+                    scaleToUnits = 1.35f,
                     centerOrigin = Position(0f, -0.5f, 0f),
+                    apply = { hideSimpleCharacterNodes() },
                 )
             }
         }

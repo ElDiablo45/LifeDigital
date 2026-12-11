@@ -34,6 +34,12 @@ Fecha: 2026-12-11. Objetivo: comprobar si un personaje 3D real (con animaciones)
 | Resucitar | `Jump_Idle` / `Cheer` |
 | Comprar capricho / disfrutar vale | `PickUp` / `Interact` |
 
+## Actualización tras la elección del usuario (personaje sencillo)
+
+El usuario eligió SceneView 3D pidiendo un personaje sencillo, sin ballesta/pico/dagas. En la espiga eso se resolvió ocultando en tiempo de ejecución los nodos de armas del glTF (`Knife`, `Knife_Offhand`, `1H_Crossbow`, `2H_Crossbow`, `Throwable`) y la capa (`Rogue_Cape`) — sin modificar el modelo CC0 —. La cámara pasó a fija (`autoFitContent = false`, `scaleToUnits = 1.35`, origen inferior centrado): en reposo el personaje se ve entero y sin armas en el emulador. Resta por pulir si se adopta: algunas animaciones traen desplazamiento de raíz (p. ej. `Cheer` aleja al personaje de cámara), así que el encuadre fino se ajusta por animación o se recorta el movimiento de raíz al integrar.
+
+En el emulador, además, el shader de Filament solo compila con **`-gpu host`** (con SwiftShader/ANGLE aborta por límite de uniformes, 256); en el Pixel real queda por confirmar en la revisión manual.
+
 ## Veredicto de la espiga
 
 Técnicamente viable: personaje 3D vivo dentro de Compose, sin motor de juego, con assets CC0 y coste cero de licencia. Los riesgos son de acabado (encuadre de cámara, elección/modelo del personaje coherente con personalización de ropa/pelo/mochila bastón de la Fase 5) y de plataforma (GPU del emulador; confirmar en Pixel real). La alternativa Rive (runtime MIT, editor por suscripción solo para quitar el splash al exportar: Cadet 9 $/mes) sigue abierta si se prefiere un personaje 2D con expresiones faciales ricas y personalización por capas; y el vectorial Compose puro queda como fallback sin dependencias.
