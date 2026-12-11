@@ -39,9 +39,16 @@ Cada uno empieza sin contexto: al delegar hay que darle objetivo, archivos, regl
 | `interfaz-pixel` | Pantallas Compose, sprites, animaciones, tema pixel | Edita UI/recursos; sin tocar dominio |
 | `android-sistema` | Health Connect, temporizador, notificaciones, WorkManager | Edita capa de sistema; sin tocar dominio |
 | `revisor` | Revisión de cada fase, fallos y trampas | **Solo lectura** (+ ejecutar Gradle/tests); nunca edita |
+| `probador-dispositivo` | Pruebas en el Pixel 9 por Wi-Fi: capturas, toques, jerarquía UI y logcat | **Solo lectura** sobre el proyecto; `adb` + Gradle conectado; nunca edita código ni borra datos |
+
+### Pruebas en dispositivo (Pixel 9 por Wi-Fi, sin USB)
+- El agente principal ya puede «ver» e interactuar con la app instalada vía `adb` sobre la depuración inalámbrica emparejada: capturas `screencap` (binario-seguro vía Python o `cmd`, nunca redirección de texto de PowerShell), jerarquía `uiautomator dump`, toques `input tap/swipe/text/keyevent`, estado con `pidof`/`dumpsys` y errores con `logcat`. Las capturas van a `%TEMP%\opencode\`, **nunca al repo**.
+- El puerto de conexión cambia entre sesiones: se redescubre con `adb mdns services` y se conecta con `adb connect`.
+- Paralelo por diseño: `probador-dispositivo` prueba en el móvil mientras `revisor` lee el código; al tester se le prohíbe crear/borrar datos de partida salvo orden explícita con nombre «PRUEBA-», y nunca `pm clear` sin orden.
+- Tests instrumentados (`connectedDebugAndroidTest`) también corren sobre este dispositivo cuando el plan de fase los pida.
 
 ### Estilo visual
-Pixel art original de pueblo/granja acogedor (colores cálidos, madera, huertos, casitas), sin copiar personajes ni recursos de otros juegos. Sprites con escalado **sin suavizado**. Muñeco personalizable (pelo, ropa, accesorios comprables) con ánimo según vidas.
+Pixel art original de pueblo/granja acogedor (colores cálidos, madera, huertos, casitas), sin copiar personajes ni recursos de otros juegos. Sprites con escalado **sin suavizado**. Muñeco personalizable (pelo, ropa, accesorios comprables) con ánimo según vidas. El aspecto de la Fase 1 es una **base provisional** que el usuario ha encontrado demasiado tosca; se rediseñará/pulirá en una pasada de estilo dedicada más adelante (antes de dar la app por terminada), sin bloquear las fases funcionales.
 
 ### Tecnología
 Versiones **estables** y fijadas en el catálogo/version catalog de Gradle cuando exista el proyecto. Nada de cuentas, servidor, red ni telemetría.
