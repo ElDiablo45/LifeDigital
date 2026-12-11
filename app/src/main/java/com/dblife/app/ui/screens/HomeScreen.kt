@@ -2,6 +2,7 @@ package com.dblife.app.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -257,7 +257,7 @@ fun HomeScreen(
             )
             Button(
                 onClick = { showNewMission = true },
-                shape = RectangleShape,
+                shape = RoundedCornerShape(percent = 50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = PixelColors.GreenAction,
                     contentColor = PixelColors.Cream,
@@ -271,9 +271,9 @@ fun HomeScreen(
         // Configuración se abre desde Inicio (sin 4ª pestaña) y está siempre visible.
         Button(
             onClick = onOpenConfig,
-            shape = RectangleShape,
+            shape = RoundedCornerShape(percent = 50),
             colors = ButtonDefaults.buttonColors(
-                containerColor = PixelColors.WoodMid,
+                containerColor = PixelColors.ShopPurpleTop,
                 contentColor = PixelColors.Cream,
             ),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -289,7 +289,7 @@ fun HomeScreen(
             Surface(
                 color = PixelColors.Cream,
                 border = BorderStroke(2.dp, PixelColors.ErrorRed),
-                shape = RectangleShape,
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -307,7 +307,7 @@ fun HomeScreen(
             Surface(
                 color = PixelColors.Cream,
                 border = BorderStroke(2.dp, PixelColors.GreenDark),
-                shape = RectangleShape,
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -476,9 +476,10 @@ private fun PunishmentCard(
     onAnnulWithShield: () -> Unit,
 ) {
     Surface(
-        color = PixelColors.CardBg,
-        border = BorderStroke(3.dp, PixelColors.ErrorRed),
-        shape = RectangleShape,
+        color = PixelColors.CardWhite,
+        border = BorderStroke(2.dp, PixelColors.ErrorRed),
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -510,7 +511,7 @@ private fun PunishmentCard(
             if (punishment.reduced) {
                 Surface(
                     color = PixelColors.GoldAction,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(percent = 50),
                 ) {
                     Text(
                         text = "A la mitad",
@@ -525,7 +526,7 @@ private fun PunishmentCard(
                 Button(
                     onClick = onComplete,
                     enabled = !busy,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PixelColors.GreenAction,
                         contentColor = PixelColors.Cream,
@@ -543,7 +544,7 @@ private fun PunishmentCard(
                     Button(
                         onClick = onAnnulWithShield,
                         enabled = !busy,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = PixelColors.GoldAction,
                             contentColor = PixelColors.Ink,
@@ -577,9 +578,10 @@ private fun ResurrectionCard(
     onComplete: () -> Unit,
 ) {
     Surface(
-        color = PixelColors.Cream,
-        border = BorderStroke(3.dp, PixelColors.WoodDark),
-        shape = RectangleShape,
+        color = PixelColors.CardWhite,
+        border = BorderStroke(2.dp, PixelColors.ShopPurpleTop),
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -612,7 +614,7 @@ private fun ResurrectionCard(
                 Button(
                     onClick = onAddOne,
                     enabled = !busy,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PixelColors.WoodMid,
                         contentColor = PixelColors.Cream,
@@ -629,7 +631,7 @@ private fun ResurrectionCard(
                 Button(
                     onClick = onComplete,
                     enabled = !busy,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PixelColors.GoldAction,
                         contentColor = PixelColors.Ink,
@@ -677,9 +679,9 @@ private fun HomeScene(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    color = PixelColors.CardBg,
-                    border = BorderStroke(2.dp, PixelColors.WoodDark),
-                    shape = RectangleShape,
+                    color = PixelColors.ShopPurpleDark.copy(alpha = 0.78f),
+                    shape = RoundedCornerShape(percent = 50),
+                    shadowElevation = 4.dp,
                     modifier = Modifier.semantics {
                         contentDescription = "Vidas: ${player.lives} de ${GameConfig.maxLives}"
                     },
@@ -751,9 +753,9 @@ private fun HomeScene(
 @Composable
 private fun CoinCounter(coins: Int) {
     Surface(
-        color = PixelColors.CardBg,
-        border = BorderStroke(2.dp, PixelColors.WoodDark),
-        shape = RectangleShape,
+        color = PixelColors.ShopPurpleDark.copy(alpha = 0.78f),
+        shape = RoundedCornerShape(percent = 50),
+        shadowElevation = 4.dp,
         modifier = Modifier.semantics {
             contentDescription = "Monedas: $coins"
         },
@@ -768,7 +770,7 @@ private fun CoinCounter(coins: Int) {
                 text = coins.toString(),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
+                color = PixelColors.Cream,
             )
         }
     }
@@ -777,18 +779,30 @@ private fun CoinCounter(coins: Int) {
 @Composable
 private fun StatChip(text: String) {
     Surface(
-        color = PixelColors.CardBg,
-        border = BorderStroke(2.dp, PixelColors.WoodDark),
-        shape = RectangleShape,
+        color = PixelColors.ShopPurpleDark.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(percent = 50),
+        shadowElevation = 3.dp,
     ) {
         Text(
             text = text,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = PixelColors.Ink,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            color = PixelColors.Cream,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         )
     }
+}
+
+/** Color suave de la loseta del icono de cada misión. */
+private fun missionTileColor(iconKey: String): Color = when (iconKey) {
+    "leaf" -> Color(0xFFE3F4DC)
+    "water" -> Color(0xFFDFF2FF)
+    "book" -> Color(0xFFFFE9E3)
+    "walk" -> Color(0xFFFFF0D9)
+    "heart" -> Color(0xFFFFE3E8)
+    "star", "sun" -> Color(0xFFFFF3C4)
+    "moon" -> Color(0xFFE4E4FF)
+    else -> Color(0xFFFFF3C4)
 }
 
 @Composable
@@ -807,8 +821,8 @@ private fun SectionHeader(label: String) {
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(3.dp)
-                .background(PixelColors.WoodLight),
+                .height(4.dp)
+                .background(PixelColors.GoldAction, RoundedCornerShape(percent = 50)),
         )
     }
 }
@@ -824,12 +838,13 @@ private fun MissionCard(
     val completed = progress.completed
     val remaining = (mission.targetQty - progress.currentQty).coerceAtLeast(0)
     Surface(
-        color = if (completed) Color(0xFFEAF5D6) else PixelColors.CardBg,
+        color = if (completed) Color(0xFFEFF8E4) else PixelColors.CardWhite,
         border = BorderStroke(
-            width = 3.dp,
-            color = if (completed) PixelColors.GreenDark else PixelColors.WoodDark,
+            width = 1.5.dp,
+            color = if (completed) PixelColors.GreenDark else Color(0xFFE8DCC8),
         ),
-        shape = RectangleShape,
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -843,8 +858,7 @@ private fun MissionCard(
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .background(PixelColors.Cream)
-                        .border(2.dp, PixelColors.WoodMid)
+                        .background(missionTileColor(mission.iconKey), RoundedCornerShape(18.dp))
                         .padding(8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -872,7 +886,7 @@ private fun MissionCard(
                         if (completed) {
                             Surface(
                                 color = PixelColors.GreenAction,
-                                shape = RectangleShape,
+                                shape = RoundedCornerShape(percent = 50),
                             ) {
                                 Text(
                                     text = "Hecha",
@@ -917,7 +931,7 @@ private fun MissionCard(
                     Button(
                         onClick = onAddOne,
                         enabled = !busy && !completed,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = PixelColors.WoodMid,
                             contentColor = PixelColors.Cream,
@@ -934,7 +948,7 @@ private fun MissionCard(
                     Button(
                         onClick = onComplete,
                         enabled = !busy && !completed,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = PixelColors.GoldAction,
                             contentColor = PixelColors.Ink,
@@ -988,7 +1002,7 @@ private fun EmptyMissions(
         Spacer(modifier = Modifier.height(16.dp))
         Button(
             onClick = onCreateMission,
-            shape = RectangleShape,
+            shape = RoundedCornerShape(percent = 50),
             colors = ButtonDefaults.buttonColors(
                 containerColor = PixelColors.GreenAction,
                 contentColor = PixelColors.Cream,

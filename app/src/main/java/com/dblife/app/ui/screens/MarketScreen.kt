@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -329,9 +328,10 @@ fun MarketScreen(
             // Cartel de cierre a 0 vidas (compras deshabilitadas en toda la pantalla).
             if (closed) {
                 Surface(
-                    color = PixelColors.Cream,
-                    border = BorderStroke(3.dp, PixelColors.ErrorRed),
-                    shape = RectangleShape,
+                    color = PixelColors.CardWhite,
+                    border = BorderStroke(2.dp, PixelColors.ErrorRed),
+                    shape = RoundedCornerShape(24.dp),
+                    shadowElevation = 3.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -361,9 +361,10 @@ fun MarketScreen(
 
             if (errorMessage != null) {
                 Surface(
-                    color = PixelColors.Cream,
+                    color = PixelColors.CardWhite,
                     border = BorderStroke(2.dp, PixelColors.ErrorRed),
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -377,9 +378,10 @@ fun MarketScreen(
             }
             if (message != null) {
                 Surface(
-                    color = PixelColors.Cream,
+                    color = PixelColors.CardWhite,
                     border = BorderStroke(2.dp, PixelColors.GreenDark),
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -392,13 +394,33 @@ fun MarketScreen(
                 }
             }
 
-            // Banner destacado verde del Escudo (no se duplica en la rejilla).
-            Surface(
-                color = PixelColors.GreenAction,
-                border = BorderStroke(3.dp, PixelColors.GreenDark),
-                shape = RectangleShape,
-                modifier = Modifier.fillMaxWidth(),
+            // Banner destacado verde del Escudo (no se duplica en la rejilla):
+            // degradado verde con brillo diagonal y esquinas redondeadas.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                PixelColors.ShopGreenTop,
+                                PixelColors.GreenAction,
+                                PixelColors.GreenDark,
+                            ),
+                        ),
+                        shape = RoundedCornerShape(24.dp),
+                    )
+                    .border(2.dp, PixelColors.GreenDark, RoundedCornerShape(24.dp)),
             ) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val shine = Path().apply {
+                        moveTo(size.width * 0.42f, 0f)
+                        lineTo(size.width * 0.78f, 0f)
+                        lineTo(size.width * 0.48f, size.height)
+                        lineTo(size.width * 0.16f, size.height)
+                        close()
+                    }
+                    drawPath(shine, Color.White.copy(alpha = 0.14f))
+                }
                 Column(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -410,8 +432,7 @@ fun MarketScreen(
                         Box(
                             modifier = Modifier
                                 .size(74.dp)
-                                .background(PixelColors.Cream)
-                                .border(2.dp, PixelColors.WoodDark)
+                                .background(PixelColors.CardWhite, RoundedCornerShape(20.dp))
                                 .padding(10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -446,15 +467,15 @@ fun MarketScreen(
                         PixelCoin(modifier = Modifier.size(22.dp))
                         Text(
                             text = "${shieldItem.priceCoins} monedas",
-                            fontSize = 17.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PixelColors.CoinGold,
+                            color = PixelColors.Cream,
                             modifier = Modifier.weight(1f),
                         )
                         Button(
                             onClick = { buy(shieldItem) },
                             enabled = canBuy(shieldItem),
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(percent = 50),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = PixelColors.GoldAction,
                                 contentColor = PixelColors.Ink,
@@ -475,9 +496,10 @@ fun MarketScreen(
             // Tira de efectos activos (solo los que aplican).
             if (activeEffects.isNotEmpty()) {
                 Surface(
-                    color = ShopPillDark,
-                    border = BorderStroke(2.dp, PixelColors.GoldAction),
-                    shape = RectangleShape,
+                    color = ShopPillDark.copy(alpha = 0.85f),
+                    border = BorderStroke(1.5.dp, PixelColors.GoldAction),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = 3.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -716,12 +738,27 @@ private fun RibbonTip(modifierShape: RibbonTipShape) {
     }
 }
 
+/** Color suave de la loseta del icono de cada objeto de la tienda. */
+private fun shopTileColor(iconKey: String): Color = when (iconKey) {
+    "dice" -> Color(0xFFFFF0C9)
+    "hourglass" -> Color(0xFFFFE8D9)
+    "coffee" -> Color(0xFFF6E3D3)
+    "light_boots" -> Color(0xFFD9F2EE)
+    "mystery_seed" -> Color(0xFFE3F4DC)
+    "shield" -> Color(0xFFDFF2FF)
+    "streak_umbrella" -> Color(0xFFDFF2FF)
+    "life_flask" -> Color(0xFFFFE3E8)
+    "camping_day" -> Color(0xFFFFEFD9)
+    "flower_pot" -> Color(0xFFFFE9F0)
+    else -> Color(0xFFFFF3C4)
+}
+
 /** Insignia «<límite>/semana» de una tarjeta o del banner. */
 @Composable
 private fun WeeklyBadge(weeklyLimit: Int) {
     Surface(
         color = PixelColors.GoldAction,
-        shape = RectangleShape,
+        shape = RoundedCornerShape(percent = 50),
     ) {
         Text(
             text = "$weeklyLimit/semana",
@@ -742,9 +779,10 @@ private fun ShopGridCard(
 ) {
     val isNew = item.key == ShopCatalog.DICE || item.key == ShopCatalog.CAMPING_DAY
     Surface(
-        color = PixelColors.CardBg,
-        border = BorderStroke(3.dp, PixelColors.WoodDark),
-        shape = RectangleShape,
+        color = PixelColors.CardWhite,
+        border = BorderStroke(1.5.dp, Color(0xFFEFE3CE)),
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 4.dp,
         modifier = modifier.fillMaxHeight(),
     ) {
         Box(modifier = Modifier.fillMaxHeight()) {
@@ -762,8 +800,7 @@ private fun ShopGridCard(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .size(64.dp)
-                        .background(PixelColors.Cream)
-                        .border(2.dp, PixelColors.WoodMid)
+                        .background(shopTileColor(item.iconKey), RoundedCornerShape(18.dp))
                         .padding(9.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -801,9 +838,9 @@ private fun ShopGridCard(
                 Button(
                     onClick = onBuy,
                     enabled = canBuy,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PixelColors.GreenAction,
+                        containerColor = PixelColors.ShopGreenBottom,
                         contentColor = PixelColors.Cream,
                         disabledContainerColor = PixelColors.DisabledBg,
                         disabledContentColor = PixelColors.DisabledInk,
@@ -819,7 +856,8 @@ private fun ShopGridCard(
             if (isNew) {
                 Surface(
                     color = PixelColors.HeartRed,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(percent = 50),
+                    shadowElevation = 2.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 6.dp, end = 6.dp),
@@ -844,9 +882,10 @@ private fun InventoryRow(
     isAdorn: Boolean,
 ) {
     Surface(
-        color = PixelColors.CardBg,
-        border = BorderStroke(2.dp, PixelColors.WoodMid),
-        shape = RectangleShape,
+        color = PixelColors.CardWhite,
+        border = BorderStroke(1.5.dp, Color(0xFFEFE3CE)),
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -857,8 +896,7 @@ private fun InventoryRow(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .background(PixelColors.Cream)
-                    .border(2.dp, PixelColors.WoodMid)
+                    .background(shopTileColor(entry.iconKey), RoundedCornerShape(16.dp))
                     .padding(7.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -877,7 +915,7 @@ private fun InventoryRow(
                 if (isAdorn) {
                     Surface(
                         color = PixelColors.GoldAction,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(percent = 50),
                     ) {
                         Text(
                             text = "Adorno",
@@ -909,7 +947,7 @@ private fun MarketActionButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RectangleShape,
+        shape = RoundedCornerShape(percent = 50),
         colors = ButtonDefaults.buttonColors(
             containerColor = PixelColors.GoldAction,
             contentColor = PixelColors.Ink,

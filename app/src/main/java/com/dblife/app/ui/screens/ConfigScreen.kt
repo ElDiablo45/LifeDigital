@@ -1,5 +1,6 @@
 package com.dblife.app.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -331,7 +331,7 @@ fun ConfigScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(PixelColors.Parchment),
+            .background(PixelColors.SoftLavenderBg),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -350,9 +350,9 @@ fun ConfigScreen(
                 )
                 Button(
                     onClick = onBack,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PixelColors.WoodMid,
+                        containerColor = PixelColors.ShopPurpleTop,
                         contentColor = PixelColors.Cream,
                     ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -387,9 +387,10 @@ fun ConfigScreen(
         }
         item(key = "inicial-card") {
             Surface(
-                color = PixelColors.CardBg,
-                border = BorderStroke(3.dp, PixelColors.WoodDark),
-                shape = RectangleShape,
+                color = PixelColors.CardWhite,
+                border = BorderStroke(1.5.dp, Color(0xFFE4DCF8)),
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = 3.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -445,9 +446,10 @@ fun ConfigScreen(
                     punishmentDefs.firstOrNull { it.id == punishmentId }?.name
                 }
                 Surface(
-                    color = PixelColors.CardBg,
-                    border = BorderStroke(2.dp, PixelColors.WoodMid),
-                    shape = RectangleShape,
+                    color = PixelColors.CardWhite,
+                    border = BorderStroke(1.5.dp, Color(0xFFE4DCF8)),
+                    shape = RoundedCornerShape(24.dp),
+                    shadowElevation = 3.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -483,7 +485,7 @@ fun ConfigScreen(
                             Button(
                                 onClick = { editingMission = mission },
                                 enabled = !pending,
-                                shape = RectangleShape,
+                                shape = RoundedCornerShape(percent = 50),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = PixelColors.GoldAction,
                                     contentColor = PixelColors.Ink,
@@ -500,9 +502,9 @@ fun ConfigScreen(
                             Button(
                                 onClick = { deleteMission(mission) },
                                 enabled = !pending,
-                                shape = RectangleShape,
+                                shape = RoundedCornerShape(percent = 50),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = PixelColors.WoodMid,
+                                    containerColor = PixelColors.ShopPurpleTop,
                                     contentColor = PixelColors.Cream,
                                     disabledContainerColor = PixelColors.DisabledBg,
                                     disabledContentColor = PixelColors.DisabledInk,
@@ -535,13 +537,13 @@ fun ConfigScreen(
                     placeholder = { Text(text = "Ej.: Caminar 1 km", fontSize = 14.sp) },
                     singleLine = true,
                     enabled = !pending,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PixelColors.WoodDark,
-                        unfocusedBorderColor = PixelColors.WoodMid,
-                        focusedContainerColor = PixelColors.CardBg,
-                        unfocusedContainerColor = PixelColors.CardBg,
-                        cursorColor = PixelColors.WoodDark,
+                        focusedBorderColor = PixelColors.ShopPurpleTop,
+                        unfocusedBorderColor = Color(0xFFCBBFE8),
+                        focusedContainerColor = PixelColors.CardWhite,
+                        unfocusedContainerColor = PixelColors.CardWhite,
+                        cursorColor = PixelColors.ShopPurpleTop,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -568,9 +570,10 @@ fun ConfigScreen(
                 key = { "retos-${it.id}" },
             ) { def ->
                 Surface(
-                    color = PixelColors.CardBg,
-                    border = BorderStroke(2.dp, PixelColors.WoodMid),
-                    shape = RectangleShape,
+                    color = PixelColors.CardWhite,
+                    border = BorderStroke(1.5.dp, Color(0xFFE4DCF8)),
+                    shape = RoundedCornerShape(24.dp),
+                    shadowElevation = 3.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -588,9 +591,9 @@ fun ConfigScreen(
                         Button(
                             onClick = { deletePunishment(def.id, def.name) },
                             enabled = !pending,
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(percent = 50),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = PixelColors.WoodMid,
+                                containerColor = PixelColors.ShopPurpleTop,
                                 contentColor = PixelColors.Cream,
                                 disabledContainerColor = PixelColors.DisabledBg,
                                 disabledContentColor = PixelColors.DisabledInk,
@@ -611,9 +614,10 @@ fun ConfigScreen(
         }
         item(key = "caprichos-form") {
             Surface(
-                color = PixelColors.CardBg,
-                border = BorderStroke(3.dp, PixelColors.WoodDark),
-                shape = RectangleShape,
+                color = PixelColors.CardWhite,
+                border = BorderStroke(1.5.dp, Color(0xFFE4DCF8)),
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = 3.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -637,14 +641,14 @@ fun ConfigScreen(
                         placeholder = { Text(text = "Ej.: Hamburguesa", fontSize = 14.sp) },
                         singleLine = true,
                         enabled = !pending,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PixelColors.WoodDark,
-                            unfocusedBorderColor = PixelColors.WoodMid,
-                            focusedContainerColor = PixelColors.CardBg,
-                            unfocusedContainerColor = PixelColors.CardBg,
+                            focusedBorderColor = PixelColors.ShopPurpleTop,
+                            unfocusedBorderColor = Color(0xFFCBBFE8),
+                            focusedContainerColor = PixelColors.CardWhite,
+                            unfocusedContainerColor = PixelColors.CardWhite,
                             disabledContainerColor = PixelColors.DisabledBg,
-                            cursorColor = PixelColors.WoodDark,
+                            cursorColor = PixelColors.ShopPurpleTop,
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -663,14 +667,14 @@ fun ConfigScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         enabled = !pending,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PixelColors.WoodDark,
-                            unfocusedBorderColor = PixelColors.WoodMid,
-                            focusedContainerColor = PixelColors.CardBg,
-                            unfocusedContainerColor = PixelColors.CardBg,
+                            focusedBorderColor = PixelColors.ShopPurpleTop,
+                            unfocusedBorderColor = Color(0xFFCBBFE8),
+                            focusedContainerColor = PixelColors.CardWhite,
+                            unfocusedContainerColor = PixelColors.CardWhite,
                             disabledContainerColor = PixelColors.DisabledBg,
-                            cursorColor = PixelColors.WoodDark,
+                            cursorColor = PixelColors.ShopPurpleTop,
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -720,9 +724,10 @@ fun ConfigScreen(
                 key = { "caprichos-${it.id}" },
             ) { def ->
                 Surface(
-                    color = PixelColors.CardBg,
-                    border = BorderStroke(2.dp, PixelColors.WoodMid),
-                    shape = RectangleShape,
+                    color = PixelColors.CardWhite,
+                    border = BorderStroke(1.5.dp, Color(0xFFE4DCF8)),
+                    shape = RoundedCornerShape(24.dp),
+                    shadowElevation = 3.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -736,8 +741,7 @@ fun ConfigScreen(
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .background(PixelColors.Cream)
-                                    .border(2.dp, PixelColors.WoodLight)
+                                    .background(Color(0xFFF0EBFF), RoundedCornerShape(14.dp))
                                     .padding(6.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -773,7 +777,7 @@ fun ConfigScreen(
                             Button(
                                 onClick = { editingBlackItem = def },
                                 enabled = !pending,
-                                shape = RectangleShape,
+                                shape = RoundedCornerShape(percent = 50),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = PixelColors.GoldAction,
                                     contentColor = PixelColors.Ink,
@@ -790,9 +794,9 @@ fun ConfigScreen(
                             Button(
                                 onClick = { deleteBlackItem(def) },
                                 enabled = !pending,
-                                shape = RectangleShape,
+                                shape = RoundedCornerShape(percent = 50),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = PixelColors.WoodMid,
+                                    containerColor = PixelColors.ShopPurpleTop,
                                     contentColor = PixelColors.Cream,
                                     disabledContainerColor = PixelColors.DisabledBg,
                                     disabledContentColor = PixelColors.DisabledInk,
@@ -816,9 +820,10 @@ fun ConfigScreen(
         }
         item(key = "resurreccion-form") {
             Surface(
-                color = PixelColors.CardBg,
-                border = BorderStroke(3.dp, PixelColors.WoodDark),
-                shape = RectangleShape,
+                color = PixelColors.CardWhite,
+                border = BorderStroke(1.5.dp, Color(0xFFE4DCF8)),
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = 3.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -844,13 +849,13 @@ fun ConfigScreen(
                         },
                         singleLine = true,
                         enabled = !pending,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PixelColors.WoodDark,
-                            unfocusedBorderColor = PixelColors.WoodMid,
-                            focusedContainerColor = PixelColors.CardBg,
-                            unfocusedContainerColor = PixelColors.CardBg,
-                            cursorColor = PixelColors.WoodDark,
+                            focusedBorderColor = PixelColors.ShopPurpleTop,
+                            unfocusedBorderColor = Color(0xFFCBBFE8),
+                            focusedContainerColor = PixelColors.CardWhite,
+                            unfocusedContainerColor = PixelColors.CardWhite,
+                            cursorColor = PixelColors.ShopPurpleTop,
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -987,7 +992,7 @@ private fun SectionTitle(text: String) {
         text = text,
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
-        color = PixelColors.WoodDark,
+        color = PixelColors.ShopPurpleDark,
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -999,9 +1004,10 @@ private fun MessageSurface(
     textColor: androidx.compose.ui.graphics.Color,
 ) {
     Surface(
-        color = PixelColors.Cream,
+        color = PixelColors.CardWhite,
         border = BorderStroke(2.dp, borderColor),
-        shape = RectangleShape,
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
@@ -1025,7 +1031,7 @@ private fun ConfigActionButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RectangleShape,
+        shape = RoundedCornerShape(percent = 50),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -1077,9 +1083,9 @@ private fun BlackLimitSelector(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 },
-                shape = RectangleShape,
+                shape = RoundedCornerShape(percent = 50),
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = PixelColors.CardBg,
+                    containerColor = PixelColors.CardWhite,
                     labelColor = PixelColors.WoodDark,
                     selectedContainerColor = PixelColors.GoldAction,
                     selectedLabelColor = PixelColors.Ink,
@@ -1113,15 +1119,17 @@ private fun BlackIconGrid(
                         modifier = Modifier
                             .weight(1f)
                             .background(
-                                if (selected) Color(0xFFFFE8B3) else PixelColors.CardBg,
+                                if (selected) Color(0xFFFFE8B3) else PixelColors.CardWhite,
+                                RoundedCornerShape(16.dp),
                             )
                             .border(
-                                width = if (selected) 3.dp else 2.dp,
+                                width = if (selected) 3.dp else 1.5.dp,
                                 color = if (selected) {
                                     PixelColors.CoinDark
                                 } else {
-                                    PixelColors.WoodLight
+                                    Color(0xFFE4DCF8)
                                 },
+                                shape = RoundedCornerShape(16.dp),
                             )
                             .selectable(
                                 selected = selected,
@@ -1207,8 +1215,8 @@ private fun EditBlackItemDialog(
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        containerColor = PixelColors.Parchment,
-        shape = RectangleShape,
+        containerColor = PixelColors.CardWhite,
+        shape = RoundedCornerShape(28.dp),
         title = {
             Text(
                 text = "Editar capricho",
@@ -1236,14 +1244,14 @@ private fun EditBlackItemDialog(
                     placeholder = { Text(text = "Ej.: Hamburguesa", fontSize = 14.sp) },
                     singleLine = true,
                     enabled = !saving,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PixelColors.WoodDark,
-                        unfocusedBorderColor = PixelColors.WoodMid,
-                        focusedContainerColor = PixelColors.CardBg,
-                        unfocusedContainerColor = PixelColors.CardBg,
+                        focusedBorderColor = PixelColors.ShopPurpleTop,
+                        unfocusedBorderColor = Color(0xFFCBBFE8),
+                        focusedContainerColor = PixelColors.CardWhite,
+                        unfocusedContainerColor = PixelColors.CardWhite,
                         disabledContainerColor = PixelColors.DisabledBg,
-                        cursorColor = PixelColors.WoodDark,
+                        cursorColor = PixelColors.ShopPurpleTop,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1260,14 +1268,14 @@ private fun EditBlackItemDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     enabled = !saving,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PixelColors.WoodDark,
-                        unfocusedBorderColor = PixelColors.WoodMid,
-                        focusedContainerColor = PixelColors.CardBg,
-                        unfocusedContainerColor = PixelColors.CardBg,
+                        focusedBorderColor = PixelColors.ShopPurpleTop,
+                        unfocusedBorderColor = Color(0xFFCBBFE8),
+                        focusedContainerColor = PixelColors.CardWhite,
+                        unfocusedContainerColor = PixelColors.CardWhite,
                         disabledContainerColor = PixelColors.DisabledBg,
-                        cursorColor = PixelColors.WoodDark,
+                        cursorColor = PixelColors.ShopPurpleTop,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1306,7 +1314,7 @@ private fun EditBlackItemDialog(
             Button(
                 onClick = { save() },
                 enabled = name.isNotBlank() && priceValid && !saving,
-                shape = RectangleShape,
+                shape = RoundedCornerShape(percent = 50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = PixelColors.GreenAction,
                     contentColor = PixelColors.Cream,

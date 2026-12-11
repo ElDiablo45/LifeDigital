@@ -8,20 +8,38 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import com.dblife.app.core.GameConfig
 import com.dblife.app.ui.theme.PixelColors
+import kotlin.math.roundToInt
 
-private val HeartRows = listOf(
-    ".XX.XX.",
-    "XXXXXXX",
-    "XLXXXXX",
-    ".XXXXX.",
-    "..XXX..",
-    "...X...",
-)
+private fun softHeartPath(w: Float, h: Float, ox: Float = 0f, oy: Float = 0f): Path {
+    val left = ox
+    val top = oy
+    val right = ox + w
+    val bottom = oy + h
+    val midX = ox + w / 2f
+    return Path().apply {
+        moveTo(midX, bottom)
+        cubicTo(left * 0.98f, top + h * 0.62f, left, top + h * 0.28f, left + w * 0.22f, top + h * 0.10f)
+        cubicTo(left + w * 0.34f, top - h * 0.02f, midX - w * 0.06f, top + h * 0.08f, midX, top + h * 0.30f)
+        cubicTo(midX + w * 0.06f, top + h * 0.08f, right - w * 0.34f, top - h * 0.02f, right - w * 0.22f, top + h * 0.10f)
+        cubicTo(right, top + h * 0.28f, right * 1.02f, top + h * 0.62f, midX, bottom)
+        close()
+    }
+}
 
-/** Corazones pixel: llenos según [lives], vacíos hasta [maxLives] (máx. GameConfig.maxLives). */
+/**
+ * Corazones suaves: llenos en rojo degradado con brillo; los que faltan se
+ * atenúan en rosa grisáceo (siempre se leen como corazón, nunca un hueco).
+ */
 @Composable
 fun PixelHearts(
     modifier: Modifier = Modifier,
@@ -36,64 +54,73 @@ fun PixelHearts(
         repeat(maxLives.coerceAtLeast(1)) { index ->
             val filled = index < lives
             Canvas(modifier = Modifier.size(heartSize)) {
-                if (filled) {
-                    drawPixelGrid(
-                        HeartRows,
-                        mapOf(
-                            'X' to PixelColors.HeartRed,
-                            'L' to PixelColors.Cream,
-                        ),
-                    )
-                } else {
-                    // Vacío: solo el borde en tono apagado.
-                    val borderRows = HeartRows.mapIndexed { r, row ->
-                        row.mapIndexed { c, ch ->
-                            if (ch == '.') '.' else {
-                                val isBorder =
-                                    HeartRows.getOrNull(r - 1)?.getOrNull(c) == '.' ||
-                                        HeartRows.getOrNull(r + 1)?.getOrNull(c) == '.' ||
-                                        HeartRows[r].getOrNull(c - 1) == '.' ||
-                                        HeartRows[r].getOrNull(c + 1) == '.'
-                                if (isBorder) 'X' else '.'
-                            }
-                        }.joinToString("")
+                val path = softHeartPath(
+                    size.width * 0.92f, size.height * 0.92f,
+                    size.width * 0.04f, size.height * 0.04f,
+                )
+                run {
+                    if (filled) {
+                        drawPath(
+                            path,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color(0xFFFF6B7A), PixelColors.HeartRed, PixelColors.HeartDark),
+                                startY = 0f,
+                                endY = size.height,
+                            ),
+                        )
+                        withTransform({ rotate(-24f, Offset(size.width * 0.30f, size.height * 0.30f)) }) {
+                            drawOval(
+                                Color.White.copy(alpha = 0.55f),
+                                topLeft = Offset(size.width * 0.20f, size.height * 0.16f),
+                                size = Size(size.width * 0.16f, size.height * 0.24f),
+                            )
+                        }
+                    } else {
+                        drawPath(path, PixelColors.HeartEmpty)
                     }
-                    drawPixelGrid(
-                        borderRows,
-                        mapOf('X' to PixelColors.HeartEmpty),
-                    )
                 }
             }
         }
     }
 }
 
-/** Moneda pixel dorada con borde oscuro y brillo. */
+/** Moneda suave: círculo dorado degradado con aro interior y brillo. */
 @Composable
 fun PixelCoin(modifier: Modifier = Modifier) {
-    val rows = listOf(
-        ".OOOOO.",
-        "OGGGGGG",
-        "OGLYGGG",
-        "OGGGGGG",
-        "OGGGGGG",
-        "OGGGGGG",
-        ".OOOOO.",
-    )
-    val palette = mapOf(
-        'O' to PixelColors.CoinDark,
-        'G' to PixelColors.CoinGold,
-        'L' to PixelColors.CoinLight,
-        'Y' to PixelColors.CoinLight,
-    )
     Canvas(modifier = modifier) {
-        drawPixelGrid(rows, palette)
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = minOf(size.width, size.height) / 2f
+        drawCircle(
+            brush = Brush.verticalGradient(
+                colors = listOf(PixelColors.CoinLight, PixelColors.CoinGold, PixelColors.CoinDark),
+                startY = center.y - radius,
+                endY = center.y + radius,
+            ),
+            radius = radius,
+            center = center,
+        )
+        drawCircle(
+            color = PixelColors.CoinDark.copy(alpha = 0.55f),
+            radius = radius * 0.72f,
+            center = center,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = radius * 0.10f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            ),
+        )
+        withTransform({ rotate(-24f, Offset(center.x - radius * 0.3f, center.y - radius * 0.35f)) }) {
+            drawOval(
+                Color.White.copy(alpha = 0.75f),
+                topLeft = Offset(center.x - radius * 0.48f, center.y - radius * 0.62f),
+                size = Size(radius * 0.34f, radius * 0.52f),
+            )
+        }
     }
 }
 
 /**
- * Barra de progreso pixel (bloques rectangulares, sin esquinas redondeadas).
- * Borde de madera oscura, fondo pergamino y relleno verde (dorado si está hecha).
+ * Barra de progreso suave: pista redondeada clara y relleno degradado
+ * (verde en curso, dorado cuando está completa), con extremos redondos.
  */
 @Composable
 fun PixelProgressBar(
@@ -110,61 +137,50 @@ fun PixelProgressBar(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(18.dp),
+            .height(16.dp),
     ) {
-        val border = PixelColors.WoodDark
-        val innerInset = size.height * 0.22f
-        // Marco exterior.
-        drawRect(border, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = size)
-        // Interior vacío (pergamino).
-        drawRect(
-            PixelColors.Cream,
-            topLeft = androidx.compose.ui.geometry.Offset(innerInset, innerInset),
-            size = androidx.compose.ui.geometry.Size(
-                size.width - innerInset * 2f,
-                size.height - innerInset * 2f,
-            ),
+        val corner = CornerRadius(size.height / 2f, size.height / 2f)
+        drawRoundRect(
+            color = Color(0xFFEFE6DA),
+            topLeft = Offset(0f, 0f),
+            size = size,
+            cornerRadius = corner,
         )
-        // Relleno por bloques: paso de 1 unidad si el objetivo es pequeño.
-        val fillColor = if (completed) PixelColors.CoinGold else PixelColors.GreenAction
-        val availableW = size.width - innerInset * 2f
-        val availableH = size.height - innerInset * 2f
-        if (fraction > 0f && availableW > 0f) {
-            val segments = if (targetQty in 1..20) targetQty else 20
-            val filledSegments = kotlin.math.round(fraction * segments).toInt().coerceIn(1, segments)
-            val segmentW = availableW / segments
-            for (i in 0 until filledSegments) {
-                val isLast = i == filledSegments - 1 && fraction < 1f
-                val segW = if (isLast) {
-                    // Último segmento parcial: ancho proporcional al resto real.
-                    val exactW = fraction * availableW
-                    val consumed = i * segmentW
-                    (exactW - consumed).coerceIn(segmentW * 0.35f, segmentW)
-                } else {
-                    segmentW
-                }
-                drawRect(
-                    fillColor,
-                    topLeft = androidx.compose.ui.geometry.Offset(
-                        innerInset + i * segmentW,
-                        innerInset,
-                    ),
-                    size = androidx.compose.ui.geometry.Size(
-                        segW.coerceAtMost(segmentW),
-                        availableH,
-                    ),
+        if (fraction > 0f) {
+            val fillColors = if (completed) {
+                listOf(Color(0xFFFFD23F), PixelColors.CoinGold, PixelColors.CoinDark)
+            } else {
+                listOf(Color(0xFF8FD16A), PixelColors.GreenAction, PixelColors.GreenDark)
+            }
+            val fillW = (size.width * fraction).coerceAtLeast(size.height)
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = fillColors,
+                    startX = 0f,
+                    endX = size.width,
+                    tileMode = androidx.compose.ui.graphics.TileMode.Clamp,
+                ),
+                topLeft = Offset(0f, 0f),
+                size = Size(fillW, size.height),
+                cornerRadius = corner,
+            )
+            // Brillo superior del relleno.
+            if (fillW > size.height * 1.6f) {
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.28f),
+                    topLeft = Offset(size.height * 0.35f, size.height * 0.18f),
+                    size = Size(fillW - size.height * 0.9f, size.height * 0.28f),
+                    cornerRadius = CornerRadius(size.height * 0.14f, size.height * 0.14f),
                 )
-                // Separador pixel oscuro entre bloques completos.
-                if (i < filledSegments - 1) {
-                    drawRect(
-                        border,
-                        topLeft = androidx.compose.ui.geometry.Offset(
-                            innerInset + (i + 1) * segmentW - 1.5f,
-                            innerInset,
-                        ),
-                        size = androidx.compose.ui.geometry.Size(3f, availableH),
-                    )
-                }
+            }
+            // Marcador redondeado del porcentaje exacto (sin bloques).
+            val markerX = (size.width * fraction).roundToInt().toFloat()
+            if (fraction < 1f && markerX > size.height) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.9f),
+                    radius = size.height * 0.20f,
+                    center = Offset(markerX, size.height / 2f),
+                )
             }
         }
     }

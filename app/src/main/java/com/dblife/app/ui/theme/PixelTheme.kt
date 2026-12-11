@@ -1,19 +1,26 @@
 package com.dblife.app.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dblife.app.R
 
-/** Paleta cálida de pueblo/granja (original, creada para dbLife). */
+/**
+ * Paleta cálida de pueblo/granja y de tienda móvil (arte original para dbLife).
+ *
+ * Los nombres `Pixel*` se conservan como compatibilidad de imports: la UI ya
+ * no dibuja píxeles ni usa la fuente pixel; el acabado es el de una tienda de
+ * juego móvil (morado vibrante, dorado, verde y tarjetas claras).
+ */
 object PixelColors {
     val SkyTop = Color(0xFF7EC8E3)
     val SkyMid = Color(0xFFA8DCF0)
@@ -44,7 +51,7 @@ object PixelColors {
     val Ink = Color(0xFF3E2723)
     val HeartRed = Color(0xFFE63946)
     val HeartDark = Color(0xFFB91E2E)
-    val HeartEmpty = Color(0xFF9C7A63)
+    val HeartEmpty = Color(0xFFD8C7C0)
     val CoinGold = Color(0xFFFFC93C)
     val CoinLight = Color(0xFFFFEC8B)
     val CoinDark = Color(0xFFB8860B)
@@ -63,34 +70,50 @@ object PixelColors {
     val ErrorRed = Color(0xFFB91E2E)
     val DisabledBg = Color(0xFFCFC4B0)
     val DisabledInk = Color(0xFF7A6A58)
+
+    // Lenguaje de tienda móvil (fondo morado, píldoras, dorado y verde).
+    val ShopPurpleTop = Color(0xFF6C2BD9)
+    val ShopPurpleBottom = Color(0xFF4C1D95)
+    val ShopPurpleDark = Color(0xFF2A0E5C)
+    val ShopPurpleDeep = Color(0xFF1B0738)
+    val ShopGold = Color(0xFFF6C445)
+    val ShopGoldDark = Color(0xFFB8860B)
+    val ShopGreenTop = Color(0xFF7ED957)
+    val ShopGreenBottom = Color(0xFF3FA34D)
+    val SoftLavenderBg = Color(0xFFF2EFFF)
+    val CardWhite = Color(0xFFFFFFFF)
+    val InkSoft = Color(0xFF4A3560)
+    val TextMuted = Color(0xFF7A6A8A)
 }
 
-/** Fuente pixel verificada con á é í ó ú ü ñ ¡ ¿ (res/font/silkscreen*). */
-val PixelFontFamily: FontFamily = FontFamily(
-    Font(R.font.silkscreen_regular, FontWeight.Normal),
-    Font(R.font.silkscreen_bold, FontWeight.Bold),
-)
+/**
+ * Alias histórico: ya no es una fuente pixel. Todo el texto usa la tipografía
+ * del sistema (`FontFamily.Default`, Roboto), que incluye á é í ó ú ü ñ ¡ ¿.
+ */
+val PixelFontFamily: FontFamily = FontFamily.Default
 
 /**
- * Activa/desactiva las animaciones pixel infinitas (respirar). Por defecto
- * activadas; los tests Robolectric las apagan para poder sincronizar la UI
- * y servirá para un futuro modo de reducir movimiento.
+ * Activa/desactiva las animaciones infinitas antiguas (respirar). Se conserva
+ * por compatibilidad con los tests Robolectric, que la apagan.
  */
 val LocalPixelBreathing = staticCompositionLocalOf { true }
 
 /**
- * Activa el personaje 3D principal (SceneView/Filament). Por defecto activado
- * (emulador y móvil); los tests Robolectric lo apagan porque Filament nativo
- * no corre en JVM: en ese caso se dibuja el muñeco pixel de reserva sin
- * crear ningún Engine.
+ * Activa el personaje 3D principal (SceneView/Filament). El componente 3D
+ * sigue apartado y sin montar en ninguna pantalla; los tests lo apagan.
  */
 val LocalUse3DCharacter = staticCompositionLocalOf { true }
 
-/**
- * Tipografía pixel: ningún texto por debajo de 14sp (la fuente pixel
- * pierde legibilidad en tamaños pequeños).
- */
-private val PixelTypography = Typography(
+/** Esquinas generosas de tienda móvil para los componentes Material. */
+private val SoftShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
+private val SoftTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = PixelFontFamily, fontWeight = FontWeight.Bold,
         fontSize = 28.sp, lineHeight = 34.sp,
@@ -153,8 +176,8 @@ private val PixelTypography = Typography(
     ),
 )
 
-private val PixelColorScheme = lightColorScheme(
-    primary = PixelColors.WoodMid,
+private val SoftColorScheme = lightColorScheme(
+    primary = PixelColors.ShopPurpleTop,
     onPrimary = PixelColors.Cream,
     primaryContainer = PixelColors.GoldAction,
     onPrimaryContainer = PixelColors.Ink,
@@ -162,11 +185,11 @@ private val PixelColorScheme = lightColorScheme(
     onSecondary = PixelColors.Cream,
     background = PixelColors.Parchment,
     onBackground = PixelColors.Ink,
-    surface = PixelColors.CardBg,
+    surface = PixelColors.CardWhite,
     onSurface = PixelColors.Ink,
-    surfaceVariant = PixelColors.WoodPale,
-    onSurfaceVariant = PixelColors.WoodDark,
-    outline = PixelColors.WoodDark,
+    surfaceVariant = PixelColors.SoftLavenderBg,
+    onSurfaceVariant = PixelColors.InkSoft,
+    outline = PixelColors.ShopGoldDark,
     error = PixelColors.ErrorRed,
     onError = PixelColors.Cream,
 )
@@ -174,8 +197,9 @@ private val PixelColorScheme = lightColorScheme(
 @Composable
 fun PixelTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = PixelColorScheme,
-        typography = PixelTypography,
+        colorScheme = SoftColorScheme,
+        typography = SoftTypography,
+        shapes = SoftShapes,
         content = content,
     )
 }

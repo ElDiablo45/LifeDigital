@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -111,7 +114,8 @@ private fun PixelBottomBar(
     onSelect: (BottomDestination) -> Unit,
 ) {
     Surface(
-        color = PixelColors.WoodDark,
+        color = PixelColors.ShopPurpleDark,
+        shadowElevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding(),
@@ -119,7 +123,7 @@ private fun PixelBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(86.dp),
+                .height(88.dp),
         ) {
             BottomDestination.entries.forEach { dest ->
                 val selected = dest == current
@@ -127,37 +131,46 @@ private fun PixelBottomBar(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(if (selected) PixelColors.WoodMid else PixelColors.WoodDark)
                         .clickable(role = Role.Tab) { onSelect(dest) }
                         .semantics {
                             this.selected = selected
                             contentDescription = dest.label
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Top,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    // Indicador superior pixel.
+                    // Píldora dorada activa alrededor del icono suave.
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
+                            .size(width = 58.dp, height = 36.dp)
                             .background(
-                                if (selected) {
-                                    PixelColors.GoldAction
+                                brush = if (selected) {
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            PixelColors.ShopGold,
+                                            PixelColors.GoldAction,
+                                        ),
+                                    )
                                 } else {
-                                    PixelColors.WoodDark
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            PixelColors.ShopPurpleDark,
+                                            PixelColors.ShopPurpleDark,
+                                        ),
+                                    )
                                 },
+                                shape = RoundedCornerShape(percent = 50),
                             ),
-                    )
-                    PixelBottomIcon(
-                        destination = dest,
-                        selected = selected,
-                        modifier = Modifier
-                            .padding(top = 6.dp)
-                            .size(30.dp),
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PixelBottomIcon(
+                            destination = dest,
+                            selected = selected,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
                     // «Mercado negro» en dos líneas centradas para que no se
-                    // trunque a «MERCADO» en pantallas estrechas (411 dp).
+                    // trunque en pantallas estrechas (411 dp).
                     val labelText = if (dest == BottomDestination.BLACK_MARKET) {
                         "Mercado\nnegro"
                     } else {
@@ -168,10 +181,10 @@ private fun PixelBottomBar(
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (selected) PixelColors.Cream else PixelColors.WoodPale,
+                        color = if (selected) PixelColors.Cream else Color(0xFFB9A8D9),
                         textAlign = TextAlign.Center,
                         maxLines = if (dest == BottomDestination.BLACK_MARKET) 2 else 1,
-                        modifier = Modifier.padding(horizontal = 2.dp),
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
                     )
                 }
             }

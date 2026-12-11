@@ -41,9 +41,9 @@
 - **Configuración:** fondo morado claro/morado según capas, tarjetas blancas redondeadas, campos y botones pill; los textos de gating/errores no cambian.
 - **Barra inferior:** píldora activa dorada/morada suave con iconos vectoriales, etiquetas completas («Mercado negro» en una o dos líneas legibles, sin recorte).
 
-- [ ] Suite completa en verde; capturas de Inicio/Mercado/Mercado negro/Configuración sin pixel (fuente, iconos, fondo) y sin textos cortados a 411 dp.
+- [x] Suite completa en verde; capturas de Inicio/Mercado/Mercado negro/Configuración sin pixel (fuente, iconos, fondo) y sin textos cortados a 411 dp. (78 tests; TTF Silkscreen borrados.)
 
 ### Task 3: Revisión y cierre
 
-- [ ] `probador-dispositivo`: emulador Pixel_9 — instalar, capturar Inicio/Mercado/Mercado negro/Configuración y recorrer compra/uso de un objeto; `revisor`: que no quedan referencias visibles a pixel (fuente Silkscreen, `drawPixelGrid`, `RectangleShape` como estilo principal) ni comportamientos tocados.
-- [ ] Commit verificado en `desarrollo` + push. La fusión a `main` (`v0.4`, incluye Fase 3 + rediseño) sigue esperando el visto bueno del usuario tras su revisión manual.
+- [x] `probador-dispositivo`: emulador Pixel_9 — instalar, capturar Inicio/Mercado/Mercado negro/Configuración y recorrer compra/uso de un objeto; `revisor`: que no quedan referencias visibles a pixel (fuente Silkscreen, `drawPixelGrid`, `RectangleShape` como estilo principal) ni comportamientos tocados. (Probador APTO en emulador y Robolectric; revisor APTO condicionado sin bloqueantes, línea muerta del frasco retirada.)
+- [x] Commit verificado en `desarrollo` + push. (En curso en este commit.) La fusión a `main` (`v0.4`, incluye Fase 3 + rediseño) sigue esperando el visto bueno del usuario tras su revisión manual.
