@@ -2,10 +2,13 @@ package com.dblife.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,12 +16,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,18 +41,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.core.GameConfig
+import com.dblife.app.domain.BlackItemDef
+import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.ChangeScheduling
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.Mission
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.ResurrectionMission
 import com.dblife.app.domain.VerifyType
+import com.dblife.app.ui.components.MissionIconCatalog
+import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.theme.PixelColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -49,8 +68,10 @@ import kotlinx.coroutines.launch
  * Configuración (Fase 2): se abre desde Inicio (no es una pestaña).
  *
  * Secciones: configuración inicial (terminarla activa el bloqueo de lunes),
- * misiones (editar/borrar), retos castigo (añadir/borrar) y misión de
- * resurrección (nombre y objetivo; se conserva el `iconKey` actual).
+ * misiones (editar/borrar), retos castigo (añadir/borrar), caprichos del
+ * mercado negro (Fase 3: añadir/editar/borrar con límite semanal o mensual,
+ * tras los retos y antes de la resurrección) y misión de resurrección
+ * (nombre y objetivo; se conserva el `iconKey` actual).
  *
  * Cada resultado del repositorio se muestra como texto visible:
  * `SCHEDULED_TUESDAY` avisa de que se aplicará el martes y lo aplicado al
@@ -58,6 +79,7 @@ import kotlinx.coroutines.launch
  * tal cual, en español, sin sustituirlas por un genérico. Mientras hay una
  * operación en curso (`pending` global), los botones están deshabilitados.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConfigScreen(
     repository: GameRepository,
@@ -73,6 +95,9 @@ fun ConfigScreen(
         initialValue = emptyList(),
     )
     val punishmentDefs by repository.punishmentDefs.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+    val blackItemDefs by repository.blackItemDefs.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
     val resurrection by repository.resurrection.collectAsStateWithLifecycle(
@@ -91,6 +116,13 @@ fun ConfigScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var newPunishmentName by remember { mutableStateOf("") }
     var editingMission by remember { mutableStateOf<Mission?>(null) }
+    var newBlackName by remember { mutableStateOf("") }
+    var newBlackPriceText by remember { mutableStateOf("") }
+    var newBlackLimit by remember { mutableStateOf(BlackLimitType.WEEKLY) }
+    var newBlackIconKey by remember { mutableStateOf(MissionIconCatalog.first().key) }
+    var editingBlackItem by remember { mutableStateOf<BlackItemDef?>(null) }
+    val newBlackPrice = newBlackPriceText.trim().toIntOrNull()
+    val newBlackPriceValid = newBlackPrice != null && newBlackPrice >= 1
 
     // Campos de la misión de resurrección: se sincronizan con el flujo solo
     // hasta que el usuario empieza a editar (dirty) para no pisar su texto.
@@ -204,6 +236,64 @@ fun ConfigScreen(
                 throw e
             } catch (e: Exception) {
                 showError(e, "No se pudo borrar el reto.")
+            } finally {
+                pending = false
+            }
+        }
+    }
+
+    fun addBlackItem() {
+        val cleanName = newBlackName.trim()
+        val price = newBlackPrice
+        if (pending || cleanName.isEmpty() || price == null || price < 1) return
+        pending = true
+        errorMessage = null
+        infoMessage = null
+        scope.launch {
+            try {
+                val newId = repository.addBlackItem(
+                    name = cleanName,
+                    iconKey = newBlackIconKey,
+                    priceCoins = price,
+                    limitType = newBlackLimit,
+                )
+                newBlackName = ""
+                newBlackPriceText = ""
+                newBlackLimit = BlackLimitType.WEEKLY
+                newBlackIconKey = MissionIconCatalog.first().key
+                errorMessage = null
+                infoMessage = if (newId == -1L) {
+                    "Capricho programado: se aplicará el martes"
+                } else {
+                    "Capricho añadido."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showError(e, "No se pudo añadir el capricho.")
+            } finally {
+                pending = false
+            }
+        }
+    }
+
+    fun deleteBlackItem(def: BlackItemDef) {
+        if (pending) return
+        pending = true
+        errorMessage = null
+        infoMessage = null
+        scope.launch {
+            try {
+                val scheduling = repository.deleteBlackItem(def.id)
+                showScheduling(
+                    scheduling,
+                    appliedText = "Capricho borrado.",
+                    scheduledText = "Borrado del capricho programado: se aplicará el martes",
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showError(e, "No se pudo borrar el capricho.")
             } finally {
                 pending = false
             }
@@ -515,6 +605,211 @@ fun ConfigScreen(
             }
         }
 
+        // --- Caprichos del mercado negro (Fase 3) -----------------------
+        item(key = "caprichos-header") {
+            SectionTitle(text = "Caprichos del mercado negro")
+        }
+        item(key = "caprichos-form") {
+            Surface(
+                color = PixelColors.CardBg,
+                border = BorderStroke(3.dp, PixelColors.WoodDark),
+                shape = RectangleShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    // Títulos fijos sobre los campos (como en la misión de
+                    // resurrección): la etiqueta precede siempre a su campo
+                    // en el árbol y no se solapa con el texto al escribir.
+                    Text(
+                        text = "Nombre del capricho",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Ink,
+                    )
+                    OutlinedTextField(
+                        value = newBlackName,
+                        onValueChange = {
+                            if (it.length <= 60) newBlackName = it
+                        },
+                        placeholder = { Text(text = "Ej.: Hamburguesa", fontSize = 14.sp) },
+                        singleLine = true,
+                        enabled = !pending,
+                        shape = RectangleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PixelColors.WoodDark,
+                            unfocusedBorderColor = PixelColors.WoodMid,
+                            focusedContainerColor = PixelColors.CardBg,
+                            unfocusedContainerColor = PixelColors.CardBg,
+                            disabledContainerColor = PixelColors.DisabledBg,
+                            cursorColor = PixelColors.WoodDark,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "Precio en monedas",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Ink,
+                    )
+                    OutlinedTextField(
+                        value = newBlackPriceText,
+                        onValueChange = {
+                            if (it.length <= 9) newBlackPriceText = it
+                        },
+                        placeholder = { Text(text = "Ej.: 5", fontSize = 14.sp) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        enabled = !pending,
+                        shape = RectangleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PixelColors.WoodDark,
+                            unfocusedBorderColor = PixelColors.WoodMid,
+                            focusedContainerColor = PixelColors.CardBg,
+                            unfocusedContainerColor = PixelColors.CardBg,
+                            disabledContainerColor = PixelColors.DisabledBg,
+                            cursorColor = PixelColors.WoodDark,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "Límite",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Ink,
+                    )
+                    BlackLimitSelector(
+                        limitType = newBlackLimit,
+                        enabled = !pending,
+                        onSelect = { newBlackLimit = it },
+                    )
+                    Text(
+                        text = "Icono",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Ink,
+                    )
+                    BlackIconGrid(
+                        iconKey = newBlackIconKey,
+                        enabled = !pending,
+                        onSelect = { newBlackIconKey = it },
+                    )
+                    ConfigActionButton(
+                        text = "Añadir capricho",
+                        enabled = !pending && newBlackName.isNotBlank() && newBlackPriceValid,
+                        containerColor = PixelColors.GreenAction,
+                        contentColor = PixelColors.Cream,
+                        onClick = { addBlackItem() },
+                    )
+                }
+            }
+        }
+        if (blackItemDefs.isEmpty()) {
+            item(key = "caprichos-vacio") {
+                Text(
+                    text = "Todavía no tienes caprichos.",
+                    fontSize = 15.sp,
+                    color = PixelColors.WoodDark,
+                )
+            }
+        } else {
+            items(
+                items = blackItemDefs,
+                key = { "caprichos-${it.id}" },
+            ) { def ->
+                Surface(
+                    color = PixelColors.CardBg,
+                    border = BorderStroke(2.dp, PixelColors.WoodMid),
+                    shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(PixelColors.Cream)
+                                    .border(2.dp, PixelColors.WoodLight)
+                                    .padding(6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PixelMissionIcon(
+                                    iconKey = def.iconKey,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = def.name,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PixelColors.Ink,
+                                    maxLines = 2,
+                                )
+                                Text(
+                                    text = "${def.priceCoins} monedas",
+                                    fontSize = 14.sp,
+                                    color = PixelColors.WoodDark,
+                                )
+                                Text(
+                                    text = blackLimitLabel(def.limitType),
+                                    fontSize = 14.sp,
+                                    color = PixelColors.WoodDark,
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { editingBlackItem = def },
+                                enabled = !pending,
+                                shape = RectangleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PixelColors.GoldAction,
+                                    contentColor = PixelColors.Ink,
+                                    disabledContainerColor = PixelColors.DisabledBg,
+                                    disabledContentColor = PixelColors.DisabledInk,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            ) {
+                                Text(text = "Editar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = { deleteBlackItem(def) },
+                                enabled = !pending,
+                                shape = RectangleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PixelColors.WoodMid,
+                                    contentColor = PixelColors.Cream,
+                                    disabledContainerColor = PixelColors.DisabledBg,
+                                    disabledContentColor = PixelColors.DisabledInk,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            ) {
+                                Text(text = "Borrar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // --- Misión de resurrección ------------------------------------
         item(key = "resurreccion-header") {
             SectionTitle(text = "Misión de resurrección")
@@ -654,6 +949,36 @@ fun ConfigScreen(
             },
         )
     }
+
+    val blackItemBeingEdited = editingBlackItem
+    if (blackItemBeingEdited != null) {
+        EditBlackItemDialog(
+            def = blackItemBeingEdited,
+            onDismiss = { editingBlackItem = null },
+            onUpdate = { name, iconKey, priceCoins, limitType ->
+                repository.updateBlackItem(
+                    id = blackItemBeingEdited.id,
+                    name = name,
+                    iconKey = iconKey,
+                    priceCoins = priceCoins,
+                    limitType = limitType,
+                )
+            },
+            onSavedUpdated = { scheduling ->
+                editingBlackItem = null
+                showScheduling(
+                    scheduling,
+                    appliedText = "Capricho actualizado.",
+                    scheduledText = "Edición del capricho programada: se aplicará el martes",
+                )
+            },
+            onError = { message ->
+                // El diálogo muestra el mensaje tal cual; queda también en
+                // la pantalla de Configuración al cerrarlo.
+                errorMessage = message
+            },
+        )
+    }
 }
 
 @Composable
@@ -714,4 +1039,301 @@ private fun ConfigActionButton(
     ) {
         Text(text = text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+/** Texto exacto del límite de un capricho: «1 por semana» o «1 por mes». */
+private fun blackLimitLabel(limitType: BlackLimitType): String = when (limitType) {
+    BlackLimitType.WEEKLY -> "1 por semana"
+    BlackLimitType.MONTHLY -> "1 por mes"
+}
+
+/** Selector de límite del capricho: dos opciones a ancho repartido. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BlackLimitSelector(
+    limitType: BlackLimitType,
+    enabled: Boolean,
+    onSelect: (BlackLimitType) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(
+            BlackLimitType.WEEKLY to "1 por semana",
+            BlackLimitType.MONTHLY to "1 por mes",
+        ).forEach { (option, label) ->
+            FilterChip(
+                selected = limitType == option,
+                onClick = { onSelect(option) },
+                enabled = enabled,
+                label = {
+                    Text(
+                        text = label,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                shape = RectangleShape,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = PixelColors.CardBg,
+                    labelColor = PixelColors.WoodDark,
+                    selectedContainerColor = PixelColors.GoldAction,
+                    selectedLabelColor = PixelColors.Ink,
+                    disabledContainerColor = PixelColors.DisabledBg,
+                    disabledSelectedContainerColor = PixelColors.DisabledBg,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+            )
+        }
+    }
+}
+
+/** Selector de icono del catálogo de misiones en rejilla de 2 columnas. */
+@Composable
+private fun BlackIconGrid(
+    iconKey: String,
+    enabled: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MissionIconCatalog.chunked(2).forEach { rowIcons ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowIcons.forEach { icon ->
+                    val selected = iconKey == icon.key
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(
+                                if (selected) Color(0xFFFFE8B3) else PixelColors.CardBg,
+                            )
+                            .border(
+                                width = if (selected) 3.dp else 2.dp,
+                                color = if (selected) {
+                                    PixelColors.CoinDark
+                                } else {
+                                    PixelColors.WoodLight
+                                },
+                            )
+                            .selectable(
+                                selected = selected,
+                                enabled = enabled,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(icon.key) },
+                            )
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        PixelMissionIcon(
+                            iconKey = icon.key,
+                            modifier = Modifier.size(40.dp),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = icon.label,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PixelColors.Ink,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                if (rowIcons.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Diálogo «Editar capricho» con los mismos campos que el formulario inline.
+ * Los errores del repositorio (p. ej. el gating de lunes) se muestran tal
+ * cual en el diálogo y se avisan con [onError], sin sustituirlos por un
+ * genérico (solo si el mensaje viniera vacío se usa un texto de reserva).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditBlackItemDialog(
+    def: BlackItemDef,
+    onDismiss: () -> Unit,
+    onUpdate: suspend (name: String, iconKey: String, priceCoins: Int, limitType: BlackLimitType) -> ChangeScheduling,
+    onSavedUpdated: (ChangeScheduling) -> Unit,
+    onError: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var name by remember(def.id) { mutableStateOf(def.name) }
+    var priceText by remember(def.id) { mutableStateOf(def.priceCoins.toString()) }
+    var limitType by remember(def.id) { mutableStateOf(def.limitType) }
+    var iconKey by remember(def.id) { mutableStateOf(def.iconKey) }
+    var saving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val price = priceText.trim().toIntOrNull()
+    val priceValid = price != null && price >= 1
+
+    fun save() {
+        val cleanName = name.trim()
+        val cleanPrice = price
+        if (saving || cleanName.isEmpty() || cleanPrice == null || cleanPrice < 1) return
+        saving = true
+        errorMessage = null
+        scope.launch {
+            try {
+                val scheduling = onUpdate(cleanName, iconKey, cleanPrice, limitType)
+                onSavedUpdated(scheduling)
+                onDismiss()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Mensaje del repositorio tal cual (en español), sin genérico.
+                val message = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo guardar el capricho. Inténtalo de nuevo."
+                errorMessage = message
+                onError(message)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        containerColor = PixelColors.Parchment,
+        shape = RectangleShape,
+        title = {
+            Text(
+                text = "Editar capricho",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = PixelColors.Ink,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Nombre del capricho",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Ink,
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { if (it.length <= 60) name = it },
+                    placeholder = { Text(text = "Ej.: Hamburguesa", fontSize = 14.sp) },
+                    singleLine = true,
+                    enabled = !saving,
+                    shape = RectangleShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PixelColors.WoodDark,
+                        unfocusedBorderColor = PixelColors.WoodMid,
+                        focusedContainerColor = PixelColors.CardBg,
+                        unfocusedContainerColor = PixelColors.CardBg,
+                        disabledContainerColor = PixelColors.DisabledBg,
+                        cursorColor = PixelColors.WoodDark,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = "Precio en monedas",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Ink,
+                )
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { if (it.length <= 9) priceText = it },
+                    placeholder = { Text(text = "Ej.: 5", fontSize = 14.sp) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    enabled = !saving,
+                    shape = RectangleShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PixelColors.WoodDark,
+                        unfocusedBorderColor = PixelColors.WoodMid,
+                        focusedContainerColor = PixelColors.CardBg,
+                        unfocusedContainerColor = PixelColors.CardBg,
+                        disabledContainerColor = PixelColors.DisabledBg,
+                        cursorColor = PixelColors.WoodDark,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = "Límite",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Ink,
+                )
+                BlackLimitSelector(
+                    limitType = limitType,
+                    enabled = !saving,
+                    onSelect = { limitType = it },
+                )
+                Text(
+                    text = "Icono",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Ink,
+                )
+                BlackIconGrid(
+                    iconKey = iconKey,
+                    enabled = !saving,
+                    onSelect = { iconKey = it },
+                )
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        fontSize = 14.sp,
+                        color = PixelColors.ErrorRed,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { save() },
+                enabled = name.isNotBlank() && priceValid && !saving,
+                shape = RectangleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PixelColors.GreenAction,
+                    contentColor = PixelColors.Cream,
+                    disabledContainerColor = PixelColors.DisabledBg,
+                    disabledContentColor = PixelColors.DisabledInk,
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = "Guardar capricho",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { if (!saving) onDismiss() },
+                enabled = !saving,
+            ) {
+                Text(
+                    text = "Cancelar",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.WoodDark,
+                )
+            }
+        },
+    )
 }

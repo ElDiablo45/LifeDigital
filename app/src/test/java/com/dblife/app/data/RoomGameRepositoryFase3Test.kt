@@ -267,6 +267,29 @@ class RoomGameRepositoryFase3Test {
     }
 
     @Test
+    fun laFotoDeLaOfertaMandaSiElCaprichoSeBorraTrasGenerarla() = runBlocking {
+        // Regresión F3-m1: la oferta guarda foto completa (incl. limitType);
+        // borrar el capricho después no impide comprar la oferta de hoy.
+        ganarMonedas()
+        val caprichoId = repository.addBlackItem("Pizza", "heart", 30, BlackLimitType.WEEKLY)
+        val oferta = repository.ensureTodayBlackOffer()!!
+        assertEquals(BlackLimitType.WEEKLY, oferta.limitType)
+
+        assertEquals(ChangeScheduling.APPLIED_IMMEDIATELY, repository.deleteBlackItem(caprichoId))
+        assertTrue(repository.blackItemDefs.first().isEmpty())
+
+        // La compra usa la foto: precio de la oferta y vale con su offerId.
+        assertTrue(repository.buyBlackOffer(oferta.id))
+        assertEquals(170, repository.player.first().coins)
+        val vale = repository.blackCoupons.first().single()
+        assertEquals(oferta.id, vale.offerId)
+        assertEquals(caprichoId, vale.blackItemId)
+        assertEquals("Pizza", vale.itemName)
+        assertEquals(30, vale.priceCoins)
+        assertTrue(vale.pending)
+    }
+
+    @Test
     fun comprarSinMonedasNoDescuentaNiDejaVale() = runBlocking {
         repository.addBlackItem("Pizza", "heart", 5, BlackLimitType.WEEKLY)
         val oferta = repository.ensureTodayBlackOffer()!!

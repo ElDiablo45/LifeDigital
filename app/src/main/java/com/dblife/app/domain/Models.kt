@@ -143,9 +143,10 @@ data class BlackItemDef(
 )
 
 /**
- * Oferta del día del mercado negro: foto del capricho al generarla
- * (nombre, icono y precio), única por fecha (`UNIQUE(dateKey)` en Room).
- * No cambia en todo el día aunque cambie la configuración.
+ * Oferta del día del mercado negro: foto del capricho al generarla (nombre,
+ * icono, precio y tipo de límite), única por fecha (`UNIQUE(dateKey)` en
+ * Room). No cambia en todo el día aunque cambie la configuración: la compra
+ * se rige por esta foto, no por el capricho actual.
  */
 data class BlackOffer(
     val id: Long,
@@ -154,6 +155,7 @@ data class BlackOffer(
     val itemName: String,
     val iconKey: String,
     val priceCoins: Int,
+    val limitType: BlackLimitType,
 )
 
 /**

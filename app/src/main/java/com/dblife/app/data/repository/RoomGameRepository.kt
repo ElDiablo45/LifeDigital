@@ -649,6 +649,7 @@ class RoomGameRepository(
                 itemName = chosen.name,
                 iconKey = chosen.iconKey,
                 priceCoins = chosen.priceCoins,
+                limitType = chosen.limitType,
                 createdAtEpochMs = clock.now().toEpochMilli(),
             ),
         )
@@ -718,14 +719,11 @@ class RoomGameRepository(
                 return@withTransaction false
             }
 
-            // El capricho ya no existe (borrado tras generar la oferta foto):
-            // no se puede comprar algo que ya no está en el catálogo.
-            val def = blackItemDao.getBlackItem(offer.blackItemId)
-                ?: return@withTransaction false
-
-            // Límite re-comprobado dentro de la transacción, por si la oferta
-            // se generó antes de comprar este capricho en el periodo.
-            val limitType = BlackLimitType.valueOf(def.limitType)
+            // La foto manda (F3-m1): la oferta se compra tal cual se generó,
+            // aunque el capricho se haya editado o borrado después. El límite
+            // se re-comprueba dentro de la transacción con el tipo DE LA OFERTA,
+            // por si el capricho ya se compró en este periodo por otra vía.
+            val limitType = BlackLimitType.valueOf(offer.limitType)
             if (countPurchasesInCurrentPeriod(offer.blackItemId, limitType, today) >= BLACK_ITEM_LIMIT) {
                 return@withTransaction false
             }

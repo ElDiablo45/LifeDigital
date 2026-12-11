@@ -97,6 +97,7 @@ internal fun BlackOfferEntity.toDomain(): BlackOffer = BlackOffer(
     itemName = itemName,
     iconKey = iconKey,
     priceCoins = priceCoins,
+    limitType = BlackLimitType.valueOf(limitType),
 )
 
 /** Mapping entidad Room → dominio (vale del mercado negro). */

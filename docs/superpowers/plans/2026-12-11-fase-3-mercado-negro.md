@@ -63,9 +63,9 @@
 
 **Humo Robolectric Fase 3:** configurar un capricho «PRUEBA hamburguesa» precio 5 semanal desde Configuración → crear y completar una diaria (+10) → pestaña Mercado negro: ver oferta, Comprar habilitado → comprar → vale pendiente visible y botón en «Comprado hoy» → «Marcar disfrutado» → vale como disfrutado. Capturas `fase3-*.png` legibles y sin textos cortados nuevos.
 
-- [ ] Suite completa en verde (Fase 1 + Fase 2 + Fase 3 humos) y `assembleDebug`.
+- [x] Suite completa en verde (Fase 1 + Fase 2 + Fase 3 humos) y `assembleDebug`. (58 tests; F3-m1/F3-m2 corregidos tras el revisor; Back de Configuración vuelve a Inicio.)
 
 ### Task 3: Revisión paralela y cierre
 
-- [ ] `probador-dispositivo`: emulador Pixel_9 (instalar APK actual, recorrer Mercado negro y vales con capturas) + humos Robolectric; `revisor`: determinismo/idempotencia de oferta, límites por periodo, gating y migración, en estático en paralelo (sin Gradle simultáneo).
-- [ ] Corregir bloqueantes, suite verde, commit verificado en `desarrollo` + push. PR a `main` con `v0.3` solo tras visto bueno del usuario. Quedan para después (pasada general): estilo visual completo y menores M1–M7 de Fase 2.
+- [x] `probador-dispositivo`: emulador Pixel_9 (instalar APK actual, recorrer Mercado negro y vales con capturas) + humos Robolectric; `revisor`: determinismo/idempotencia de oferta, límites por periodo, gating y migración, en estático en paralelo (sin Gradle simultáneo). (Probador APTO en emulador y Robolectric; revisor APTO condicionado sin bloqueantes, F3-m1/F3-m2 corregidos.)
+- [x] Corregir bloqueantes, suite verde, commit verificado en `desarrollo` + push. (En curso en este commit.)

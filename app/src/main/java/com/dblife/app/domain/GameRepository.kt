@@ -178,8 +178,10 @@ interface GameRepository {
     /**
      * Compra la oferta indicada en una transacción tras liquidar periodos:
      * exige que sea la oferta de hoy, no comprada hoy, vidas > 0, monedas
-     * suficientes y el límite del periodo no alcanzado (re-comprobado dentro
-     * de la transacción). Descuenta de forma atómica, crea el vale pendiente
+     * suficientes y el límite del periodo no alcanzado según el `limitType`
+     * de la foto de la oferta (re-comprobado dentro de la transacción; la
+     * foto manda aunque el capricho se haya editado o borrado). Descuenta
+     * de forma atómica, crea el vale pendiente
      * y un registro idempotente en `purchase_logs`; repetir no cobra dos veces.
      *
      * @return true solo si la compra se aplicó.

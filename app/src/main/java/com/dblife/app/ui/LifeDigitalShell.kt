@@ -1,5 +1,6 @@
 package com.dblife.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,9 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
     // conserva el destino elegido al volver.
     var showConfig by rememberSaveable { mutableStateOf(false) }
 
+    // El botón Atrás del sistema sale de Configuración a Inicio, no de la app.
+    BackHandler(enabled = showConfig) { showConfig = false }
+
     Scaffold(
         modifier = modifier,
         containerColor = PixelColors.Parchment,
@@ -92,7 +96,7 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
                         onOpenConfig = { showConfig = true },
                     )
                     BottomDestination.MARKET -> MarketScreen(repository = repository)
-                    BottomDestination.BLACK_MARKET -> BlackMarketScreen()
+                    BottomDestination.BLACK_MARKET -> BlackMarketScreen(repository = repository)
                 }
             }
         }

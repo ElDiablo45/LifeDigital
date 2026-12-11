@@ -146,7 +146,8 @@ val MIGRATION_2_3: Migration = object : Migration(2, 3) {
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `black_offers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                 "`dateKey` TEXT NOT NULL, `blackItemId` INTEGER NOT NULL, `itemName` TEXT NOT NULL, " +
-                "`iconKey` TEXT NOT NULL, `priceCoins` INTEGER NOT NULL, `createdAtEpochMs` INTEGER NOT NULL)",
+                "`iconKey` TEXT NOT NULL, `priceCoins` INTEGER NOT NULL, `limitType` TEXT NOT NULL, " +
+                "`createdAtEpochMs` INTEGER NOT NULL)",
         )
         db.execSQL(
             "CREATE UNIQUE INDEX IF NOT EXISTS `index_black_offers_dateKey` " +
