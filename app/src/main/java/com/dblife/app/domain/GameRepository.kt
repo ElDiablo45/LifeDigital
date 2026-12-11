@@ -29,6 +29,15 @@ interface GameRepository {
     /** Objetos que tiene el jugador (solo con cantidad mayor que cero). */
     val inventory: Flow<List<InventoryItem>>
 
+    /** Efectos de objetos del mercado en vigor (café, paraguas, camping, semilla). */
+    val effects: Flow<PlayerEffects>
+
+    /**
+     * Compras de la semana ISO actual por `itemKey`, contadas desde
+     * `purchase_logs` (incluye solo las claves que tienen compras esta semana).
+     */
+    val weeklyPurchaseCounts: Flow<Map<String, Int>>
+
     /** Misión de resurrección y su progreso actual. */
     val resurrection: Flow<ResurrectionMission>
 
@@ -89,13 +98,62 @@ interface GameRepository {
     suspend fun completePunishment(id: Long): Boolean
 
     /**
-     * Compra un objeto del catálogo ([ShopCatalog]). Bloqueada con 0 vidas
-     * y si no hay monedas suficientes: en ese caso no descuenta nada.
+     * Compra un objeto del catálogo ([ShopCatalog]). Bloqueada con 0 vidas,
+     * si no hay monedas suficientes o si ya se alcanzó el límite semanal ISO
+     * del objeto en esta semana: en esos casos no descuenta nada.
      *
      * @return true solo si la compra se aplicó (monedas, inventario y
      *         registro idempotente en la misma transacción).
      */
     suspend fun buyItem(itemKey: String): Boolean
+
+    /**
+     * Usa el dado para cambiar un castigo pendiente por otro reto al azar
+     * (distinto del actual), con el plazo intacto.
+     * @return false sin stock, si no está pendiente o si no hay alternativa
+     *         distinta en la lista; en ese caso no consume el dado.
+     */
+    suspend fun rerollPunishment(punishmentId: Long): Boolean
+
+    /**
+     * Usa el reloj de arena: +1 día al plazo de un castigo pendiente.
+     * @return false sin stock o si no está pendiente (sin consumir).
+     */
+    suspend fun extendPunishment(punishmentId: Long): Boolean
+
+    /**
+     * Usa las botas ligeras: marca un castigo pendiente como reducido.
+     * @return false sin stock, si no está pendiente o si ya estaba reducido
+     *         (sin consumir en ese caso).
+     */
+    suspend fun halvePunishment(punishmentId: Long): Boolean
+
+    /**
+     * Activa el café: doble XP (no monedas) hasta el inicio de mañana.
+     * @return false sin stock o si el boost ya está activo (sin consumir).
+     */
+    suspend fun activateCoffee(): Boolean
+
+    /**
+     * Arma el paraguas de racha: el próximo día no perfecto liquidado no
+     * romperá la racha (el castigo se genera igual).
+     * @return false sin stock o si ya estaba armado (sin consumir).
+     */
+    suspend fun armUmbrella(): Boolean
+
+    /**
+     * Reserva el día de camping para mañana: ese día las diarias no generan
+     * castigo, la racha se conserva y la semilla hace pausa.
+     * @return false sin stock o si ya hay una reserva (sin consumir).
+     */
+    suspend fun scheduleCamping(): Boolean
+
+    /**
+     * Planta la semilla misteriosa hoy: tras 3 días perfectos seguidos
+     * posteriores a la planta florece y da una maceta (`flower_pot`).
+     * @return false sin stock o si ya hay una planta (sin consumir).
+     */
+    suspend fun plantSeed(): Boolean
 
     /** Usa un escudo para anular un castigo pendiente. @return false sin stock o si no está pendiente. */
     suspend fun useShieldOnPunishment(punishmentId: Long): Boolean

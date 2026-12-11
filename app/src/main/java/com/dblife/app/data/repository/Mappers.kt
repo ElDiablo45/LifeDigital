@@ -3,6 +3,7 @@ package com.dblife.app.data.repository
 import com.dblife.app.data.entity.BlackCouponEntity
 import com.dblife.app.data.entity.BlackItemDefEntity
 import com.dblife.app.data.entity.BlackOfferEntity
+import com.dblife.app.data.entity.EffectStateEntity
 import com.dblife.app.data.entity.InventoryItemEntity
 import com.dblife.app.data.entity.MissionEntity
 import com.dblife.app.data.entity.PendingPunishmentEntity
@@ -19,6 +20,7 @@ import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.CompletionOutcome
 import com.dblife.app.domain.PendingPunishment
 import com.dblife.app.domain.Player
+import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.PunishmentDef
 import com.dblife.app.domain.PunishmentStatus
 import com.dblife.app.domain.ResurrectionMission
@@ -63,6 +65,16 @@ internal fun PendingPunishmentEntity.toDomain(): PendingPunishment = PendingPuni
     sourcePeriodKey = sourcePeriodKey,
     deadlineEndExclusive = LocalDate.ofEpochDay(deadlineEndExclusiveEpochDay),
     status = PunishmentStatus.valueOf(status),
+    reduced = reduced,
+)
+
+/** Mapping entidad Room → dominio (efectos de objetos del mercado). */
+internal fun EffectStateEntity.toDomain(): PlayerEffects = PlayerEffects(
+    xpBoostUntilEpochMs = xpBoostUntilEpochMs,
+    umbrellaArmed = umbrellaArmed,
+    campingRestEpochDay = campingRestEpochDay,
+    seedPlantedEpochDay = seedPlantedEpochDay,
+    seedPerfectDays = seedPerfectDays,
 )
 
 /** Mapping entidad Room → dominio. */

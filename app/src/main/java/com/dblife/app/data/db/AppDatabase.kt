@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dblife.app.data.dao.BlackCouponDao
 import com.dblife.app.data.dao.BlackItemDao
 import com.dblife.app.data.dao.BlackOfferDao
+import com.dblife.app.data.dao.EffectStateDao
 import com.dblife.app.data.dao.InventoryDao
 import com.dblife.app.data.dao.MissionCompletionDao
 import com.dblife.app.data.dao.MissionDao
@@ -19,6 +20,7 @@ import com.dblife.app.data.dao.ResurrectionDao
 import com.dblife.app.data.entity.BlackCouponEntity
 import com.dblife.app.data.entity.BlackItemDefEntity
 import com.dblife.app.data.entity.BlackOfferEntity
+import com.dblife.app.data.entity.EffectStateEntity
 import com.dblife.app.data.entity.InventoryItemEntity
 import com.dblife.app.data.entity.MissionCompletionEntity
 import com.dblife.app.data.entity.MissionEntity
@@ -30,7 +32,7 @@ import com.dblife.app.data.entity.PunishmentDefEntity
 import com.dblife.app.data.entity.PurchaseLogEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
 
-/** Base de datos Room (Fase 3, versión 3). */
+/** Base de datos Room (rediseño del Mercado, versión 4). */
 @Database(
     entities = [
         PlayerStateEntity::class,
@@ -46,8 +48,9 @@ import com.dblife.app.data.entity.ResurrectionStateEntity
         BlackItemDefEntity::class,
         BlackOfferEntity::class,
         BlackCouponEntity::class,
+        EffectStateEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -63,6 +66,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun blackItemDao(): BlackItemDao
     abstract fun blackOfferDao(): BlackOfferDao
     abstract fun blackCouponDao(): BlackCouponDao
+    abstract fun effectStateDao(): EffectStateDao
 }
 
 /**
@@ -162,6 +166,27 @@ val MIGRATION_2_3: Migration = object : Migration(2, 3) {
         db.execSQL(
             "CREATE UNIQUE INDEX IF NOT EXISTS `index_black_coupons_offerId` " +
                 "ON `black_coupons` (`offerId`)",
+        )
+    }
+}
+
+/**
+ * Migración explícita 3 → 4 (sin fallback destructivo: los datos de la
+ * Fase 3 se conservan). Añade `pending_punishments.reduced` como última
+ * columna (así queda en la entidad) y crea la tabla singleton
+ * `effect_state`. El CREATE TABLE reproduce exactamente el esquema que
+ * Room espera para la v4. La cadena completa queda 1 → 2 → 3 → 4.
+ */
+val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `pending_punishments` ADD COLUMN `reduced` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `effect_state` (`id` INTEGER NOT NULL, " +
+                "`xpBoostUntilEpochMs` INTEGER, `umbrellaArmed` INTEGER NOT NULL, " +
+                "`campingRestEpochDay` INTEGER, `seedPlantedEpochDay` INTEGER, " +
+                "`seedPerfectDays` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         )
     }
 }

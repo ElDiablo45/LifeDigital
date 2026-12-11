@@ -1,5 +1,6 @@
 package com.dblife.app.data.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -24,4 +25,10 @@ data class PendingPunishmentEntity(
     val status: String,
     val generatedAtEpochMs: Long,
     val resolvedAtEpochMs: Long? = null,
+    /**
+     * Rediseño del Mercado (v4): botas ligeras aplicadas. Última columna y
+     * con `defaultValue` SQL para que la migración 3→4 (`DEFAULT 0`)
+     * coincida con el esquema que Room espera.
+     */
+    @ColumnInfo(defaultValue = "0") val reduced: Boolean = false,
 )

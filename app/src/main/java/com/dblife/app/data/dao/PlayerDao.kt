@@ -49,6 +49,14 @@ interface PlayerDao {
     @Query("UPDATE player_state SET lives = :lives WHERE id = :id")
     suspend fun setLives(id: Int, lives: Int): Int
 
+    /** Suma XP y fija el nivel recalculado en la misma operación (dentro de tx). */
+    @Query("UPDATE player_state SET xp = xp + :amount, level = :level WHERE id = :id")
+    suspend fun addXpAndLevel(id: Int, amount: Int, level: Int): Int
+
+    /** Fija los días de racha tras liquidar los días cerrados (dentro de tx). */
+    @Query("UPDATE player_state SET streakDays = :streakDays WHERE id = :id")
+    suspend fun setStreakDays(id: Int, streakDays: Int): Int
+
     /** Marca la configuración inicial como terminada (usar dentro de una transacción). */
     @Query("UPDATE player_state SET setupCompleted = 1 WHERE id = :id")
     suspend fun markSetupCompleted(id: Int): Int

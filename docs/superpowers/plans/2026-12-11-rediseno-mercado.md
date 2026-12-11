@@ -58,7 +58,7 @@
 
 **Tests (Robolectric + FakeClock):** límite semanal (3.er escudo misma semana false, siguiente semana true); dado cambia a otro reto y sin repuesto no consume; reloj suma 1 día y retrasa la expiración; botas marcan reduced una vez; café duplica XP de una diaria completada hoy (y no monedas) y no se duplica tras medianoche; paraguas conserva racha en un día fallido con castigo generado; camping: al día siguiente la diaria fallida no genera castigo y la racha no cae; semilla: 3 días perfectos seguidos dan `flower_pot`, un fallo intermedio resetea; racha: 2 días perfectos → `streakDays = 2`, fallo → 0; migración 3→4 conserva jugador/castigos.
 
-- [ ] Tests en verde; sin tocar `ui/`.
+- [x] Tests en verde; sin tocar `ui/`. (74/74 data+dominio; humos Fase 1/2 en rojo hasta la Task 2 porque «Escudo» ya no se ve sin scroll en el LazyColumn viejo.)
 
 ### Task 2: UI — Inicio sin avatar y Mercado estilo tienda de juego (interfaz-pixel)
 

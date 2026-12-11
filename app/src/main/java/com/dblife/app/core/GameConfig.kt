@@ -36,6 +36,22 @@ object GameConfig {
     /** Precio del frasco de vida (+1 vida o anula un castigo al usarlo). */
     const val lifeFlaskPriceCoins: Int = 60
 
+    /** Experiencia (XP) por completar una misión diaria. */
+    const val xpDaily: Int = 10
+
+    /** Experiencia (XP) por completar una misión semanal. */
+    const val xpWeekly: Int = 30
+
+    /** Experiencia (XP) por completar una misión mensual. */
+    const val xpMonthly: Int = 100
+
+    /** Experiencia (XP) por completar una misión de la frecuencia dada. */
+    fun xpForFrequency(frequency: MissionFrequency): Int = when (frequency) {
+        MissionFrequency.DAILY -> xpDaily
+        MissionFrequency.WEEKLY -> xpWeekly
+        MissionFrequency.MONTHLY -> xpMonthly
+    }
+
     /** Recompensa en monedas por completar una misión de la frecuencia dada. */
     fun rewardCoins(frequency: MissionFrequency): Int = when (frequency) {
         MissionFrequency.DAILY -> dailyRewardCoins
