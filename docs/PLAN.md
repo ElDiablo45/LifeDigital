@@ -7,8 +7,7 @@ especial con los mercados cerrados. Todo **local**: sin cuentas, sin servidor, s
 - **Plataforma:** Android vertical, minSdk 26 / targetSdk 36 / compileSdk 36 (SDK 36.1 instalado).
 - **Dispositivo de referencia:** Pixel 9.
 - **Stack:** Kotlin, Jetpack Compose, Room, WorkManager, Health Connect. Versiones estables.
-- **Paquete (applicationId):** ⏳ *pendiente de confirmación del usuario en el chat* (provisional en documentos: `com.lifedigital.app`). Se fija antes de crear el proyecto de la Fase 1; tras publicar no se puede cambiar.
-- **Nombre visible:** ⏳ pendiente (provisional: «LifeDigital»).
+- **Paquete (applicationId):** `com.dblife.app` — **Nombre visible:** «dbLife» (decidido por el usuario; se fija antes de crear el proyecto de la Fase 1).
 
 ---
 
@@ -71,7 +70,7 @@ app/src/main/java/<paquete>/
 ├── domain/                    # reglas puras, sin Android  [logica-juego]
 │   ├── Periods.kt             # día/semana/mes, periodKey, cortes 00:00 / domingo
 │   ├── Streaks.kt, Levels.kt  # racha y curva de XP/nivel
-│   ├── MissionService.kt      # completar, recompensas idempotentes, edición domingo
+│   ├── MissionService.kt      # completar, recompensas idempotentes, edición lunes→martes
 │   ├── PunishmentService.kt   # generar castigos, vencimientos, perder vidas
 │   ├── MarketService.kt       # compras, inventario, escudo/frasco
 │   └── BlackMarketService.kt  # oferta diaria determinista, límites, vales
@@ -125,7 +124,7 @@ barrera anti-doble-aplicación junto a las transacciones.
 | `BlackCoupon` | purchaseId, blackItemId, enjoyedAt? | Vale hasta marcarlo disfrutado; no caduca |
 | `Reminder` | missionId?, timeOfDay, enabled | Avisos configurables por hora y misión |
 | `ResurrectionDef` (singleton) | name, iconKey, verifyType, targetQty, timerMinutes, healthKind | Misión configurable por el usuario |
-| `EditDraft` | payload JSON, createdSunday, appliesAt (lunes 00:00) | Cambios del domingo en borrador; se aplican el lunes |
+| `EditDraft` | payload JSON, createdMonday, appliesAt (martes 00:00) | Cambios hechos el lunes en borrador; se aplican el martes |
 | `PlayerCosmetic` | slot (HAIR/CLOTHES/ACCESSORY), variantKey | Personalización del muñeco (sobre `InventoryItem`) |
 | `TimerSession` | missionId, endsAtEpochMs, status | Persiste el fin: sobrevive a apagar la pantalla/reiniciar |
 
@@ -155,13 +154,15 @@ Con `Clock` inyectado, todo esto se testea sin tocar la hora real del móvil.
 ### Fallos, castigos y vidas
 - Máx. **5 vidas**. Al cerrar un periodo con una misión incumplida se genera **un** reto castigo
   elegido de la lista del usuario (se asigna una lista por misión; si no tiene, de la lista general).
-- El castigo se puede cumplir hasta el **final del día siguiente** al cierre del periodo
-  (para diarias: mañana 23:59; para semanales cerradas el domingo: lunes 23:59 — *interpretación a aprobar*).
+- El castigo se puede cumplir hasta el final del plazo según el tipo de misión que lo generó
+  (**decidido**): diaria → final del día siguiente al cierre; semanal → final del domingo
+  siguiente al cierre; mensual → 7 días naturales tras el cierre (23:59 del séptimo día).
   Si vence sin cumplir: **−1 vida** y el castigo se marca expirado.
 - Un castigo pendiente se puede anular con un objeto (escudo o frasco).
-- **Máximo 3 castigos pendientes.** *Propuesta:* si ya hay 3, el nuevo fallo se registra en el
-  historial como «sin castigo (límite alcanzado)» y se liquida sin generar un cuarto en espera
-  — *a aprobar por el usuario; alternativa: sustituir el más antiguo*.
+- **Máximo 3 castigos pendientes (decidido).** Si ya hay 3 pendientes y se produce un nuevo fallo,
+  **no se crea un cuarto**: el fallo se registra en el historial como «sin castigo (límite
+  alcanzado)» y se liquida sin generar un nuevo reto. Al cumplirse/anularse/expirar uno, se libera
+  el hueco para fallos futuros.
 - Si el usuario no abre la app varios días, al volver se liquidan los periodos perdidos
   (días, semanas, meses) **una sola vez cada uno** (`PeriodSettlement`).
 - **Sin vidas (0):** aparece la misión de resurrección configurable; **Mercado y Mercado negro
@@ -173,6 +174,17 @@ Con `Clock` inyectado, todo esto se testea sin tocar la hora real del móvil.
 - Ropa y accesorios comprables con monedas (algunos además exigen nivel) para personalizar el muñeco.
 - Tendero pixel art que atiende la tienda; la compra reproduce la animación de compra.
 
+### Economía (estudio previo, más adelante)
+- Los valores de esta sección (recompensas 10/50/200, escudo 40, frasco 60, precios de ropa y del
+  mercado negro) son **provisionales** mientras no se haga el estudio de economía.
+- Antes de cerrar los precios de la Fase 2 se entregará un estudio (`docs/ECONOMIA.md`) que mida
+  fuentes de monedas (misiones por periodo y bonus de racha) frente a sumideros (escudo, frasco,
+  ropa/accesorios, caprichos), estime lo que se puede ganar por día/semana con un uso normal y
+  proponga ajustes para que nada se farmee sin límite ni quede inalcanzable. El usuario aprueba
+  esos ajustes; después solo se tocan en `GameConfig.kt`.
+- Las recompensas por frecuencia no se editan desde la app: cualquier cambio de números es de
+  código/configuración, nunca un ajuste dentro de la partida.
+
 ### Mercado negro (capricho del día)
 - Caprichos configurables (nombre, icono, precio, límite: 1/semana o 1/mes; 1 por defecto).
 - **Un** capricho al azar **por día**, determinista por fecha: mismo resultado todo el día aunque se
@@ -180,10 +192,10 @@ Con `Clock` inyectado, todo esto se testea sin tocar la hora real del móvil.
 - Los caprichos que alcanzaron su límite en el periodo no salen en el sorteo.
 - Si no se compra, al día siguiente sale otro. Lo comprado queda como **vale** hasta marcarlo disfrutado.
 
-### Antitrampas y edición (domingos)
+### Antitrampas y edición (lunes)
 - Tras la configuración inicial, crear/editar/borrar misiones, castigos, caprichos y la misión de
-  resurrección **solo el domingo** (hora local); lo guardado se aplica el **lunes a las 00:00**
-  (`EditDraft`). El resto de la semana esos controles aparecen bloqueados con explicación.
+  resurrección **solo el lunes** (todo el día, hora local; **decidido**); lo guardado se aplica el
+  **martes a las 00:00** (`EditDraft`). El resto de la semana esos controles aparecen bloqueados con explicación.
 - **Temporizador:** servicio en primer plano con fin persistido; la misión manual por tiempo
   solo se completa cuando `now >= endsAt`, aunque la pantalla esté apagada (la notificación avisa
   al terminar). Cambiar la hora del sistema no adelanta: se guarda también el tiempo restante
@@ -217,7 +229,7 @@ Calendario y Estadísticas accesibles desde Inicio (engranaje / iconos superiore
 3. **Mercado negro:** tendero oscuro/caprichoso, capricho del día (precio, «hoy» sin re-tiro),
    vales comprados pendientes de disfrutar. Sin vidas: cerrado.
 
-**Además:** Configuración (misiones/castigos/caprichos/resurrección con el bloqueo del domingo,
+**Además:** Configuración (misiones/castigos/caprichos/resurrección con el bloqueo de lunes→martes,
 recordatorios, permisos Health), Calendario (días cumplidos por misión/todo) y Estadísticas
 (por misión: completadas, rachas, % de cumplimiento).
 
@@ -242,7 +254,7 @@ si una no los trae, no se usa). Tamaños grandes: la fuente pixel no baja de ~14
    completarla suma 10 una sola vez, cerrar y reabrir conserva el estado.
 2. **Vidas, castigos, resurrección, mercado e inventario:** liquidación de periodos, castigos con
    vencimiento, −1 vida, escudo/frasco, mercados cerrados sin vidas, resurrección a 3 vidas,
-   edición de domingo/lunes.
+   edición de lunes (aplica el martes). Precios cerrados tras el estudio de economía (§4).
 3. **Mercado negro y bloqueos semanales/mensuales:** oferta diaria determinista, límites por
    capricho, vales, recompensas semanales 50 / mensuales 200.
 4. **Temporizador, Health Connect y recordatorios:** servicio de temporizador resistente a apagar
@@ -276,13 +288,13 @@ merge normal con tu visto bueno y etiqueta `v0.1`, `v0.2`, …
 
 ## 8. Riesgos y decisiones a aprobar
 
-1. **Paquete y nombre visibles** — pendientes de tu texto en el chat (ver cabecera).
+1. **Estudio de economía (§4 «Economía»):** pendiente a propósito. Antes de cerrar precios de la
+   Fase 2 se entrega `docs/ECONOMIA.md` con el equilibrio fuentes/sumideros y se aprueba;
+   hasta entonces todos los precios son provisionales en `GameConfig.kt`.
 2. **Curva de XP/niveles** y XP por frecuencia (§4): propuesta inicial, ajustable en `GameConfig.kt`.
-3. **Castigos con el límite de 3 alcanzado** (§4): propuesta «se registra sin crear el cuarto»;
-   alternativa: reemplazar el más antiguo. Tú eliges.
-4. **Vencimiento de castigos semanales/mensuales:** «final del día siguiente» al cierre del periodo
-   (domingo 24:00 → lunes 23:59). Confirmar si prefieres +1 día natural siempre o fin de la semana siguiente.
-5. **Ventana de edición del domingo:** domingo 00:00–23:59 hora local, con aplicación el lunes 00:00.
+3. **Decidido — castigos:** con 3 pendientes no se crea un 4.º (se registra el fallo sin reto);
+   plazos por tipo: diaria +1 día, semanal hasta el domingo siguiente, mensual +7 días.
+4. **Decidido — edición:** lunes todo el día, cambios aplicados el martes a las 00:00.
 6. **Temporizador vs. cambio de hora del reloj del móvil:** se mitiga guardando deadline en tiempo
    monótono + de pared y exigiendo ambos; aun así, un usuario con root siempre puede hacer trampas:
    el objetivo es que la app normal no tenga atajos.
