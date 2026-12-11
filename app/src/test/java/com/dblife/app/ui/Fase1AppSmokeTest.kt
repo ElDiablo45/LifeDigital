@@ -255,7 +255,7 @@ class Fase1AppSmokeTest {
         )
 
         assertTrue("click en Mercado", clickPorTexto("Mercado"))
-        esperar({ existeTexto("Próximamente") }, "que Mercado muestre Próximamente")
+        esperar({ existeTexto("Escudo") }, "que Mercado muestre el Escudo de la Fase 2")
         captura("3-mercado")
 
         // Diagnóstico si algo cambia: vuelca los textos visibles.

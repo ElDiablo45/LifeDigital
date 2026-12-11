@@ -366,6 +366,28 @@ class RoomGameRepositoryFase2Test {
     }
 
     @Test
+    fun bajarElObjetivoDeResurreccionPorDebajoDelProgresoNoBloquea() = runBlocking {
+        // Regresión B1: progreso 2/3, objetivo guardado a 2 → el siguiente
+        // toque debe revivir (antes quedaba a 0 vidas sin salida).
+        dejarSinVidas(resurrectionTarget = 3)
+        val parcial = repository.addResurrectionProgress(2)
+        assertFalse(parcial.justCompleted)
+        assertEquals(2, repository.resurrection.first().currentQty)
+        val monedasAntes = repository.player.first().coins
+
+        repository.saveResurrectionConfig("Levantarme a la primera", "heart", 2)
+        assertEquals(2, repository.resurrection.first().targetQty)
+        assertEquals(0, repository.player.first().lives)
+
+        val final = repository.addResurrectionProgress(1)
+        assertTrue(final.justCompleted)
+        assertEquals(0, final.coinsAwarded)
+        assertEquals(3, repository.player.first().lives)
+        assertEquals(monedasAntes, repository.player.first().coins)
+        assertEquals(0, repository.resurrection.first().currentQty)
+    }
+
+    @Test
     fun sinConfiguracionInicialLaEdicionEsInmediataCualquierDia() = runBlocking {
         irA(LocalDate.of(2026, 12, 9)) // miércoles, pero sin setup manda lo inmediato
         val retoId = repository.addPunishment("Caminar 1 km")

@@ -607,7 +607,10 @@ class RoomGameRepository(
             val nowMs = clock.now().toEpochMilli()
             val state = ensureResurrection()
             val newQty = minOf(state.targetQty, state.currentQty + delta)
-            val justCompleted = state.currentQty < state.targetQty && newQty >= state.targetQty
+            // B1: si el objetivo se bajó por debajo del progreso ya hecho
+            // (currentQty >= targetQty al guardar la config), sumar progreso
+            // también debe completar: si no, el jugador queda a 0 vidas sin salida.
+            val justCompleted = newQty >= state.targetQty
             if (justCompleted) {
                 playerDao.setLives(PlayerStateEntity.PLAYER_ID, GameConfig.reviveLives)
                 // El progreso vuelve a 0: queda listo para la próxima vez.

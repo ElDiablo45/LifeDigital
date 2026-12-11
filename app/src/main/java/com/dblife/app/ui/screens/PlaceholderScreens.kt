@@ -27,19 +27,10 @@ import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelShopkeeper
 import com.dblife.app.ui.theme.PixelColors
 
-/** Mercado (Fase 2): tendero diurno y puesto cerrado por ahora, sin funcionalidad falsa. */
-@Composable
-fun MarketScreen(modifier: Modifier = Modifier) {
-    PlaceholderShopScreen(
-        title = "Mercado",
-        message = "El mercado abrirá en la Fase 2. " +
-            "Aquí podrás comprar escudos, frascos de vida, ropa y accesorios para tu muñeco.",
-        dark = false,
-        modifier = modifier,
-    )
-}
-
-/** Mercado negro (Fase 3): tendero oscuro y puesto cerrado por ahora. */
+/**
+ * Mercado negro (Fase 3): tendero oscuro y puesto cerrado por ahora.
+ * El Mercado real (Fase 2) vive en `MarketScreen.kt`.
+ */
 @Composable
 fun BlackMarketScreen(modifier: Modifier = Modifier) {
     PlaceholderShopScreen(

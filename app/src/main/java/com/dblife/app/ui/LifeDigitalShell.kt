@@ -36,7 +36,9 @@ import androidx.compose.ui.unit.sp
 import com.dblife.app.LifeDigitalApp
 import com.dblife.app.ui.components.BottomDestination
 import com.dblife.app.ui.components.PixelBottomIcon
+import androidx.compose.runtime.mutableStateOf
 import com.dblife.app.ui.screens.BlackMarketScreen
+import com.dblife.app.ui.screens.ConfigScreen
 import com.dblife.app.ui.screens.HomeScreen
 import com.dblife.app.ui.screens.MarketScreen
 import com.dblife.app.ui.theme.PixelColors
@@ -57,15 +59,20 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
     fun selectDestination(dest: BottomDestination) {
         destinationOrdinal = dest.ordinal
     }
+    // Configuración no es una 4ª pestaña: se abre desde Inicio y la shell
+    // conserva el destino elegido al volver.
+    var showConfig by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
         containerColor = PixelColors.Parchment,
         bottomBar = {
-            PixelBottomBar(
-                current = destination,
-                onSelect = { selectDestination(it) },
-            )
+            if (!showConfig) {
+                PixelBottomBar(
+                    current = destination,
+                    onSelect = { selectDestination(it) },
+                )
+            }
         },
     ) { padding ->
         Box(
@@ -73,10 +80,20 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            when (destination) {
-                BottomDestination.HOME -> HomeScreen(repository = repository)
-                BottomDestination.MARKET -> MarketScreen()
-                BottomDestination.BLACK_MARKET -> BlackMarketScreen()
+            if (showConfig) {
+                ConfigScreen(
+                    repository = repository,
+                    onBack = { showConfig = false },
+                )
+            } else {
+                when (destination) {
+                    BottomDestination.HOME -> HomeScreen(
+                        repository = repository,
+                        onOpenConfig = { showConfig = true },
+                    )
+                    BottomDestination.MARKET -> MarketScreen(repository = repository)
+                    BottomDestination.BLACK_MARKET -> BlackMarketScreen()
+                }
             }
         }
     }
@@ -96,7 +113,7 @@ private fun PixelBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp),
+                .height(86.dp),
         ) {
             BottomDestination.entries.forEach { dest ->
                 val selected = dest == current
@@ -133,13 +150,21 @@ private fun PixelBottomBar(
                             .padding(top = 6.dp)
                             .size(30.dp),
                     )
+                    // «Mercado negro» en dos líneas centradas para que no se
+                    // trunque a «MERCADO» en pantallas estrechas (411 dp).
+                    val labelText = if (dest == BottomDestination.BLACK_MARKET) {
+                        "Mercado\nnegro"
+                    } else {
+                        dest.label
+                    }
                     Text(
-                        text = dest.label,
+                        text = labelText,
                         fontSize = 14.sp,
+                        lineHeight = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (selected) PixelColors.Cream else PixelColors.WoodPale,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        maxLines = if (dest == BottomDestination.BLACK_MARKET) 2 else 1,
                         modifier = Modifier.padding(horizontal = 2.dp),
                     )
                 }

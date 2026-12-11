@@ -73,10 +73,10 @@
 
 **Flujo:** al componer Inicio, `LaunchedEffect { repository.settleElapsedPeriods() }` una vez. Errores de edición (IllegalStateException) visibles en español. Botones de misión completada siguen deshabilitados; castigo: «Cumplido» y, si hay escudo, «Anular con escudo».
 
-- [ ] `testDebugUnitTest assembleDebug` en verde; capturas legibles (sin textos cortados nuevos: revisar chips/etiquetas anchos).
+- [x] `testDebugUnitTest assembleDebug` en verde; capturas legibles (sin textos cortados nuevos: revisar chips/etiquetas anchos). (39 tests iniciales; 40/40 tras la regresión B1.)
 
 ### Task 4: Revisión paralela y cierre (agente principal + `revisor` + `probador-dispositivo`)
 
-- [ ] `revisor` (código: liquidación idempotente, vidas, gating lunes, migración) y `probador-dispositivo` (Robolectric: humos Fase 1+Fase 2 y capturas) en paralelo.
-- [ ] Corregir bloqueantes, re-ejecutar suite, commit verificado en `desarrollo` + push.
+- [x] `revisor` (código: liquidación idempotente, vidas, gating lunes, migración) y `probador-dispositivo` (Robolectric: humos Fase 1+Fase 2 y capturas) en paralelo. (Revisor: NO APTO inicial por B1 → corregido con regresión → re-revisión APTO. Probador: Fase 1 y Fase 2 ✅ con defectos visuales menores anotados para la pasada de estilo; menores M1–M7 del revisor quedan como deuda registrada.)
+- [x] Corregir bloqueantes, re-ejecutar suite, commit verificado en `desarrollo` + push. (En curso en este commit.)
 - [ ] Explicar prueba manual en el Pixel 9 (misión de ayer sin hacer → castigo; esperar a que venza → −1 vida; a 0 → resurrección) y esperar visto bueno. Economía sigue apartada.
