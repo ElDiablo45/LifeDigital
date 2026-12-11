@@ -18,4 +18,6 @@ data class MissionEntity(
     val verifyType: String,
     val targetQty: Int,
     val createdAtEpochMs: Long,
+    /** Fase 2: reto castigo enlazado a esta misión (null = el primero de la lista). */
+    val punishmentId: Long? = null,
 )

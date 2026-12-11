@@ -37,4 +37,56 @@ object Periods {
         MissionFrequency.WEEKLY -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         MissionFrequency.MONTHLY -> date.withDayOfMonth(1)
     }
+
+    /**
+     * Primer día del periodo siguiente al que contiene [date] (fin exclusivo):
+     * diaria +1 día, semanal +7 días, mensual +1 mes. Una fecha a mitad de
+     * periodo se normaliza primero a su inicio, así que basta cualquier día.
+     */
+    fun periodEndExclusive(date: LocalDate, frequency: MissionFrequency): LocalDate {
+        val start = periodStart(date, frequency)
+        return when (frequency) {
+            MissionFrequency.DAILY -> start.plusDays(1)
+            MissionFrequency.WEEKLY -> start.plusDays(7)
+            MissionFrequency.MONTHLY -> start.plusMonths(1)
+        }
+    }
+
+    /**
+     * Fin exclusivo del plazo de un castigo generado por el periodo que
+     * contiene [date]: al fin del periodo se suma la gracia según la frecuencia
+     * (diaria +1 día, semanal +7 días, mensual +7 días). El plazo vence al
+     * llegar a esta fecha: la gracia semanal llega hasta el domingo siguiente
+     * y la mensual hasta las 23:59 del séptimo día tras el cierre.
+     */
+    fun deadlineEndExclusive(date: LocalDate, frequency: MissionFrequency): LocalDate {
+        val graceDays = when (frequency) {
+            MissionFrequency.DAILY -> 1L
+            MissionFrequency.WEEKLY -> 7L
+            MissionFrequency.MONTHLY -> 7L
+        }
+        return periodEndExclusive(date, frequency).plusDays(graceDays)
+    }
+
+    /**
+     * Inicios de los periodos ya cerrados desde el que contiene [created]
+     * hasta el último cerrado antes de [today]. Vacío si el periodo actual
+     * aún no cierra (p. ej. la misión se creó hoy). Sirve para liquidar de
+     * una sola vez los periodos perdidos al volver tras varios días fuera.
+     */
+    fun completePeriodStarts(
+        created: LocalDate,
+        today: LocalDate,
+        frequency: MissionFrequency,
+    ): List<LocalDate> {
+        val starts = mutableListOf<LocalDate>()
+        var start = periodStart(created, frequency)
+        var end = periodEndExclusive(start, frequency)
+        while (!end.isAfter(today)) {
+            starts += start
+            start = end
+            end = periodEndExclusive(start, frequency)
+        }
+        return starts
+    }
 }

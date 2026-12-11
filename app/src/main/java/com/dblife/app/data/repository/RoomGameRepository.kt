@@ -4,30 +4,51 @@ import androidx.room.withTransaction
 import com.dblife.app.core.Clock
 import com.dblife.app.core.GameConfig
 import com.dblife.app.data.db.AppDatabase
+import com.dblife.app.data.entity.InventoryItemEntity
 import com.dblife.app.data.entity.MissionCompletionEntity
 import com.dblife.app.data.entity.MissionEntity
+import com.dblife.app.data.entity.PendingConfigChangeEntity
+import com.dblife.app.data.entity.PendingPunishmentEntity
+import com.dblife.app.data.entity.PeriodSettlementEntity
 import com.dblife.app.data.entity.PlayerStateEntity
+import com.dblife.app.data.entity.PunishmentDefEntity
+import com.dblife.app.data.entity.PurchaseLogEntity
+import com.dblife.app.data.entity.ResurrectionStateEntity
+import com.dblife.app.domain.ChangeScheduling
 import com.dblife.app.domain.CompletionOutcome
 import com.dblife.app.domain.GameRepository
+import com.dblife.app.domain.InventoryItem
 import com.dblife.app.domain.MissionCompletionPolicy
+import com.dblife.app.domain.MissionCreateResult
 import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.MissionProgress
 import com.dblife.app.domain.MissionProgressState
+import com.dblife.app.domain.PendingPunishment
 import com.dblife.app.domain.Periods
 import com.dblife.app.domain.Player
+import com.dblife.app.domain.PunishmentDef
+import com.dblife.app.domain.PunishmentStatus
+import com.dblife.app.domain.ResurrectionMission
+import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.VerifyType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
 
 /**
- * Repositorio Room del juego.
+ * Repositorio Room del juego (Fases 1 y 2).
  *
- * Idempotencia: [addProgress] se ejecuta en UNA transacción Room. La policy
- * pura ([MissionCompletionPolicy]) decide si hay premio; UNIQUE(missionId,
- * periodKey) + INSERT IGNORE y el flag `rewarded` son la barrera real en
- * disco. Las monedas solo se suman si [CompletionOutcome.coinsAwarded] > 0,
- * en la misma transacción que persiste el progreso.
+ * Idempotencia: cada mutación corre en UNA transacción Room y empieza
+ * liquidando los periodos vencidos ([settleElapsedPeriods], en su propia
+ * transacción para que sus efectos persistan aunque la mutación luego se
+ * rechace, p. ej. por el gating de lunes). Las barreras en disco son los
+ * UNIQUE de Room: (missionId, periodKey) en progreso y en liquidaciones, e
+ * idempotencyKey en compras.
  *
  * Todos los periodos y marcas de tiempo salen del [Clock] inyectado.
  */
@@ -39,6 +60,12 @@ class RoomGameRepository(
     private val playerDao = database.playerDao()
     private val missionDao = database.missionDao()
     private val completionDao = database.missionCompletionDao()
+    private val punishmentDao = database.punishmentDao()
+    private val settlementDao = database.periodSettlementDao()
+    private val inventoryDao = database.inventoryDao()
+    private val purchaseLogDao = database.purchaseLogDao()
+    private val resurrectionDao = database.resurrectionDao()
+    private val pendingChangeDao = database.pendingConfigChangeDao()
 
     override val player: Flow<Player> = playerDao
         .observePlayer()
@@ -63,33 +90,254 @@ class RoomGameRepository(
         }
     }
 
+    override val punishments: Flow<List<PendingPunishment>> = punishmentDao
+        .observePendingPunishments()
+        .map { entities -> entities.map { it.toDomain() } }
+
+    override val punishmentDefs: Flow<List<PunishmentDef>> = punishmentDao
+        .observePunishmentDefs()
+        .map { entities -> entities.map { it.toDomain() } }
+
+    override val inventory: Flow<List<InventoryItem>> = inventoryDao
+        .observeInventory()
+        .map { entities ->
+            entities.filter { it.quantity > 0 }.map { it.toDomain() }
+        }
+
+    override val resurrection: Flow<ResurrectionMission> = resurrectionDao
+        .observeResurrection()
+        .map { entity -> entity?.toDomain() ?: defaultResurrection() }
+
+    // ------------------------------------------------------------------
+    // Liquidación de periodos
+    // ------------------------------------------------------------------
+
+    override suspend fun settleElapsedPeriods() {
+        database.withTransaction { settleInternal() }
+    }
+
+    /**
+     * Debe llamarse DENTRO de una transacción. Orden (decidido en el plan):
+     * (a) aplicar borradores vencidos, (b) expirar castigos cuyo plazo llegó
+     * (−1 vida cada uno), (c) liquidar periodos cerrados de cada misión.
+     */
+    private suspend fun settleInternal() {
+        ensurePlayer()
+        val today = clock.today()
+        val todayEpochDay = today.toEpochDay()
+        val nowMs = clock.now().toEpochMilli()
+
+        // (a) Borradores del lunes cuyo martes ya llegó.
+        for (change in pendingChangeDao.getDueChanges(todayEpochDay)) {
+            applyChange(change, nowMs)
+            pendingChangeDao.deleteChange(change.id)
+        }
+
+        // (b) Castigos pendientes con el plazo finiquitado: −1 vida, una vez
+        // (al cambiar a EXPIRED dejan de ser pendientes y no se repiten).
+        for (pending in punishmentDao.getPendingPunishments()) {
+            if (pending.deadlineEndExclusiveEpochDay <= todayEpochDay) {
+                punishmentDao.updatePunishmentStatus(
+                    id = pending.id,
+                    status = PunishmentStatus.EXPIRED.name,
+                    resolvedAtEpochMs = nowMs,
+                )
+                playerDao.loseLife(PlayerStateEntity.PLAYER_ID)
+            }
+        }
+
+        // (c) Periodos cerrados sin completar: se liquidan una sola vez por
+        // misión y periodo; solo la inserción nueva puede generar castigo.
+        val punishmentDefs = punishmentDao.getPunishmentDefs()
+        var pendingCount = punishmentDao.countPendingPunishments()
+        for (missionEntity in missionDao.getMissions()) {
+            val mission = missionEntity.toDomain()
+            val createdDate = Instant.ofEpochMilli(missionEntity.createdAtEpochMs)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+            val closedStarts = Periods.completePeriodStarts(createdDate, today, mission.frequency)
+            for (start in closedStarts) {
+                val periodKey = Periods.periodKey(start, mission.frequency)
+                val insertedId = settlementDao.insertSettlementIgnore(
+                    PeriodSettlementEntity(
+                        missionId = mission.id,
+                        periodKey = periodKey,
+                        settledAtEpochMs = nowMs,
+                    ),
+                )
+                if (insertedId == -1L) continue // ya liquidado antes: nada dos veces
+
+                val completion = completionDao.getCompletion(mission.id, periodKey)
+                val completed = completion != null && completion.qty >= mission.targetQty
+                if (completed) continue
+
+                val deadline = Periods.deadlineEndExclusive(start, mission.frequency)
+                val chosenDef = punishmentDefs.firstOrNull { it.id == mission.punishmentId }
+                    ?: punishmentDefs.firstOrNull()
+                val punishmentName = chosenDef?.name ?: DEFAULT_PUNISHMENT_NAME
+
+                if (deadline.toEpochDay() <= todayEpochDay) {
+                    // El plazo ya venció de tanto como lleva fuera: nace
+                    // expirado, resta la vida y no ocupa hueco de pendientes.
+                    punishmentDao.insertPendingPunishment(
+                        PendingPunishmentEntity(
+                            missionId = mission.id,
+                            punishmentId = chosenDef?.id,
+                            missionName = mission.name,
+                            punishmentName = punishmentName,
+                            sourceFrequency = mission.frequency.name,
+                            sourcePeriodKey = periodKey,
+                            deadlineEndExclusiveEpochDay = deadline.toEpochDay(),
+                            status = PunishmentStatus.EXPIRED.name,
+                            generatedAtEpochMs = nowMs,
+                            resolvedAtEpochMs = nowMs,
+                        ),
+                    )
+                    playerDao.loseLife(PlayerStateEntity.PLAYER_ID)
+                } else if (pendingCount < GameConfig.maxPendingPunishments) {
+                    punishmentDao.insertPendingPunishment(
+                        PendingPunishmentEntity(
+                            missionId = mission.id,
+                            punishmentId = chosenDef?.id,
+                            missionName = mission.name,
+                            punishmentName = punishmentName,
+                            sourceFrequency = mission.frequency.name,
+                            sourcePeriodKey = periodKey,
+                            deadlineEndExclusiveEpochDay = deadline.toEpochDay(),
+                            status = PunishmentStatus.PENDING.name,
+                            generatedAtEpochMs = nowMs,
+                        ),
+                    )
+                    pendingCount++
+                }
+                // Con el máximo de 3 pendientes el fallo queda registrado en
+                // la liquidación, pero no se crea un cuarto castigo.
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Misiones y progreso
+    // ------------------------------------------------------------------
+
     override suspend fun createMission(
         name: String,
         iconKey: String,
         frequency: MissionFrequency,
         targetQty: Int,
-    ): Long {
-        val trimmedName = name.trim()
-        require(trimmedName.isNotEmpty()) {
-            "El nombre de la misión no puede estar vacío."
-        }
+        punishmentId: Long?,
+    ): MissionCreateResult {
+        val trimmedName = requireMissionName(name)
         require(targetQty >= 1) {
             "El objetivo de la misión debe ser al menos 1 (recibido: $targetQty)."
         }
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    val id = missionDao.insertMission(
+                        MissionEntity(
+                            name = trimmedName,
+                            iconKey = iconKey,
+                            frequency = frequency.name,
+                            verifyType = VerifyType.MANUAL.name,
+                            targetQty = targetQty,
+                            createdAtEpochMs = clock.now().toEpochMilli(),
+                            punishmentId = punishmentId,
+                        ),
+                    )
+                    MissionCreateResult(missionId = id, scheduledTuesday = false)
+                }
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(missionChange(
+                        kind = PendingConfigChangeEntity.KIND_CREATE_MISSION,
+                        name = trimmedName,
+                        iconKey = iconKey,
+                        frequency = frequency,
+                        targetQty = targetQty,
+                        punishmentId = punishmentId,
+                    ))
+                    MissionCreateResult(missionId = null, scheduledTuesday = true)
+                }
+            }
+        }
+    }
 
-        return missionDao.insertMission(
-            MissionEntity(
-                name = trimmedName,
-                iconKey = iconKey,
-                frequency = frequency.name,
-                verifyType = VerifyType.MANUAL.name,
-                targetQty = targetQty,
-                createdAtEpochMs = clock.now().toEpochMilli(),
-            ),
-        )
+    override suspend fun updateMission(
+        id: Long,
+        name: String,
+        iconKey: String,
+        frequency: MissionFrequency,
+        targetQty: Int,
+        punishmentId: Long?,
+    ): ChangeScheduling {
+        val trimmedName = requireMissionName(name)
+        require(targetQty >= 1) {
+            "El objetivo de la misión debe ser al menos 1 (recibido: $targetQty)."
+        }
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    val existing = missionDao.getMission(id)
+                        ?: throw IllegalArgumentException("No existe una misión con id $id.")
+                    missionDao.updateMission(
+                        existing.copy(
+                            name = trimmedName,
+                            iconKey = iconKey,
+                            frequency = frequency.name,
+                            targetQty = targetQty,
+                            punishmentId = punishmentId,
+                        ),
+                    )
+                    ChangeScheduling.APPLIED_IMMEDIATELY
+                }
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(missionChange(
+                        kind = PendingConfigChangeEntity.KIND_UPDATE_MISSION,
+                        missionId = id,
+                        name = trimmedName,
+                        iconKey = iconKey,
+                        frequency = frequency,
+                        targetQty = targetQty,
+                        punishmentId = punishmentId,
+                    ))
+                    ChangeScheduling.SCHEDULED_TUESDAY
+                }
+            }
+        }
+    }
+
+    override suspend fun deleteMission(id: Long): ChangeScheduling {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    if (missionDao.getMission(id) == null) {
+                        throw IllegalArgumentException("No existe una misión con id $id.")
+                    }
+                    missionDao.deleteMission(id)
+                    ChangeScheduling.APPLIED_IMMEDIATELY
+                }
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(missionChange(
+                        kind = PendingConfigChangeEntity.KIND_DELETE_MISSION,
+                        missionId = id,
+                    ))
+                    ChangeScheduling.SCHEDULED_TUESDAY
+                }
+            }
+        }
     }
 
     override suspend fun addProgress(missionId: Long, delta: Int): CompletionOutcome {
+        settleElapsedPeriods()
         return database.withTransaction {
             val missionEntity = missionDao.getMission(missionId)
                 ?: throw IllegalArgumentException(
@@ -159,6 +407,390 @@ class RoomGameRepository(
         }
     }
 
+    // ------------------------------------------------------------------
+    // Castigos
+    // ------------------------------------------------------------------
+
+    override suspend fun addPunishment(name: String): Long {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotEmpty()) {
+            "El nombre del reto castigo no puede estar vacío."
+        }
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> punishmentDao.insertPunishmentDef(
+                    PunishmentDefEntity(
+                        name = trimmedName,
+                        createdAtEpochMs = clock.now().toEpochMilli(),
+                    ),
+                )
+                // Programado: el id real se asigna al aplicar el martes.
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(
+                        PendingConfigChangeEntity(
+                            kind = PendingConfigChangeEntity.KIND_ADD_PUNISHMENT,
+                            name = trimmedName,
+                            applyEpochDay = applyEpochDay(),
+                            createdAtEpochMs = clock.now().toEpochMilli(),
+                        ),
+                    )
+                    -1L
+                }
+            }
+        }
+    }
+
+    override suspend fun deletePunishment(id: Long): ChangeScheduling {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    punishmentDao.deletePunishmentDef(id)
+                    ChangeScheduling.APPLIED_IMMEDIATELY
+                }
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(
+                        PendingConfigChangeEntity(
+                            kind = PendingConfigChangeEntity.KIND_DELETE_PUNISHMENT,
+                            punishmentId = id,
+                            applyEpochDay = applyEpochDay(),
+                            createdAtEpochMs = clock.now().toEpochMilli(),
+                        ),
+                    )
+                    ChangeScheduling.SCHEDULED_TUESDAY
+                }
+            }
+        }
+    }
+
+    override suspend fun completePunishment(id: Long): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            val pending = punishmentDao.getPendingPunishment(id) ?: return@withTransaction false
+            if (pending.status != PunishmentStatus.PENDING.name) return@withTransaction false
+            punishmentDao.updatePunishmentStatus(
+                id = id,
+                status = PunishmentStatus.DONE.name,
+                resolvedAtEpochMs = clock.now().toEpochMilli(),
+            )
+            true
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Mercado e inventario
+    // ------------------------------------------------------------------
+
+    override suspend fun buyItem(itemKey: String): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: return@withTransaction false
+            if (player.lives <= 0) return@withTransaction false // mercados cerrados
+            val item = ShopCatalog.item(itemKey) ?: return@withTransaction false
+            if (player.coins < item.priceCoins) return@withTransaction false
+
+            val nowMs = clock.now().toEpochMilli()
+            // El registro idempotente va primero: si la clave ya existía no
+            // se descuenta ni se entrega nada (la transacción no ha tocado
+            // monedas ni inventario todavía).
+            val insertedId = purchaseLogDao.insertPurchaseIgnore(
+                PurchaseLogEntity(
+                    itemKey = item.key,
+                    pricePaid = item.priceCoins,
+                    idempotencyKey = UUID.randomUUID().toString(),
+                    purchasedAtEpochMs = nowMs,
+                ),
+            )
+            if (insertedId == -1L) return@withTransaction false
+
+            val spentRows = playerDao.spendCoins(
+                id = PlayerStateEntity.PLAYER_ID,
+                price = item.priceCoins,
+            )
+            if (spentRows == 0) {
+                // No debería ocurrir tras las comprobaciones de arriba; si
+                // ocurriera, la excepción revierte también el registro.
+                throw IllegalStateException("No se pudieron descontar las monedas de la compra.")
+            }
+            changeInventory(item.key, delta = 1, nowMs = nowMs)
+            true
+        }
+    }
+
+    override suspend fun useShieldOnPunishment(punishmentId: Long): Boolean =
+        useItemOnPunishment(ShopCatalog.SHIELD, punishmentId)
+
+    override suspend fun useLifeFlaskOnPunishment(punishmentId: Long): Boolean =
+        useItemOnPunishment(ShopCatalog.LIFE_FLASK, punishmentId)
+
+    override suspend fun useLifeFlaskForLife(): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: return@withTransaction false
+            // De 1 a (máx − 1) vidas: a 0 no resucita; a 5 no consume el frasco.
+            if (player.lives <= 0 || player.lives >= GameConfig.maxLives) {
+                return@withTransaction false
+            }
+            val nowMs = clock.now().toEpochMilli()
+            if (!consumeInventoryItem(ShopCatalog.LIFE_FLASK, nowMs)) {
+                return@withTransaction false
+            }
+            playerDao.gainLife(PlayerStateEntity.PLAYER_ID, GameConfig.maxLives)
+            true
+        }
+    }
+
+    /** Anula un castigo pendiente consumiendo 1 unidad del objeto. Dentro de transacción del llamante. */
+    private suspend fun useItemOnPunishment(itemKey: String, punishmentId: Long): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val pending = punishmentDao.getPendingPunishment(punishmentId)
+                ?: return@withTransaction false
+            if (pending.status != PunishmentStatus.PENDING.name) return@withTransaction false
+            val nowMs = clock.now().toEpochMilli()
+            if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+            punishmentDao.updatePunishmentStatus(
+                id = punishmentId,
+                status = PunishmentStatus.ANNULLED.name,
+                resolvedAtEpochMs = nowMs,
+            )
+            true
+        }
+    }
+
+    /** Consume 1 unidad si hay stock; dentro de la transacción del llamante. */
+    private suspend fun consumeInventoryItem(itemKey: String, nowMs: Long): Boolean {
+        val current = inventoryDao.getInventoryItem(itemKey) ?: return false
+        if (current.quantity <= 0) return false
+        changeInventory(itemKey, delta = -1, nowMs = nowMs)
+        return true
+    }
+
+    /** Ajusta las existencias de un objeto; dentro de la transacción del llamante. */
+    private suspend fun changeInventory(itemKey: String, delta: Int, nowMs: Long) {
+        val current = inventoryDao.getInventoryItem(itemKey)
+        val newQuantity = ((current?.quantity ?: 0) + delta).coerceAtLeast(0)
+        inventoryDao.upsertInventoryItem(
+            InventoryItemEntity(
+                itemKey = itemKey,
+                quantity = newQuantity,
+                updatedAtEpochMs = nowMs,
+            ),
+        )
+    }
+
+    // ------------------------------------------------------------------
+    // Resurrección
+    // ------------------------------------------------------------------
+
+    override suspend fun addResurrectionProgress(delta: Int): CompletionOutcome {
+        require(delta > 0) {
+            "El incremento de progreso debe ser mayor que cero (recibido: $delta)."
+        }
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            if (player.lives > 0) {
+                throw IllegalStateException(
+                    "La misión de resurrección solo se puede cumplir cuando tienes 0 vidas.",
+                )
+            }
+            val nowMs = clock.now().toEpochMilli()
+            val state = ensureResurrection()
+            val newQty = minOf(state.targetQty, state.currentQty + delta)
+            val justCompleted = state.currentQty < state.targetQty && newQty >= state.targetQty
+            if (justCompleted) {
+                playerDao.setLives(PlayerStateEntity.PLAYER_ID, GameConfig.reviveLives)
+                // El progreso vuelve a 0: queda listo para la próxima vez.
+                resurrectionDao.upsertResurrection(
+                    state.copy(currentQty = 0, updatedAtEpochMs = nowMs),
+                )
+                resurrectionOutcome(newQty = 0, justCompleted = true)
+            } else {
+                resurrectionDao.upsertResurrection(
+                    state.copy(currentQty = newQty, updatedAtEpochMs = nowMs),
+                )
+                resurrectionOutcome(newQty = newQty, justCompleted = false)
+            }
+        }
+    }
+
+    override suspend fun saveResurrectionConfig(
+        name: String,
+        iconKey: String,
+        targetQty: Int,
+    ): ChangeScheduling {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotEmpty()) {
+            "El nombre de la misión de resurrección no puede estar vacío."
+        }
+        require(targetQty >= 1) {
+            "El objetivo de la misión de resurrección debe ser al menos 1 (recibido: $targetQty)."
+        }
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    val current = ensureResurrection()
+                    resurrectionDao.upsertResurrection(
+                        current.copy(
+                            name = trimmedName,
+                            iconKey = iconKey,
+                            targetQty = targetQty,
+                            updatedAtEpochMs = clock.now().toEpochMilli(),
+                        ),
+                    )
+                    ChangeScheduling.APPLIED_IMMEDIATELY
+                }
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(
+                        PendingConfigChangeEntity(
+                            kind = PendingConfigChangeEntity.KIND_SAVE_RESURRECTION,
+                            name = trimmedName,
+                            iconKey = iconKey,
+                            targetQty = targetQty,
+                            applyEpochDay = applyEpochDay(),
+                            createdAtEpochMs = clock.now().toEpochMilli(),
+                        ),
+                    )
+                    ChangeScheduling.SCHEDULED_TUESDAY
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Setup y gating de edición
+    // ------------------------------------------------------------------
+
+    override suspend fun completeInitialSetup() {
+        settleElapsedPeriods()
+        database.withTransaction {
+            ensurePlayer()
+            playerDao.markSetupCompleted(PlayerStateEntity.PLAYER_ID)
+        }
+    }
+
+    /**
+     * Decide cuándo se aplica una edición. Sin setup: inmediato. Con setup:
+     * solo el lunes, programado para el martes (mañana, `hoy + 1`). Otro
+     * día tras el setup: error en español para que la UI lo muestre.
+     */
+    private fun schedulingFor(player: PlayerStateEntity): ChangeScheduling {
+        if (!player.setupCompleted) return ChangeScheduling.APPLIED_IMMEDIATELY
+        if (clock.today().dayOfWeek == DayOfWeek.MONDAY) return ChangeScheduling.SCHEDULED_TUESDAY
+        throw IllegalStateException(
+            "Solo el lunes puedes crear, editar o borrar misiones, retos y la misión " +
+                "de resurrección; lo que guardes el lunes se aplicará el martes a las 00:00.",
+        )
+    }
+
+    /** Día epoch de aplicación de un borrador hecho hoy (lunes → martes). */
+    private fun applyEpochDay(): Long = clock.today().plusDays(1).toEpochDay()
+
+    private fun requireMissionName(name: String): String {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotEmpty()) {
+            "El nombre de la misión no puede estar vacío."
+        }
+        return trimmedName
+    }
+
+    private fun missionChange(
+        kind: String,
+        missionId: Long? = null,
+        name: String? = null,
+        iconKey: String? = null,
+        frequency: MissionFrequency? = null,
+        targetQty: Int? = null,
+        punishmentId: Long? = null,
+    ): PendingConfigChangeEntity = PendingConfigChangeEntity(
+        kind = kind,
+        missionId = missionId,
+        name = name,
+        iconKey = iconKey,
+        frequency = frequency?.name,
+        targetQty = targetQty,
+        punishmentId = punishmentId,
+        applyEpochDay = applyEpochDay(),
+        createdAtEpochMs = clock.now().toEpochMilli(),
+    )
+
+    /** Aplica un borrador vencido; dentro de la transacción de [settleInternal]. */
+    private suspend fun applyChange(change: PendingConfigChangeEntity, nowMs: Long) {
+        when (change.kind) {
+            PendingConfigChangeEntity.KIND_CREATE_MISSION -> {
+                val name = change.name ?: return
+                val iconKey = change.iconKey ?: return
+                val frequency = change.frequency ?: return
+                val targetQty = change.targetQty ?: return
+                missionDao.insertMission(
+                    MissionEntity(
+                        name = name,
+                        iconKey = iconKey,
+                        frequency = frequency,
+                        verifyType = VerifyType.MANUAL.name,
+                        targetQty = targetQty,
+                        createdAtEpochMs = nowMs,
+                        punishmentId = change.punishmentId,
+                    ),
+                )
+            }
+            PendingConfigChangeEntity.KIND_UPDATE_MISSION -> {
+                val missionId = change.missionId ?: return
+                val existing = missionDao.getMission(missionId) ?: return
+                missionDao.updateMission(
+                    existing.copy(
+                        name = change.name ?: existing.name,
+                        iconKey = change.iconKey ?: existing.iconKey,
+                        frequency = change.frequency ?: existing.frequency,
+                        targetQty = change.targetQty ?: existing.targetQty,
+                        punishmentId = change.punishmentId,
+                    ),
+                )
+            }
+            PendingConfigChangeEntity.KIND_DELETE_MISSION -> {
+                val missionId = change.missionId ?: return
+                missionDao.deleteMission(missionId)
+            }
+            PendingConfigChangeEntity.KIND_ADD_PUNISHMENT -> {
+                val name = change.name ?: return
+                punishmentDao.insertPunishmentDef(
+                    PunishmentDefEntity(name = name, createdAtEpochMs = nowMs),
+                )
+            }
+            PendingConfigChangeEntity.KIND_DELETE_PUNISHMENT -> {
+                val punishmentId = change.punishmentId ?: return
+                punishmentDao.deletePunishmentDef(punishmentId)
+            }
+            PendingConfigChangeEntity.KIND_SAVE_RESURRECTION -> {
+                val name = change.name ?: return
+                val iconKey = change.iconKey ?: return
+                val targetQty = change.targetQty ?: return
+                val current = ensureResurrection()
+                resurrectionDao.upsertResurrection(
+                    current.copy(
+                        name = name,
+                        iconKey = iconKey,
+                        targetQty = targetQty,
+                        updatedAtEpochMs = nowMs,
+                    ),
+                )
+            }
+        }
+    }
+
     /**
      * Asegura la fila singleton del jugador con los valores por defecto.
      * Llamar dentro de una transacción: si una operación posterior falla,
@@ -166,18 +798,38 @@ class RoomGameRepository(
      */
     private suspend fun ensurePlayer() {
         if (playerDao.getPlayer() == null) {
-            playerDao.insertPlayer(
-                PlayerStateEntity(
-                    id = PlayerStateEntity.PLAYER_ID,
-                    coins = DEFAULT_COINS,
-                    xp = DEFAULT_XP,
-                    level = DEFAULT_LEVEL,
-                    lives = GameConfig.maxLives,
-                    streakDays = DEFAULT_STREAK_DAYS,
-                ),
-            )
+            playerDao.insertPlayer(defaultPlayerEntity())
         }
     }
+
+    private fun defaultPlayerEntity(): PlayerStateEntity = PlayerStateEntity(
+        id = PlayerStateEntity.PLAYER_ID,
+        coins = DEFAULT_COINS,
+        xp = DEFAULT_XP,
+        level = DEFAULT_LEVEL,
+        lives = GameConfig.maxLives,
+        streakDays = DEFAULT_STREAK_DAYS,
+        setupCompleted = false,
+    )
+
+    /** Asegura la fila de resurrección con los valores por defecto y la devuelve. */
+    private suspend fun ensureResurrection(): ResurrectionStateEntity {
+        resurrectionDao.getResurrection()?.let { return it }
+        val created = defaultResurrectionEntity(clock.now().toEpochMilli())
+        resurrectionDao.upsertResurrection(created)
+        return created
+    }
+
+    private fun defaultResurrectionEntity(nowMs: Long): ResurrectionStateEntity =
+        ResurrectionStateEntity(
+            id = ResurrectionStateEntity.RESURRECTION_ID,
+            name = DEFAULT_RESURRECTION_NAME,
+            iconKey = DEFAULT_RESURRECTION_ICON,
+            verifyType = VerifyType.MANUAL.name,
+            targetQty = DEFAULT_RESURRECTION_TARGET_QTY,
+            currentQty = 0,
+            updatedAtEpochMs = nowMs,
+        )
 
     private fun defaultPlayer(): Player = Player(
         coins = DEFAULT_COINS,
@@ -185,6 +837,15 @@ class RoomGameRepository(
         level = DEFAULT_LEVEL,
         lives = GameConfig.maxLives,
         streakDays = DEFAULT_STREAK_DAYS,
+        setupCompleted = false,
+    )
+
+    private fun defaultResurrection(): ResurrectionMission = ResurrectionMission(
+        name = DEFAULT_RESURRECTION_NAME,
+        iconKey = DEFAULT_RESURRECTION_ICON,
+        targetQty = DEFAULT_RESURRECTION_TARGET_QTY,
+        verifyType = VerifyType.MANUAL,
+        currentQty = 0,
     )
 
     private companion object {
@@ -192,5 +853,9 @@ class RoomGameRepository(
         const val DEFAULT_XP: Int = 0
         const val DEFAULT_LEVEL: Int = 1
         const val DEFAULT_STREAK_DAYS: Int = 0
+        const val DEFAULT_PUNISHMENT_NAME: String = "Reto sin configurar"
+        const val DEFAULT_RESURRECTION_NAME: String = "Misión de resurrección"
+        const val DEFAULT_RESURRECTION_ICON: String = "heart"
+        const val DEFAULT_RESURRECTION_TARGET_QTY: Int = 1
     }
 }

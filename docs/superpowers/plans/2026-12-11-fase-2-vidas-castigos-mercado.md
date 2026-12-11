@@ -26,10 +26,10 @@
 
 **Interfaces:**
 - `Periods.periodEndExclusive(start: LocalDate, frequency): LocalDate` (diaria start+1, semanal start+7, mensual start+1mes).
-- `Periods.deadlineEndExclusive(start: LocalDate, frequency): LocalDate` = fin del periodo + gracia: diaria +1 día, semanal +7 días, mensual +7 días. (Ej.: diaria del lunes → deadlineEndExclusive miércoles; semanal que cierra domingo → domingo siguiente; mensual que cierra el 31 → día 7 del mes siguiente, exclusivo.)
+- `Periods.deadlineEndExclusive(start: LocalDate, frequency): LocalDate` = fin del periodo + gracia: diaria +1 día, semanal +7 días, mensual +7 días (fin exclusivo). (Ej.: diaria del lunes → deadlineEndExclusive miércoles; semanal que cierra domingo → domingo siguiente; mensual que cierra el 31 → 23:59 del día 7 del mes siguiente, i. e. exclusivo el 8.)
 - `Periods.completePeriodStarts(created: LocalDate, today: LocalDate, frequency): List<LocalDate>` — inicios de periodo ya cerrados desde el periodo que contiene `created` hasta el último cerrado antes de hoy (vacío si el actual aún no cierra).
 
-- [ ] Tests: plazos diaria/semanal/mensual, varios días perdidos, semana en curso no se liquida, misión creada hoy no genera periodos cerrados.
+- [x] Tests: plazos diaria/semanal/mensual, varios días perdidos, semana en curso no se liquida, misión creada hoy no genera periodos cerrados. (Hecho por `logica-juego`; PeriodsTest 13 en verde.)
 
 ### Task 2: Modelos, entidades y repositorio Fase 2 (`logica-juego`)
 
@@ -65,7 +65,7 @@
 
 **Tests Robolectric del repositorio (con `FakeClock`):** liquidación de diaria fallida de ayer crea castigo con deadline correcto; fallar 2 días con gracia vencida pierde vidas según ausencias; al cabo de 3 pendientes el 4.º no se crea; al expirar un castigo sin cumplir −1 vida una sola vez (repetir settle no resta otra); escudo anula y consume stock; frasco suma vida hasta máx. 5 y no resucita a 0; compra sin monedas/a 0 vidas no descuenta; resurrección a 0 completa → 3 vidas y mercados reabiertos (compra vuelve a funcionar); edición inmediata sin setup, programada en lunes tras setup (no visible hasta el martes con FakeClock avanzado), y error en miércoles tras setup.
 
-- [ ] Tests en verde + `assembleDebug`; sin tocar `ui/` ni `system/`.
+- [x] Tests en verde + `assembleDebug`; sin tocar `ui/` ni `system/`. (RoomGameRepositoryFase2Test 18 en verde, migración 1→2 probada con BD v1 real en Robolectric; la UI Fase 1 compila pero queda por adaptar en Task 3.)
 
 ### Task 3: UI Fase 2 (`interfaz-pixel`)
 
