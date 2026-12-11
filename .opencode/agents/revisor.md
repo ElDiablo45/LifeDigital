@@ -38,7 +38,7 @@ Empiezas sin contexto: lee primero `AGENTS.md` y `docs/PLAN.md`, luego inspeccio
 Revisa en este orden:
 1. Correctitud de reglas: cierre de día 00:00, semana hasta el domingo, mes; liquidación única de periodos perdidos.
 2. Idempotencia: ninguna recompensa, penalización o compra puede aplicarse dos veces (claves únicas, transacciones, idempotencyKey).
-3. Antitrampas: edición solo domingo→lunes (con excepción de configuración inicial), recompensas no editables, temporizador que no completa al apagar/reiniciar ni adelantando el reloj, Health Connect sin registros manuales ni marcado manual, oferta del mercado negro determinista sin re-tiro y con límites respetados.
+3. Antitrampas: edición solo el lunes→martes (con excepción de configuración inicial), recompensas no editables, temporizador que no completa al apagar/reiniciar ni adelantando el reloj, Health Connect sin registros manuales ni marcado manual, oferta del mercado negro determinista sin re-tiro y con límites respetados.
 4. Economía y vidas: escudo 40 / frasco 60, máx. 5 vidas, máx. 3 castigos pendientes, mercados cerrados sin vidas, resurrección a 3.
 5. Reloj inyectable: cualquier `System.currentTimeMillis()` en el dominio es un hallazgo.
 6. Textos en español, fuente pixel con tildes/ñ, escalado sin suavizado, nada copiado de otros juegos.

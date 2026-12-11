@@ -34,7 +34,7 @@ Reglas que te afectan siempre:
 - Reloj inyectable en todo el dominio; prohibido `System.currentTimeMillis()`/reloj del sistema en lógica de juego.
 - Idempotencia: UNIQUE(missionId, periodKey), UNIQUE(idempotencyKey), UNIQUE(periodKey) de liquidación, transacciones Room. Ninguna recompensa/penalización/compra se aplica dos veces.
 - Todos los números viven solo en `GameConfig.kt` (10/50/200 monedas, escudo 40, frasco 60, 5 vidas, 3 castigos máx., revivir con 3).
-- Edición de configuración solo domingo→lunes; las recompensas por frecuencia no se editan desde la app.
+- Edición de configuración solo el lunes (aplica el martes 00:00); las recompensas por frecuencia no se editan desde la app.
 - Programas contra las interfaces compartidas de repositorios ya definidas; si necesitas cambiar una interfaz, NO la cambies tú: repórtalo al agente principal con la propuesta exacta.
 - Sin git commit/push: solo el agente principal commitea. Puedes ejecutar las pruebas con Gradle.
 - Código y textos en español cuando sean de cara al usuario; nombres de código en inglés idiomático de Kotlin.

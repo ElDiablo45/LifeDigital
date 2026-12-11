@@ -2,7 +2,7 @@
 
 App Android **local** (sin cuentas, sin servidor y sin conexión) que convierte los hábitos diarios del usuario en un juego pixel art de pueblo/granja. Kotlin + Jetpack Compose + Room + WorkManager + Health Connect. Orientación **vertical**. Target: Pixel 9, compatible con Android en general (minSdk 26).
 
-Idioma de trabajo y de la app: **español** (con tildes y ñ en textos y fuente).
+Idioma de trabajo y de la app: **español** (con tildes y ñ en textos y fuente). Paquete: `com.dblife.app`, nombre visible «dbLife».
 
 > Estado: preparación (documentación, subagentes y ramas). **No hay código de app todavía.** La Fase 1 empieza solo tras la aprobación del plan (`docs/PLAN.md`).
 
@@ -23,10 +23,10 @@ Idioma de trabajo y de la app: **español** (con tildes y ñ en textos y fuente)
 - Al terminar cada fase: pasa el `revisor`, compila, ejecuta pruebas, se explica cómo probarla en el Pixel 9 y se espera el visto bueno del usuario.
 
 ### Números del juego
-- Todos los valores iniciales (recompensas 10/50/200, escudo 40, frasco 60, máximo 5 vidas, máximo 3 castigos pendientes, revivir con 3 vidas…) viven **solo en `GameConfig.kt`**, único archivo de ajuste. Las recompensas por frecuencia **no** se editan desde la app.
+- Todos los valores iniciales (recompensas 10/50/200, escudo 40, frasco 60, máximo 5 vidas, máximo 3 castigos pendientes, revivir con 3 vidas…) viven **solo en `GameConfig.kt`**, único archivo de ajuste. Las recompensas por frecuencia **no** se editan desde la app. Son **provisionales** hasta el estudio de economía (`docs/ECONOMIA.md`, antes de cerrar precios en la Fase 2): fuentes frente a sumideros de monedas, aprobado por el usuario.
 
 ### Antitrampas
-- Configuración inicial libre. Después, crear/editar/borrar misiones, castigos, caprichos y la misión de resurrección solo en la revisión del **domingo**; los cambios se aplican el **lunes**.
+- Configuración inicial libre. Después, crear/editar/borrar misiones, castigos, caprichos y la misión de resurrección solo **el lunes** (todo el día); los cambios se aplican el **martes a las 00:00**.
 - Temporizador: solo completa al agotar el tiempo, aunque la pantalla se apague.
 - Health Connect: pasos/ejercicio verificados con Health Connect (ignorando registros manuales); nunca marcables a mano. Pedir solo los permisos necesarios y explicar el proceso si se deniegan.
 
@@ -39,9 +39,16 @@ Cada uno empieza sin contexto: al delegar hay que darle objetivo, archivos, regl
 | `interfaz-pixel` | Pantallas Compose, sprites, animaciones, tema pixel | Edita UI/recursos; sin tocar dominio |
 | `android-sistema` | Health Connect, temporizador, notificaciones, WorkManager | Edita capa de sistema; sin tocar dominio |
 | `revisor` | Revisión de cada fase, fallos y trampas | **Solo lectura** (+ ejecutar Gradle/tests); nunca edita |
+| `probador-dispositivo` | Pruebas en el Pixel 9 por Wi-Fi: capturas, toques, jerarquía UI y logcat | **Solo lectura** sobre el proyecto; `adb` + Gradle conectado; nunca edita código ni borra datos |
+
+### Pruebas en dispositivo (Pixel 9 por Wi-Fi, sin USB)
+- El agente principal ya puede «ver» e interactuar con la app instalada vía `adb` sobre la depuración inalámbrica emparejada: capturas `screencap` (binario-seguro vía Python o `cmd`, nunca redirección de texto de PowerShell), jerarquía `uiautomator dump`, toques `input tap/swipe/text/keyevent`, estado con `pidof`/`dumpsys` y errores con `logcat`. Las capturas van a `%TEMP%\opencode\`, **nunca al repo**.
+- El puerto de conexión cambia entre sesiones: se redescubre con `adb mdns services` y se conecta con `adb connect`.
+- Paralelo por diseño: `probador-dispositivo` prueba en el móvil mientras `revisor` lee el código; al tester se le prohíbe crear/borrar datos de partida salvo orden explícita con nombre «PRUEBA-», y nunca `pm clear` sin orden.
+- Tests instrumentados (`connectedDebugAndroidTest`) también corren sobre este dispositivo cuando el plan de fase los pida.
 
 ### Estilo visual
-Pixel art original de pueblo/granja acogedor (colores cálidos, madera, huertos, casitas), sin copiar personajes ni recursos de otros juegos. Sprites con escalado **sin suavizado**. Muñeco personalizable (pelo, ropa, accesorios comprables) con ánimo según vidas.
+Pixel art original de pueblo/granja acogedor (colores cálidos, madera, huertos, casitas), sin copiar personajes ni recursos de otros juegos. Sprites con escalado **sin suavizado**. Muñeco personalizable (pelo, ropa, accesorios comprables) con ánimo según vidas. El aspecto de la Fase 1 es una **base provisional** que el usuario ha encontrado demasiado tosca; se rediseñará/pulirá en una pasada de estilo dedicada más adelante (antes de dar la app por terminada), sin bloquear las fases funcionales.
 
 ### Tecnología
 Versiones **estables** y fijadas en el catálogo/version catalog de Gradle cuando exista el proyecto. Nada de cuentas, servidor, red ni telemetría.
