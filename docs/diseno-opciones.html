@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dbLife — opciones de diseño</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: #14171c; color: #f2f4f8; padding: 28px 20px 48px;
+  }
+  header { max-width: 1240px; margin: 0 auto 26px; }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: .2px; }
+  header p { color: #aab3c0; margin-top: 8px; font-size: 15px; line-height: 1.5; max-width: 760px; }
+  .grid {
+    max-width: 1240px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 34px; align-items: start;
+  }
+  .concept h2 { font-size: 19px; margin: 14px 2px 4px; }
+  .concept .tag { color: #9fb7d9; font-size: 13px; margin-bottom: 14px; line-height: 1.45; }
+  .concept ul { margin: 10px 0 0 18px; color: #c3cad4; font-size: 13.5px; line-height: 1.55; }
+
+  .phone {
+    width: 100%; max-width: 360px; margin: 0 auto; aspect-ratio: 360 / 812;
+    border-radius: 42px; padding: 10px; background: #0b0d10;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 0 0 2px #2a2f37;
+  }
+  .screen { border-radius: 34px; overflow: hidden; height: 100%; display: flex; flex-direction: column; position: relative; }
+  .statusbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px 4px; font-size: 12px; font-weight: 600; }
+  .content { padding: 10px 16px 12px; flex: 1; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .spacer { flex: 1; }
+  .statpill { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: 13px; padding: 6px 10px; }
+  .statpill svg { width: 16px; height: 16px; }
+  .title { font-size: 21px; font-weight: 700; margin-top: 12px; }
+  .subtitle { font-size: 13px; margin-top: 2px; }
+  .hero { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+  .avatar { width: 92px; height: 92px; flex: none; }
+  .heroText b { font-size: 16px; display: block; }
+  .heroText span { font-size: 13px; line-height: 1.45; display: block; margin-top: 3px; }
+  .levelbar { height: 8px; border-radius: 99px; margin-top: 8px; overflow: hidden; }
+  .levelbar i { display: block; height: 100%; width: 62%; border-radius: 99px; }
+  .section { font-size: 14px; font-weight: 700; margin: 18px 2px 8px; display: flex; align-items: center; }
+  .mission { padding: 12px 14px; margin-bottom: 10px; }
+  .mission .name { font-size: 15px; font-weight: 650; }
+  .mission .meta { font-size: 12.5px; margin-top: 2px; }
+  .progress { height: 7px; border-radius: 99px; margin-top: 9px; overflow: hidden; }
+  .progress i { display: block; height: 100%; border-radius: 99px; }
+  .mission .actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  .btn { border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 650; padding: 9px 16px; }
+  .btn.small { padding: 7px 12px; font-size: 12.5px; }
+  .done { margin-left: auto; font-size: 12.5px; font-weight: 700; display: inline-flex; gap: 5px; align-items: center; }
+  .alert { display: flex; gap: 9px; align-items: center; padding: 10px 12px; font-size: 12.5px; line-height: 1.4; margin-top: 4px; }
+  .fab { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px; padding: 12px 18px; }
+  .nav { display: flex; padding: 8px 10px 18px; }
+  .navItem { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 600; }
+  .navItem svg { width: 23px; height: 23px; }
+  .navPill { display: flex; align-items: center; justify-content: center; width: 58px; height: 30px; }
+
+  /* ---------- A · Material You clásico ---------- */
+  .m3 .screen { background: #f7f2fa; color: #1d1b20; font-family: Roboto, "Segoe UI", system-ui, sans-serif; }
+  .m3 .statpill { background: #e8def8; color: #4a4458; border-radius: 99px; }
+  .m3 .subtitle, .m3 .heroText span, .m3 .meta { color: #625b71; }
+  .m3 .hero { background: #e8def8; border-radius: 28px; padding: 16px; }
+  .m3 .levelbar { background: #d3c5ec; } .m3 .levelbar i { background: #6750a4; }
+  .m3 .mission { background: #ffffff; border-radius: 28px; box-shadow: 0 1px 2px rgba(29,27,32,.12); }
+  .m3 .progress { background: #e8def8; } .m3 .progress i { background: #6750a4; }
+  .m3 .btn { background: #6750a4; color: #fff; border-radius: 99px; }
+  .m3 .btn.tonal { background: #e8def8; color: #1d192b; }
+  .m3 .btn.small { border-radius: 99px; }
+  .m3 .alert { background: #ffe08a; color: #4a3800; border-radius: 16px; }
+  .m3 .fab { background: #e8def8; color: #1d192b; border-radius: 16px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+  .m3 .nav { background: #ece6f0; }
+  .m3 .navPill { border-radius: 99px; background: #d0bcff; color: #1d192b; }
+  .m3 .navItem { color: #49454f; } .m3 .navItem.active { color: #1d192b; }
+  .m3 .done { color: #386a20; }
+
+  /* ---------- B · Material 3 Expressive ---------- */
+  .expr .screen { background: #fff8e6; color: #111318; font-family: Roboto, "Segoe UI", system-ui, sans-serif; }
+  .expr .statpill { background: #111318; color: #ffe08a; border-radius: 14px; }
+  .expr .subtitle, .expr .heroText span, .expr .meta { color: #5b5f66; }
+  .expr .title { font-size: 24px; font-weight: 800; }
+  .expr .hero { background: #0b57d0; color: #fff; border-radius: 36px 36px 36px 12px; padding: 18px; }
+  .expr .heroText span { color: #c2e7ff; }
+  .expr .levelbar { background: #004a99; } .expr .levelbar i { background: #fdbe3b; }
+  .expr .mission { background: #ffffff; border-radius: 12px 32px 32px 32px; box-shadow: 0 3px 0 #e8e0c8; border: 1.5px solid #111318; }
+  .expr .mission .name { font-weight: 800; }
+  .expr .progress { background: #f1e7cf; height: 10px; } .expr .progress i { background: #0b57d0; }
+  .expr .btn { background: #fdbe3b; color: #111318; border-radius: 99px; border: 1.5px solid #111318; box-shadow: 0 2.5px 0 #111318; padding: 10px 18px; }
+  .expr .btn.tonal { background: #c2e7ff; }
+  .expr .alert { background: #111318; color: #ffe08a; border-radius: 20px; }
+  .expr .fab { background: #fdbe3b; color: #111318; border-radius: 99px; border: 1.5px solid #111318; box-shadow: 0 3px 0 #111318; }
+  .expr .nav { background: #fff8e6; border-top: 1.5px solid #111318; }
+  .expr .navPill { border-radius: 99px; background: #fdbe3b; border: 1.5px solid #111318; }
+  .expr .navItem { color: #5b5f66; } .expr .navItem.active { color: #111318; font-weight: 800; }
+  .expr .done { color: #146c2e; }
+
+  /* ---------- C · Pueblo acogedor moderno ---------- */
+  .cozy .screen { background: #fffbf2; color: #33302a; font-family: "Segoe UI Rounded", "Segoe UI", system-ui, sans-serif; }
+  .cozy .statpill { background: #ffffff; color: #6b4a2b; border-radius: 99px; box-shadow: 0 1px 4px rgba(107,74,43,.14); }
+  .cozy .subtitle, .cozy .heroText span, .cozy .meta { color: #8a7a63; }
+  .cozy .title { font-size: 22px; }
+  .cozy .hero { background: linear-gradient(160deg, #bfe3f2 0%, #ffe9bd 72%); border-radius: 32px; padding: 18px; box-shadow: 0 6px 18px rgba(180,120,40,.18); }
+  .cozy .heroText span { color: #6d5b40; }
+  .cozy .levelbar { background: rgba(255,255,255,.65); } .cozy .levelbar i { background: #2f6b4f; }
+  .cozy .mission { background: #ffffff; border-radius: 24px; box-shadow: 0 3px 10px rgba(107,74,43,.10); }
+  .cozy .progress { background: #f3e8d2; } .cozy .progress i { background: #2f6b4f; }
+  .cozy .mission.doneCard .progress i { background: #e8a33d; }
+  .cozy .btn { background: #e86a4a; color: #fff; border-radius: 99px; box-shadow: 0 3px 8px rgba(232,106,74,.35); }
+  .cozy .btn.tonal { background: #f3e8d2; color: #6b4a2b; box-shadow: none; }
+  .cozy .alert { background: #fdf0d5; color: #7a5b12; border-radius: 18px; border: 1px solid #f0d9a0; }
+  .cozy .fab { background: #2f6b4f; color: #fff; border-radius: 99px; box-shadow: 0 6px 16px rgba(47,107,79,.35); }
+  .cozy .nav { margin: 0 14px 16px; background: #ffffff; border-radius: 99px; box-shadow: 0 8px 24px rgba(107,74,43,.18); padding: 10px 8px; }
+  .cozy .navPill { border-radius: 99px; background: #ffe3b3; }
+  .cozy .navItem { color: #9b8a72; } .cozy .navItem.active { color: #6b4a2b; }
+  .cozy .done { color: #2f6b4f; }
+  .cozy .statusbar { color: #6d5b40; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 20.8S3.7 15.4 2.2 10.6C1 6.9 3.3 4 6.4 4c1.9 0 3.6 1 4.6 2.6l1 1.5 1-1.5c1-1.6 2.7-2.6 4.6-2.6 3.1 0 5.4 2.9 4.2 6.6C20.3 15.4 12 20.8 12 20.8z" transform="scale(.92) translate(1 1)"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f7c948" stroke="#b8860b" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#b8860b" stroke-width="1.6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3.5 10.5V20a1 1 0 0 0 1 1H10v-6h4v6h5.5a1 1 0 0 0 1-1v-9.5z"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h16l-1.2 5H5.2zm-1 7h18v2H3zm2 4h14v6H5zm5 2v2h4v-2z" transform="scale(.92) translate(1 1)"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path fill="currentColor" d="M6 8h12l1 12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20zm6-5a4 4 0 0 1 4 4h-2a2 2 0 1 0-4 0H8a4 4 0 0 1 4-4z" transform="scale(.92) translate(1 .6)"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M4 12.5 9.5 18 20 6.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 2.5 20a1 1 0 0 0 .9 1.5h17.2a1 1 0 0 0 .9-1.5zm-1 7h2v5h-2zm0 6h2v2h-2z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <h1>dbLife: tres estilos posibles para la misma app</h1>
+  <p>Mismo contenido en las tres pantallas (vidas, monedas, nivel, racha, personaje, misiones y castigo) para comparar solo el aspecto. Dime «me gusta la A», «la B» o «la C», o una mezcla (por ejemplo: «la C con la navegación de la A»).</p>
+</header>
+
+<div class="grid">
+
+  <!-- ============ A · MATERIAL YOU ============ -->
+  <section class="concept m3">
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>11:45</span><span>5G ▂▄▆</span></div>
+        <div class="content">
+          <div class="row">
+            <span class="statpill"><svg style="color:#d92d20"><use href="#i-heart"/></svg><svg style="color:#d92d20"><use href="#i-heart"/></svg><svg style="color:#d92d20"><use href="#i-heart"/></svg><svg style="color:#d92d20"><use href="#i-heart"/></svg><svg style="color:#d92d20"><use href="#i-heart"/></svg></span>
+            <span class="spacer"></span>
+            <span class="statpill"><svg><use href="#i-coin"/></svg>128</span>
+          </div>
+          <div class="title">Tu pueblo hoy</div>
+          <div class="subtitle">Nivel 4 · Racha de 9 días</div>
+
+          <div class="hero">
+            <svg class="avatar" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="36" r="21" fill="#f2c49b"/>
+              <path d="M28 34a22 20 0 0 1 44 0l0-3a22 18 0 0 0-44 0z" fill="#6b4423"/>
+              <circle cx="42" cy="37" r="3" fill="#26221e"/><circle cx="59" cy="37" r="3" fill="#26221e"/>
+              <path d="M43 47q7 6 15 0" stroke="#26221e" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <rect x="28" y="58" width="44" height="34" rx="14" fill="#6750a4"/>
+            </svg>
+            <div class="heroText">
+              <b>El pueblo va bien</b>
+              <span>Te quedan 2 misiones hoy para mantener la racha.</span>
+              <div class="levelbar"><i></i></div>
+            </div>
+          </div>
+
+          <div class="section">Misiones de hoy</div>
+
+          <div class="mission">
+            <div class="name">Beber agua</div>
+            <div class="meta">3 de 5 vasos · faltan 2</div>
+            <div class="progress"><i style="width:60%"></i></div>
+            <div class="actions"><button class="btn small tonal">+1 vaso</button></div>
+          </div>
+
+          <div class="mission">
+            <div class="name">Caminar 20 minutos</div>
+            <div class="meta">Completada hoy</div>
+            <div class="progress"><i style="width:100%;background:#386a20"></i></div>
+            <div class="actions"><span class="done"><svg width="15" height="15"><use href="#i-check"/></svg>Hecha · +10</span></div>
+          </div>
+
+          <div class="alert"><svg width="19" height="19" style="flex:none"><use href="#i-alert"/></svg><span><b>Castigo pendiente:</b> caminar 1 km antes de mañana.</span></div>
+
+          <div class="row" style="margin-top:14px">
+            <span class="spacer"></span>
+            <button class="fab"><svg width="18" height="18"><use href="#i-plus"/></svg>Nueva misión</button>
+          </div>
+        </div>
+        <nav class="nav">
+          <div class="navItem active"><span class="navPill"><svg><use href="#i-home"/></svg></span>Inicio</div>
+          <div class="navItem"><span class="navPill"><svg><use href="#i-store"/></svg></span>Mercado</div>
+          <div class="navItem"><span class="navPill"><svg><use href="#i-bag"/></svg></span>Mercado negro</div>
+        </nav>
+      </div>
+    </div>
+    <h2>A · Material You (el Android de Google)</h2>
+    <div class="tag">Oficial de Android: tarjetas redondeadas, tonos suaves y barra inferior del sistema.</div>
+    <ul>
+      <li>Se implementa con los componentes Material 3 de Compose tal cual.</li>
+      <li>Reconocible y «de móvil» al instante; puede usar colores dinámicos del teléfono.</li>
+      <li>El personaje queda como un avatar dentro de una tarjeta: menos protagonismo.</li>
+    </ul>
+  </section>
+
+  <!-- ============ B · MATERIAL 3 EXPRESSIVE ============ -->
+  <section class="concept expr">
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>11:45</span><span>5G ▂▄▆</span></div>
+        <div class="content">
+          <div class="row">
+            <span class="statpill"><svg style="color:#ff6b6b"><use href="#i-heart"/></svg><svg style="color:#ff6b6b"><use href="#i-heart"/></svg><svg style="color:#ff6b6b"><use href="#i-heart"/></svg><svg style="color:#ff6b6b"><use href="#i-heart"/></svg><svg style="color:#ff6b6b"><use href="#i-heart"/></svg></span>
+            <span class="spacer"></span>
+            <span class="statpill"><svg><use href="#i-coin"/></svg>128</span>
+          </div>
+          <div class="title">Tu pueblo hoy</div>
+          <div class="subtitle">Nivel 4 · Racha de 9 días</div>
+
+          <div class="hero">
+            <svg class="avatar" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="36" r="21" fill="#ffd9b3"/>
+              <path d="M28 34a22 20 0 0 1 44 0l0-3a22 18 0 0 0-44 0z" fill="#3b2a1a"/>
+              <circle cx="42" cy="37" r="3" fill="#111318"/><circle cx="59" cy="37" r="3" fill="#111318"/>
+              <path d="M43 47q7 6 15 0" stroke="#111318" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <rect x="28" y="58" width="44" height="34" rx="14" fill="#fdbe3b"/>
+            </svg>
+            <div class="heroText">
+              <b>El pueblo va bien</b>
+              <span>Te quedan 2 misiones hoy para mantener la racha.</span>
+              <div class="levelbar"><i></i></div>
+            </div>
+          </div>
+
+          <div class="section">Misiones de hoy</div>
+
+          <div class="mission">
+            <div class="name">Beber agua</div>
+            <div class="meta">3 de 5 vasos · faltan 2</div>
+            <div class="progress"><i style="width:60%"></i></div>
+            <div class="actions"><button class="btn small tonal">+1 vaso</button></div>
+          </div>
+
+          <div class="mission">
+            <div class="name">Caminar 20 minutos</div>
+            <div class="meta">Completada hoy</div>
+            <div class="progress"><i style="width:100%;background:#146c2e"></i></div>
+            <div class="actions"><span class="done"><svg width="15" height="15"><use href="#i-check"/></svg>Hecha · +10</span></div>
+          </div>
+
+          <div class="alert"><svg width="19" height="19" style="flex:none"><use href="#i-alert"/></svg><span><b>Castigo pendiente:</b> caminar 1 km antes de mañana.</span></div>
+
+          <div class="row" style="margin-top:14px">
+            <span class="spacer"></span>
+            <button class="fab"><svg width="18" height="18"><use href="#i-plus"/></svg>Nueva misión</button>
+          </div>
+        </div>
+        <nav class="nav">
+          <div class="navItem active"><span class="navPill"><svg><use href="#i-home"/></svg></span>Inicio</div>
+          <div class="navItem"><span class="navPill"><svg><use href="#i-store"/></svg></span>Mercado</div>
+          <div class="navItem"><span class="navPill"><svg><use href="#i-bag"/></svg></span>Mercado negro</div>
+        </nav>
+      </div>
+    </div>
+    <h2>B · Material 3 Expressive (nuevo Android)</h2>
+    <div class="tag">El lenguaje visual más reciente de Android 16: colores vivos, formas mezcladas y bordes marcados.</div>
+    <ul>
+      <li>El más «2026»: botones con sombra dura, esquinas de radios distintos y mucho carácter.</li>
+      <li>El personaje gana protagonismo en un bloque de color grande.</li>
+      <li>Más rompedor; a algunos les puede resultar cargado si se abusa del contraste.</li>
+    </ul>
+  </section>
+
+  <!-- ============ C · PUEBLO ACOGEDOR MODERNO ============ -->
+  <section class="concept cozy">
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>11:45</span><span>5G ▂▄▆</span></div>
+        <div class="content">
+          <div class="row">
+            <span class="statpill"><svg style="color:#e04a3a"><use href="#i-heart"/></svg><svg style="color:#e04a3a"><use href="#i-heart"/></svg><svg style="color:#e04a3a"><use href="#i-heart"/></svg><svg style="color:#e04a3a"><use href="#i-heart"/></svg><svg style="color:#e04a3a"><use href="#i-heart"/></svg></span>
+            <span class="spacer"></span>
+            <span class="statpill"><svg><use href="#i-coin"/></svg>128</span>
+          </div>
+          <div class="title">Tu pueblo hoy</div>
+          <div class="subtitle">Nivel 4 · Racha de 9 días</div>
+
+          <div class="hero">
+            <svg class="avatar" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="36" r="21" fill="#f2c49b"/>
+              <path d="M28 34a22 20 0 0 1 44 0l0-3a22 18 0 0 0-44 0z" fill="#6b4423"/>
+              <circle cx="42" cy="37" r="3" fill="#33302a"/><circle cx="59" cy="37" r="3" fill="#33302a"/>
+              <path d="M43 47q7 6 15 0" stroke="#33302a" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <rect x="28" y="58" width="44" height="34" rx="14" fill="#2f6b4f"/>
+            </svg>
+            <div class="heroText">
+              <b>El pueblo va bien</b>
+              <span>Te quedan 2 misiones hoy para mantener la racha.</span>
+              <div class="levelbar"><i></i></div>
+            </div>
+          </div>
+
+          <div class="section">Misiones de hoy</div>
+
+          <div class="mission">
+            <div class="name">Beber agua</div>
+            <div class="meta">3 de 5 vasos · faltan 2</div>
+            <div class="progress"><i style="width:60%"></i></div>
+            <div class="actions"><button class="btn small tonal">+1 vaso</button></div>
+          </div>
+
+          <div class="mission doneCard">
+            <div class="name">Caminar 20 minutos</div>
+            <div class="meta">Completada hoy</div>
+            <div class="progress"><i style="width:100%"></i></div>
+            <div class="actions"><span class="done"><svg width="15" height="15"><use href="#i-check"/></svg>Hecha · +10</span></div>
+          </div>
+
+          <div class="alert"><svg width="19" height="19" style="flex:none"><use href="#i-alert"/></svg><span><b>Castigo pendiente:</b> caminar 1 km antes de mañana.</span></div>
+
+          <div class="row" style="margin-top:14px">
+            <span class="spacer"></span>
+            <button class="fab"><svg width="18" height="18"><use href="#i-plus"/></svg>Nueva misión</button>
+          </div>
+        </div>
+        <nav class="nav">
+          <div class="navItem active"><span class="navPill"><svg><use href="#i-home"/></svg></span>Inicio</div>
+          <div class="navItem"><span class="navPill"><svg><use href="#i-store"/></svg></span>Mercado</div>
+          <div class="navItem"><span class="navPill"><svg><use href="#i-bag"/></svg></span>Mercado negro</div>
+        </nav>
+      </div>
+    </div>
+    <h2>C · Pueblo acogedor moderno (sin pixel)</h2>
+    <div class="tag">Vectorial suave y cálido: cabecera con cielo degradado, tarjetas con sombra dulce y navegación flotante.</div>
+    <ul>
+      <li>La evolución natural de tu pueblo actual, pero con acabado de app comercial.</li>
+      <li>El personaje puede crecer a ilustración vectorial simpática (y personalizable).</li>
+      <li>Requiere dibujar assets propios (personaje, tenderos) en vectorial, no pixel.</li>
+    </ul>
+  </section>
+
+</div>
+</body>
+</html>

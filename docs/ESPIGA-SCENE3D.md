@@ -1,0 +1,39 @@
+# Espiga SceneView 3D — evaluación del personaje vivo
+
+Fecha: 2026-12-11. Objetivo: comprobar si un personaje 3D real (con animaciones) es viable en dbLife con Compose, sin meter un motor de juego completo.
+
+## Qué se montó
+
+- **SceneView 4.18.0** (`io.github.sceneview:sceneview`), la fila compatible con nuestro toolchain (compileSdk 36, AGP 8.13.2, Kotlin 2.2.21). Exige **JVM target 21** (Java y Kotlin), aplicado en `app/build.gradle.kts`.
+- **Filament** renderiza glTF/GLB dentro de Compose (`SceneView` + `ModelNode`), sin Unity/Godot.
+- **Modelo:** KayKit Adventurers «Rogue» (`app/src/main/assets/models/Rogue.glb`, 3,4 MB, licencia **CC0**), con 84 animaciones embebidas: `Idle`, `Cheer`, `Hit_A/B`, `Death_A`, `Lie_Idle`, `Interact`, `PickUp`, `Jump_Idle`, caminar/correr, etc.
+- Pantalla aislada «Probar personaje 3D» desde Inicio: botones para cambiar de animación en vivo; la UI principal no se ha sustituido todavía.
+
+## Verificado
+
+- `testDebugUnitTest` (58 tests) y `assembleDebug` en verde con JDK 21 independiente (`C:\Users\mdavi\.jdks\jbr-21.0.11`); el JBR embebido de Android Studio ahora es Java 25, incompatible con Gradle 8.13.
+- En el emulador **Pixel_9** (API 37.2): la pantalla 3D abre, el modelo carga y las animaciones cambian de pose (reposo y celebración capturados, proceso vivo, sin errores en logcat de la app).
+- Tamaño: la APK debug crece a **42,4 MB** (librerías Filament para todas las arquitecturas + modelo). En release con AAB/ABI splits el coste por dispositivo baja mucho; a medir si se adopta.
+
+## Problemas encontrados (a resolver si se adopta)
+
+1. **GPU del emulador:** con `-gpu swiftshader_indirect` y `-gpu angle_indirect`, Filament aborta al compilar `base_lit_opaque` («Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)»). Con **`-gpu host`** funciona. En un Pixel real la GPU expone límites normales de OpenGL ES, pero hay que probarlo en el móvil del usuario antes de darlo por bueno.
+2. **Encuadre:** `autoFitContent` encuadra mal según la pose (en reposo recorta cabeza/pies; en celebración se ve entero). Si se adopta, cámara manual con posición/lookAt fijos por modelo y sin autoFit.
+3. **Personaje:** el «Rogue» de la espiga (capucha, ballesta y dagas) no es el niño de la imagen de referencia. KayKit ofrece Barbarian/Knight/Mage/Rogue; ninguno trae expresiones faciales (sin blendshapes) ni cambio de ropa por capas — la personalización sería recolorear materiales o cambiar de modelo, no vestir al mismo personaje.
+4. **Tests:** Robolectric no ejecuta la pantalla 3D (no se abre en humos); la validación visual/táctil es en emulador (y en su día, Pixel real).
+
+## Mapeo evento → animación (si se adopta)
+
+| Evento del juego | Animación glTF |
+|---|---|
+| Reposo | `Idle` |
+| Completar misión / cobrar | `Cheer` (+ monedas volando en Compose) |
+| Progreso parcial | `Interact` (gesto de ánimo) |
+| Perder vida (castigo vencido) | `Hit_A` |
+| 0 vidas | `Death_A` → `Lie_Idle` de fondo |
+| Resucitar | `Jump_Idle` / `Cheer` |
+| Comprar capricho / disfrutar vale | `PickUp` / `Interact` |
+
+## Veredicto de la espiga
+
+Técnicamente viable: personaje 3D vivo dentro de Compose, sin motor de juego, con assets CC0 y coste cero de licencia. Los riesgos son de acabado (encuadre de cámara, elección/modelo del personaje coherente con personalización de ropa/pelo/mochila bastón de la Fase 5) y de plataforma (GPU del emulador; confirmar en Pixel real). La alternativa Rive (runtime MIT, editor por suscripción solo para quitar el splash al exportar: Cadet 9 $/mes) sigue abierta si se prefiere un personaje 2D con expresiones faciales ricas y personalización por capas; y el vectorial Compose puro queda como fallback sin dependencias.

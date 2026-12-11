@@ -77,6 +77,7 @@ import kotlin.math.sin
 fun HomeScreen(
     repository: GameRepository,
     onOpenConfig: () -> Unit = {},
+    onOpenSpike3D: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val player by repository.player.collectAsStateWithLifecycle(
@@ -281,6 +282,23 @@ fun HomeScreen(
                 .height(48.dp),
         ) {
             Text(text = "Configuración", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+
+        // Espiga SceneView 3D (evaluación del personaje vivo): pantalla separada.
+        Button(
+            onClick = onOpenSpike3D,
+            shape = RectangleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = PixelColors.WoodDark,
+                contentColor = PixelColors.Cream,
+            ),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .height(48.dp),
+        ) {
+            Text(text = "Probar personaje 3D", fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
 
         if (errorMessage != null) {

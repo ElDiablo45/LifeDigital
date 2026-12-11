@@ -42,6 +42,7 @@ import com.dblife.app.ui.screens.BlackMarketScreen
 import com.dblife.app.ui.screens.ConfigScreen
 import com.dblife.app.ui.screens.HomeScreen
 import com.dblife.app.ui.screens.MarketScreen
+import com.dblife.app.ui.screens.Spike3DCharacterScreen
 import com.dblife.app.ui.theme.PixelColors
 
 /**
@@ -64,14 +65,19 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
     // conserva el destino elegido al volver.
     var showConfig by rememberSaveable { mutableStateOf(false) }
 
-    // El botón Atrás del sistema sale de Configuración a Inicio, no de la app.
-    BackHandler(enabled = showConfig) { showConfig = false }
+    // Espiga SceneView 3D: pantalla separada para evaluar el personaje vivo.
+    var showSpike3D by rememberSaveable { mutableStateOf(false) }
+
+    // El botón Atrás del sistema sale de Configuración/Espiga a Inicio, no de la app.
+    BackHandler(enabled = showConfig || showSpike3D) {
+        if (showSpike3D) showSpike3D = false else showConfig = false
+    }
 
     Scaffold(
         modifier = modifier,
         containerColor = PixelColors.Parchment,
         bottomBar = {
-            if (!showConfig) {
+            if (!showConfig && !showSpike3D) {
                 PixelBottomBar(
                     current = destination,
                     onSelect = { selectDestination(it) },
@@ -84,7 +90,9 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (showConfig) {
+            if (showSpike3D) {
+                Spike3DCharacterScreen(onBack = { showSpike3D = false })
+            } else if (showConfig) {
                 ConfigScreen(
                     repository = repository,
                     onBack = { showConfig = false },
@@ -94,6 +102,7 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
                     BottomDestination.HOME -> HomeScreen(
                         repository = repository,
                         onOpenConfig = { showConfig = true },
+                        onOpenSpike3D = { showSpike3D = true },
                     )
                     BottomDestination.MARKET -> MarketScreen(repository = repository)
                     BottomDestination.BLACK_MARKET -> BlackMarketScreen(repository = repository)
