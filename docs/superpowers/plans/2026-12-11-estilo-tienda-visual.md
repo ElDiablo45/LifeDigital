@@ -47,3 +47,23 @@
 
 - [x] `probador-dispositivo`: emulador Pixel_9 — instalar, capturar Inicio/Mercado/Mercado negro/Configuración y recorrer compra/uso de un objeto; `revisor`: que no quedan referencias visibles a pixel (fuente Silkscreen, `drawPixelGrid`, `RectangleShape` como estilo principal) ni comportamientos tocados. (Probador APTO en emulador y Robolectric; revisor APTO condicionado sin bloqueantes, línea muerta del frasco retirada.)
 - [x] Commit verificado en `desarrollo` + push. (En curso en este commit.) La fusión a `main` (`v0.4`, incluye Fase 3 + rediseño) sigue esperando el visto bueno del usuario tras su revisión manual.
+
+### Task 4: Pasada de alineación y márgenes (limpieza visual)
+
+Auditoría sobre capturas (Robolectric 411dp + emulador) tras el visto bueno de estilo del usuario («estilo perfecto, pero fallos de diseño: márgenes y posiciones desiguales»):
+
+- **Inicio:** sol/nubes quedan detrás de las píldoras del HUD (moneda sobre el sol, nube bajo corazones); casitas cortadas en los bordes laterales; la valla cruza ventanas/puertas; segunda fila del HUD (Nivel/Racha) no rellena el ancho; botones «+ Nueva misión» y «Configuración» de distinta altura percibida.
+- **Mercado:** la cinta «¡NUEVO!» solapa la esquina del icono; filas de tarjetas con alturas/botones desalineados según la longitud de la descripción; el banner final «¡Gracias por su visita!» puede quedar pegado a la barra inferior al hacer scroll.
+- **Mercado negro:** la luna se dibuja como un eclipse (dos círculos solapados), el tendero toca el título superior y «Vuelva mañana…» tiene márgenes distintos a las tarjetas.
+- **Configuración y diálogos:** espacios entre secciones desiguales (encabezado→contenido), campos de distinto alto percibido y la etiqueta «OBJETIVO» del diálogo de misión se parte en dos líneas.
+
+Corrección (solo visual, sin cambios de textos/comportamiento):
+
+1. **Sistema de espaciado único** en el tema (margen de pantalla 16 dp en todas las pantallas, pasos 8/12/16/24, radios y alturas de botón/campo/píldora constantes) aplicado a Inicio, Mercados, Configuración, diálogos y barra inferior.
+2. **Inicio:** decoración del fondo fuera de la zona del HUD (sol/nubes ya no quedan tras las píldoras), casitas enteras dentro de los márgenes, valla sobre el límite suelo/hierba sin cruzar ventanas, HUD en dos filas que ocupan todo el ancho (corazones/monedas; Nivel/Racha/barra XP), y botones de acción de la cabecera con la misma altura.
+3. **Mercado:** filas de tarjetas a igual altura (`IntrinsicSize.Max` + columna con `weight(1f)` antes del precio) para que precio y «Comprar» queden alineados en horizontal en cada fila; cinta «¡NUEVO!» inset sin tapar el icono; espaciador final de scroll para que nada quede pegado a la barra inferior.
+4. **Mercado negro:** luna creciente con path único (no dos círculos), tendero recolocado sin tocar el título, y todos los elementos (tarjeta de oferta, vales, botón «Vuelva mañana…») con el mismo margen lateral de 16 dp.
+5. **Configuración y diálogos:** ritmo vertical uniforme (título de sección con el mismo espacio superior/inferior en todas), campos y botones a la misma altura, «OBJETIVO» en una sola línea con ancho fijo y stepper alineado a la derecha.
+6. **Barra inferior:** altura fija y área de etiqueta de dos líneas constante para que Inicio/Mercado/Mercado negro queden a la misma línea base.
+
+- [ ] Capturas de todas las pantallas (411 dp) sin solapes ni recortes, alturas de fila alineadas en la rejilla del Mercado, y suite en verde (78 tests).
