@@ -123,6 +123,58 @@ object ShopCatalog {
     fun item(key: String): ShopItem? = items.firstOrNull { it.key == key }
 }
 
+/** Límite de compra de un capricho del mercado negro: 1 por semana ISO o 1 por mes. */
+enum class BlackLimitType {
+    WEEKLY,
+    MONTHLY,
+}
+
+/**
+ * Capricho configurable del mercado negro (Fase 3). El precio lo fija el
+ * usuario por capricho (la economía sigue apartada: no vive en [GameConfig]).
+ * El límite propio es siempre 1 en el periodo de su [limitType].
+ */
+data class BlackItemDef(
+    val id: Long,
+    val name: String,
+    val iconKey: String,
+    val priceCoins: Int,
+    val limitType: BlackLimitType,
+)
+
+/**
+ * Oferta del día del mercado negro: foto del capricho al generarla
+ * (nombre, icono y precio), única por fecha (`UNIQUE(dateKey)` en Room).
+ * No cambia en todo el día aunque cambie la configuración.
+ */
+data class BlackOffer(
+    val id: Long,
+    val dateKey: String,
+    val blackItemId: Long,
+    val itemName: String,
+    val iconKey: String,
+    val priceCoins: Int,
+)
+
+/**
+ * Vale de una compra del mercado negro. Pendiente hasta marcarlo disfrutado;
+ * los vales no caducan y se marcan disfrutados una sola vez. [offerId] enlaza
+ * con la oferta comprada (p. ej. para saber si la oferta de hoy ya se compró).
+ */
+data class BlackCoupon(
+    val id: Long,
+    val offerId: Long,
+    val blackItemId: Long,
+    val itemName: String,
+    val iconKey: String,
+    val priceCoins: Int,
+    val purchasedAtEpochMs: Long,
+    val enjoyedAtEpochMs: Long?,
+) {
+    val pending: Boolean
+        get() = enjoyedAtEpochMs == null
+}
+
 /** Cuándo se aplica un cambio de configuración. */
 enum class ChangeScheduling {
     /** Sin configuración inicial terminada: se aplica al instante. */

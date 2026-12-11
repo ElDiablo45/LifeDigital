@@ -4,11 +4,19 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Borrador de edición hecho un lunes tras el setup (Fase 2): se aplica el
- * martes (`applyEpochDay` = martes en día epoch). [kind] decide qué campos
- * usar: CREATE_MISSION/UPDATE_MISSION llevan misión completa; DELETE_MISSION
- * solo `missionId`; ADD_PUNISHMENT solo `name`; DELETE_PUNISHMENT solo
- * `punishmentId`; SAVE_RESURRECTION lleva `name`/`iconKey`/`targetQty`.
+ * Borrador de edición hecho un lunes tras el setup (Fase 2; Fase 3 añade los
+ * caprichos del mercado negro): se aplica el martes (`applyEpochDay` = martes
+ * en día epoch). [kind] decide qué campos usar:
+ * CREATE_MISSION/UPDATE_MISSION llevan misión completa; DELETE_MISSION solo
+ * `missionId`; ADD_PUNISHMENT solo `name`; DELETE_PUNISHMENT solo
+ * `punishmentId`; SAVE_RESURRECTION lleva `name`/`iconKey`/`targetQty`;
+ * ADD_BLACK_ITEM/UPDATE_BLACK_ITEM llevan `name`/`iconKey`/`priceCoins`/
+ * `limitType` (UPDATE además `blackItemId`); DELETE_BLACK_ITEM solo
+ * `blackItemId`.
+ *
+ * Las columnas de capricho van al final a propósito: la migración 2→3 las
+ * añade con `ALTER TABLE ... ADD COLUMN` (quedan al final también en las BD
+ * migradas) y Room valida el esquema contra las BD migradas.
  */
 @Entity(tableName = "pending_config_changes")
 data class PendingConfigChangeEntity(
@@ -22,6 +30,12 @@ data class PendingConfigChangeEntity(
     val punishmentId: Long? = null,
     val applyEpochDay: Long,
     val createdAtEpochMs: Long,
+    /** Fase 3: capricho afectado por ADD/UPDATE/DELETE_BLACK_ITEM. */
+    val blackItemId: Long? = null,
+    /** Fase 3: precio del capricho en ADD/UPDATE_BLACK_ITEM (dato del usuario). */
+    val priceCoins: Int? = null,
+    /** Fase 3: límite del capricho (WEEKLY/MONTHLY) en ADD/UPDATE_BLACK_ITEM. */
+    val limitType: String? = null,
 ) {
     companion object {
         const val KIND_CREATE_MISSION: String = "CREATE_MISSION"
@@ -30,5 +44,8 @@ data class PendingConfigChangeEntity(
         const val KIND_ADD_PUNISHMENT: String = "ADD_PUNISHMENT"
         const val KIND_DELETE_PUNISHMENT: String = "DELETE_PUNISHMENT"
         const val KIND_SAVE_RESURRECTION: String = "SAVE_RESURRECTION"
+        const val KIND_ADD_BLACK_ITEM: String = "ADD_BLACK_ITEM"
+        const val KIND_UPDATE_BLACK_ITEM: String = "UPDATE_BLACK_ITEM"
+        const val KIND_DELETE_BLACK_ITEM: String = "DELETE_BLACK_ITEM"
     }
 }

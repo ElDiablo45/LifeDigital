@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.dblife.app.core.FakeClock
 import com.dblife.app.data.db.AppDatabase
 import com.dblife.app.data.db.MIGRATION_1_2
+import com.dblife.app.data.db.MIGRATION_2_3
 import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.ChangeScheduling
 import com.dblife.app.domain.MissionFrequency
@@ -538,7 +539,8 @@ class RoomGameRepositoryFase2Test {
         }
 
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
-            .addMigrations(MIGRATION_1_2)
+            // Fase 3: la BD es v3, la cadena completa es 1 → 2 → 3.
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         try {

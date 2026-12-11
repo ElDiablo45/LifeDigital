@@ -3,6 +3,7 @@ package com.dblife.app.data.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
+import androidx.room.Query
 import com.dblife.app.data.entity.PurchaseLogEntity
 
 @Dao
@@ -15,4 +16,8 @@ interface PurchaseLogDao {
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertPurchaseIgnore(purchase: PurchaseLogEntity): Long
+
+    /** ¿Ya hay una compra registrada con esta clave de idempotencia? (mercado negro). */
+    @Query("SELECT COUNT(*) FROM purchase_logs WHERE idempotencyKey = :idempotencyKey")
+    suspend fun countByIdempotencyKey(idempotencyKey: String): Int
 }

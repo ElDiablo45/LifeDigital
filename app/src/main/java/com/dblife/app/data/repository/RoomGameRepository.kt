@@ -4,6 +4,9 @@ import androidx.room.withTransaction
 import com.dblife.app.core.Clock
 import com.dblife.app.core.GameConfig
 import com.dblife.app.data.db.AppDatabase
+import com.dblife.app.data.entity.BlackCouponEntity
+import com.dblife.app.data.entity.BlackItemDefEntity
+import com.dblife.app.data.entity.BlackOfferEntity
 import com.dblife.app.data.entity.InventoryItemEntity
 import com.dblife.app.data.entity.MissionCompletionEntity
 import com.dblife.app.data.entity.MissionEntity
@@ -14,6 +17,10 @@ import com.dblife.app.data.entity.PlayerStateEntity
 import com.dblife.app.data.entity.PunishmentDefEntity
 import com.dblife.app.data.entity.PurchaseLogEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
+import com.dblife.app.domain.BlackCoupon
+import com.dblife.app.domain.BlackItemDef
+import com.dblife.app.domain.BlackLimitType
+import com.dblife.app.domain.BlackOffer
 import com.dblife.app.domain.ChangeScheduling
 import com.dblife.app.domain.CompletionOutcome
 import com.dblife.app.domain.GameRepository
@@ -38,17 +45,21 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.math.BigInteger
+import java.security.MessageDigest
 import java.util.UUID
 
 /**
- * Repositorio Room del juego (Fases 1 y 2).
+ * Repositorio Room del juego (Fases 1, 2 y 3).
  *
  * Idempotencia: cada mutación corre en UNA transacción Room y empieza
  * liquidando los periodos vencidos ([settleElapsedPeriods], en su propia
  * transacción para que sus efectos persistan aunque la mutación luego se
  * rechace, p. ej. por el gating de lunes). Las barreras en disco son los
  * UNIQUE de Room: (missionId, periodKey) en progreso y en liquidaciones, e
- * idempotencyKey en compras.
+ * idempotencyKey en compras. En el mercado negro (Fase 3) se suman
+ * UNIQUE(dateKey) en ofertas y UNIQUE(offerId) en vales, más la clave
+ * determinista `black-offer-<offerId>` en `purchase_logs`.
  *
  * Todos los periodos y marcas de tiempo salen del [Clock] inyectado.
  */
@@ -66,6 +77,9 @@ class RoomGameRepository(
     private val purchaseLogDao = database.purchaseLogDao()
     private val resurrectionDao = database.resurrectionDao()
     private val pendingChangeDao = database.pendingConfigChangeDao()
+    private val blackItemDao = database.blackItemDao()
+    private val blackOfferDao = database.blackOfferDao()
+    private val blackCouponDao = database.blackCouponDao()
 
     override val player: Flow<Player> = playerDao
         .observePlayer()
@@ -107,6 +121,21 @@ class RoomGameRepository(
     override val resurrection: Flow<ResurrectionMission> = resurrectionDao
         .observeResurrection()
         .map { entity -> entity?.toDomain() ?: defaultResurrection() }
+
+    override val blackItemDefs: Flow<List<BlackItemDef>> = blackItemDao
+        .observeBlackItems()
+        .map { entities -> entities.map { it.toDomain() } }
+
+    override val blackOffer: Flow<BlackOffer?> = blackOfferDao
+        .observeOffers()
+        .map { entities ->
+            val dateKey = Periods.periodKey(clock.today(), MissionFrequency.DAILY)
+            entities.firstOrNull { it.dateKey == dateKey }?.toDomain()
+        }
+
+    override val blackCoupons: Flow<List<BlackCoupon>> = blackCouponDao
+        .observeCoupons()
+        .map { entities -> entities.map { it.toDomain() } }
 
     // ------------------------------------------------------------------
     // Liquidación de periodos
@@ -588,6 +617,329 @@ class RoomGameRepository(
     }
 
     // ------------------------------------------------------------------
+    // Mercado negro (Fase 3)
+    // ------------------------------------------------------------------
+
+    override suspend fun ensureTodayBlackOffer(): BlackOffer? {
+        settleElapsedPeriods()
+        return database.withTransaction { ensureTodayBlackOfferInternal() }
+    }
+
+    /**
+     * Devuelve la oferta de hoy si ya existe; si no, la genera entre los
+     * caprichos elegibles con la selección determinista por fecha y la
+     * persiste con foto. Sin elegibles no escribe ninguna fila.
+     * Debe llamarse dentro de una transacción.
+     */
+    private suspend fun ensureTodayBlackOfferInternal(): BlackOffer? {
+        val today = clock.today()
+        val dateKey = Periods.periodKey(today, MissionFrequency.DAILY)
+        blackOfferDao.getOfferByDateKey(dateKey)?.let { return it.toDomain() }
+
+        val eligible = eligibleBlackItems(today)
+        if (eligible.isEmpty()) return null
+
+        val chosen = eligible[deterministicOfferIndex(dateKey, eligible.map { it.id })]
+        // IGNORE por UNIQUE(dateKey): si otra transacción la generó antes,
+        // la nuestra no la pisa; se devuelve la que quedó en disco.
+        blackOfferDao.insertOfferIgnore(
+            BlackOfferEntity(
+                dateKey = dateKey,
+                blackItemId = chosen.id,
+                itemName = chosen.name,
+                iconKey = chosen.iconKey,
+                priceCoins = chosen.priceCoins,
+                createdAtEpochMs = clock.now().toEpochMilli(),
+            ),
+        )
+        return blackOfferDao.getOfferByDateKey(dateKey)?.toDomain()
+    }
+
+    /** Caprichos cuyo límite del periodo actual (1 según su tipo) no está alcanzado, por id. */
+    private suspend fun eligibleBlackItems(today: LocalDate): List<BlackItemDefEntity> =
+        blackItemDao.getBlackItems().filter { def ->
+            countPurchasesInCurrentPeriod(
+                blackItemId = def.id,
+                limitType = BlackLimitType.valueOf(def.limitType),
+                today = today,
+            ) < BLACK_ITEM_LIMIT
+        }
+
+    /**
+     * Compras de un capricho en el periodo actual según su límite (semana ISO
+     * o mes). Se cuentan los vales por su fecha de compra: los vales nunca se
+     * borran, ni siquiera al disfrutarlos o borrar el capricho.
+     */
+    private suspend fun countPurchasesInCurrentPeriod(
+        blackItemId: Long,
+        limitType: BlackLimitType,
+        today: LocalDate,
+    ): Int {
+        val frequency = limitType.toMissionFrequency()
+        val currentPeriodKey = Periods.periodKey(today, frequency)
+        return blackCouponDao.getCouponsByItem(blackItemId).count { coupon ->
+            val purchasedDate = Instant.ofEpochMilli(coupon.purchasedAtEpochMs)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+            Periods.periodKey(purchasedDate, frequency) == currentPeriodKey
+        }
+    }
+
+    /**
+     * Índice determinista de la oferta del día: SHA-256 de
+     * `dateKey + ':' + ids elegibles ordenados unidos por ','`, módulo n.
+     * Misma fecha y mismo conjunto elegible ⇒ mismo capricho, siempre.
+     */
+    private fun deterministicOfferIndex(dateKey: String, eligibleIds: List<Long>): Int {
+        require(eligibleIds.isNotEmpty()) { "Sin caprichos elegibles no hay oferta." }
+        val seed = dateKey + ":" + eligibleIds.joinToString(",")
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(seed.toByteArray(Charsets.UTF_8))
+        val number = BigInteger(1, digest.copyOf(SHA256_PREFIX_BYTES))
+        return number.mod(BigInteger.valueOf(eligibleIds.size.toLong())).toInt()
+    }
+
+    override suspend fun buyBlackOffer(offerId: Long): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: return@withTransaction false
+            if (player.lives <= 0) return@withTransaction false // mercados cerrados
+
+            val today = clock.today()
+            val dateKey = Periods.periodKey(today, MissionFrequency.DAILY)
+            val offer = blackOfferDao.getOffer(offerId) ?: return@withTransaction false
+            if (offer.dateKey != dateKey) return@withTransaction false // solo la de hoy
+
+            // Clave determinista por oferta: repetir la compra choca con el
+            // registro ya hecho y no descuenta ni entrega otro vale.
+            val idempotencyKey = blackOfferIdempotencyKey(offerId)
+            if (purchaseLogDao.countByIdempotencyKey(idempotencyKey) > 0) {
+                return@withTransaction false
+            }
+
+            // El capricho ya no existe (borrado tras generar la oferta foto):
+            // no se puede comprar algo que ya no está en el catálogo.
+            val def = blackItemDao.getBlackItem(offer.blackItemId)
+                ?: return@withTransaction false
+
+            // Límite re-comprobado dentro de la transacción, por si la oferta
+            // se generó antes de comprar este capricho en el periodo.
+            val limitType = BlackLimitType.valueOf(def.limitType)
+            if (countPurchasesInCurrentPeriod(offer.blackItemId, limitType, today) >= BLACK_ITEM_LIMIT) {
+                return@withTransaction false
+            }
+            if (player.coins < offer.priceCoins) return@withTransaction false
+
+            val nowMs = clock.now().toEpochMilli()
+            val purchaseLogId = purchaseLogDao.insertPurchaseIgnore(
+                PurchaseLogEntity(
+                    itemKey = "black_item_" + offer.blackItemId,
+                    pricePaid = offer.priceCoins,
+                    idempotencyKey = idempotencyKey,
+                    purchasedAtEpochMs = nowMs,
+                ),
+            )
+            // Carrera con otra transacción que compró la misma oferta: el
+            // registro UNIQUE ya existía, no se descuenta ni se da vale.
+            if (purchaseLogId == -1L) return@withTransaction false
+
+            // Descuento atómico (también exige vidas > 0 y saldo en la query).
+            val spentRows = playerDao.spendCoins(
+                id = PlayerStateEntity.PLAYER_ID,
+                price = offer.priceCoins,
+            )
+            if (spentRows == 0) {
+                // No debería ocurrir tras las comprobaciones de arriba; si
+                // ocurriera, la excepción revierte también el registro.
+                throw IllegalStateException("No se pudieron descontar las monedas de la compra.")
+            }
+
+            // UNIQUE(offerId) con ABORT: como mucho un vale por oferta. Si
+            // saltara, la excepción revierte descuento y registro.
+            blackCouponDao.insertCoupon(
+                BlackCouponEntity(
+                    offerId = offer.id,
+                    purchaseLogId = purchaseLogId,
+                    blackItemId = offer.blackItemId,
+                    itemName = offer.itemName,
+                    iconKey = offer.iconKey,
+                    priceCoins = offer.priceCoins,
+                    purchasedAtEpochMs = nowMs,
+                    enjoyedAtEpochMs = null,
+                ),
+            )
+            true
+        }
+    }
+
+    /** Clave idempotente estable de la compra de una oferta del mercado negro. */
+    private fun blackOfferIdempotencyKey(offerId: Long): String = "black-offer-$offerId"
+
+    override suspend fun markCouponEnjoyed(couponId: Long): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            // La query solo marca si seguía pendiente: repetir devuelve 0
+            // filas y no mueve la fecha de disfrutado ya registrada.
+            blackCouponDao.markEnjoyedIfPending(
+                id = couponId,
+                enjoyedAtEpochMs = clock.now().toEpochMilli(),
+            ) == 1
+        }
+    }
+
+    override suspend fun addBlackItem(
+        name: String,
+        iconKey: String,
+        priceCoins: Int,
+        limitType: BlackLimitType,
+    ): Long {
+        val trimmedName = requireBlackItemName(name)
+        requireBlackItemPrice(priceCoins)
+        val normalizedIconKey = normalizeBlackIconKey(iconKey)
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> blackItemDao.insertBlackItem(
+                    BlackItemDefEntity(
+                        name = trimmedName,
+                        iconKey = normalizedIconKey,
+                        priceCoins = priceCoins,
+                        limitType = limitType.name,
+                        createdAtEpochMs = clock.now().toEpochMilli(),
+                    ),
+                )
+                // Programado: el id real se asigna al aplicar el martes.
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(
+                        blackItemChange(
+                            kind = PendingConfigChangeEntity.KIND_ADD_BLACK_ITEM,
+                            name = trimmedName,
+                            iconKey = normalizedIconKey,
+                            priceCoins = priceCoins,
+                            limitType = limitType,
+                        ),
+                    )
+                    -1L
+                }
+            }
+        }
+    }
+
+    override suspend fun updateBlackItem(
+        id: Long,
+        name: String,
+        iconKey: String,
+        priceCoins: Int,
+        limitType: BlackLimitType,
+    ): ChangeScheduling {
+        val trimmedName = requireBlackItemName(name)
+        requireBlackItemPrice(priceCoins)
+        val normalizedIconKey = normalizeBlackIconKey(iconKey)
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    val existing = blackItemDao.getBlackItem(id)
+                        ?: throw IllegalArgumentException("No existe un capricho con id $id.")
+                    blackItemDao.updateBlackItem(
+                        existing.copy(
+                            name = trimmedName,
+                            iconKey = normalizedIconKey,
+                            priceCoins = priceCoins,
+                            limitType = limitType.name,
+                        ),
+                    )
+                    ChangeScheduling.APPLIED_IMMEDIATELY
+                }
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(
+                        blackItemChange(
+                            kind = PendingConfigChangeEntity.KIND_UPDATE_BLACK_ITEM,
+                            blackItemId = id,
+                            name = trimmedName,
+                            iconKey = normalizedIconKey,
+                            priceCoins = priceCoins,
+                            limitType = limitType,
+                        ),
+                    )
+                    ChangeScheduling.SCHEDULED_TUESDAY
+                }
+            }
+        }
+    }
+
+    override suspend fun deleteBlackItem(id: Long): ChangeScheduling {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    // Como con los retos: borrar lo que ya no está no es error.
+                    // Los vales y ofertas ya generados conservan su foto.
+                    blackItemDao.deleteBlackItem(id)
+                    ChangeScheduling.APPLIED_IMMEDIATELY
+                }
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(
+                        blackItemChange(
+                            kind = PendingConfigChangeEntity.KIND_DELETE_BLACK_ITEM,
+                            blackItemId = id,
+                        ),
+                    )
+                    ChangeScheduling.SCHEDULED_TUESDAY
+                }
+            }
+        }
+    }
+
+    private fun requireBlackItemName(name: String): String {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotEmpty()) {
+            "El nombre del capricho no puede estar vacío."
+        }
+        return trimmedName
+    }
+
+    private fun requireBlackItemPrice(priceCoins: Int) {
+        require(priceCoins >= 1) {
+            "El precio del capricho debe ser al menos 1 moneda (recibido: $priceCoins)."
+        }
+    }
+
+    /**
+     * Icono del catálogo conocido (mismas claves estables que el catálogo de
+     * la UI) o la estrella por defecto, como en las misiones desconocidas.
+     */
+    private fun normalizeBlackIconKey(iconKey: String): String {
+        val key = iconKey.trim()
+        return if (key in KNOWN_BLACK_ICON_KEYS) key else DEFAULT_BLACK_ICON_KEY
+    }
+
+    private fun blackItemChange(
+        kind: String,
+        blackItemId: Long? = null,
+        name: String? = null,
+        iconKey: String? = null,
+        priceCoins: Int? = null,
+        limitType: BlackLimitType? = null,
+    ): PendingConfigChangeEntity = PendingConfigChangeEntity(
+        kind = kind,
+        name = name,
+        iconKey = iconKey,
+        applyEpochDay = applyEpochDay(),
+        createdAtEpochMs = clock.now().toEpochMilli(),
+        blackItemId = blackItemId,
+        priceCoins = priceCoins,
+        limitType = limitType?.name,
+    )
+
+    // ------------------------------------------------------------------
     // Resurrección
     // ------------------------------------------------------------------
 
@@ -694,13 +1046,19 @@ class RoomGameRepository(
         if (!player.setupCompleted) return ChangeScheduling.APPLIED_IMMEDIATELY
         if (clock.today().dayOfWeek == DayOfWeek.MONDAY) return ChangeScheduling.SCHEDULED_TUESDAY
         throw IllegalStateException(
-            "Solo el lunes puedes crear, editar o borrar misiones, retos y la misión " +
+            "Solo el lunes puedes crear, editar o borrar misiones, retos, caprichos y la misión " +
                 "de resurrección; lo que guardes el lunes se aplicará el martes a las 00:00.",
         )
     }
 
     /** Día epoch de aplicación de un borrador hecho hoy (lunes → martes). */
     private fun applyEpochDay(): Long = clock.today().plusDays(1).toEpochDay()
+
+    /** Periodo de misión equivalente al límite de un capricho (semana ISO / mes). */
+    private fun BlackLimitType.toMissionFrequency(): MissionFrequency = when (this) {
+        BlackLimitType.WEEKLY -> MissionFrequency.WEEKLY
+        BlackLimitType.MONTHLY -> MissionFrequency.MONTHLY
+    }
 
     private fun requireMissionName(name: String): String {
         val trimmedName = name.trim()
@@ -776,6 +1134,37 @@ class RoomGameRepository(
             PendingConfigChangeEntity.KIND_DELETE_PUNISHMENT -> {
                 val punishmentId = change.punishmentId ?: return
                 punishmentDao.deletePunishmentDef(punishmentId)
+            }
+            PendingConfigChangeEntity.KIND_ADD_BLACK_ITEM -> {
+                val name = change.name ?: return
+                val iconKey = change.iconKey ?: return
+                val priceCoins = change.priceCoins ?: return
+                val limitType = change.limitType ?: return
+                blackItemDao.insertBlackItem(
+                    BlackItemDefEntity(
+                        name = name,
+                        iconKey = iconKey,
+                        priceCoins = priceCoins,
+                        limitType = limitType,
+                        createdAtEpochMs = nowMs,
+                    ),
+                )
+            }
+            PendingConfigChangeEntity.KIND_UPDATE_BLACK_ITEM -> {
+                val blackItemId = change.blackItemId ?: return
+                val existing = blackItemDao.getBlackItem(blackItemId) ?: return
+                blackItemDao.updateBlackItem(
+                    existing.copy(
+                        name = change.name ?: existing.name,
+                        iconKey = change.iconKey ?: existing.iconKey,
+                        priceCoins = change.priceCoins ?: existing.priceCoins,
+                        limitType = change.limitType ?: existing.limitType,
+                    ),
+                )
+            }
+            PendingConfigChangeEntity.KIND_DELETE_BLACK_ITEM -> {
+                val blackItemId = change.blackItemId ?: return
+                blackItemDao.deleteBlackItem(blackItemId)
             }
             PendingConfigChangeEntity.KIND_SAVE_RESURRECTION -> {
                 val name = change.name ?: return
@@ -860,5 +1249,22 @@ class RoomGameRepository(
         const val DEFAULT_RESURRECTION_NAME: String = "Misión de resurrección"
         const val DEFAULT_RESURRECTION_ICON: String = "heart"
         const val DEFAULT_RESURRECTION_TARGET_QTY: Int = 1
+
+        /** Límite propio de cada capricho del mercado negro: 1 por periodo. */
+        const val BLACK_ITEM_LIMIT: Int = 1
+
+        /** Icono por defecto de un capricho (el desconocido cae a la estrella). */
+        const val DEFAULT_BLACK_ICON_KEY: String = "star"
+
+        /**
+         * Claves de icono conocidas: las mismas estables del catálogo de la
+         * UI (`MissionIconCatalog`). Una clave nueva allí debe añadirse aquí.
+         */
+        val KNOWN_BLACK_ICON_KEYS: Set<String> = setOf(
+            "leaf", "water", "book", "walk", "heart", "star", "sun", "moon",
+        )
+
+        /** Bytes del SHA-256 que se usan como semilla (suficiente para módulo n). */
+        const val SHA256_PREFIX_BYTES: Int = 8
     }
 }

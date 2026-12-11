@@ -1,11 +1,18 @@
 package com.dblife.app.data.repository
 
+import com.dblife.app.data.entity.BlackCouponEntity
+import com.dblife.app.data.entity.BlackItemDefEntity
+import com.dblife.app.data.entity.BlackOfferEntity
 import com.dblife.app.data.entity.InventoryItemEntity
 import com.dblife.app.data.entity.MissionEntity
 import com.dblife.app.data.entity.PendingPunishmentEntity
 import com.dblife.app.data.entity.PlayerStateEntity
 import com.dblife.app.data.entity.PunishmentDefEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
+import com.dblife.app.domain.BlackCoupon
+import com.dblife.app.domain.BlackItemDef
+import com.dblife.app.domain.BlackLimitType
+import com.dblife.app.domain.BlackOffer
 import com.dblife.app.domain.InventoryItem
 import com.dblife.app.domain.Mission
 import com.dblife.app.domain.MissionFrequency
@@ -71,6 +78,37 @@ internal fun ResurrectionStateEntity.toDomain(): ResurrectionMission = Resurrect
     targetQty = targetQty,
     verifyType = VerifyType.valueOf(verifyType),
     currentQty = currentQty,
+)
+
+/** Mapping entidad Room → dominio (capricho del mercado negro). */
+internal fun BlackItemDefEntity.toDomain(): BlackItemDef = BlackItemDef(
+    id = id,
+    name = name,
+    iconKey = iconKey,
+    priceCoins = priceCoins,
+    limitType = BlackLimitType.valueOf(limitType),
+)
+
+/** Mapping entidad Room → dominio (oferta diaria del mercado negro). */
+internal fun BlackOfferEntity.toDomain(): BlackOffer = BlackOffer(
+    id = id,
+    dateKey = dateKey,
+    blackItemId = blackItemId,
+    itemName = itemName,
+    iconKey = iconKey,
+    priceCoins = priceCoins,
+)
+
+/** Mapping entidad Room → dominio (vale del mercado negro). */
+internal fun BlackCouponEntity.toDomain(): BlackCoupon = BlackCoupon(
+    id = id,
+    offerId = offerId,
+    blackItemId = blackItemId,
+    itemName = itemName,
+    iconKey = iconKey,
+    priceCoins = priceCoins,
+    purchasedAtEpochMs = purchasedAtEpochMs,
+    enjoyedAtEpochMs = enjoyedAtEpochMs,
 )
 
 /** Resultado de progreso de la misión de resurrección (nunca paga monedas). */

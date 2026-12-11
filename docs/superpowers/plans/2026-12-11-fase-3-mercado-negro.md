@@ -46,7 +46,7 @@
 
 **Tests (Robolectric + FakeClock):** oferta estable todo el día (mismo id al regenerar y con otro repo sobre la misma BD); sin caprichos → null; compra descuenta una vez y deja vale pendiente; segundo intento el mismo día no cobra; marcar disfrutado; límite semanal (comprado el lunes → martes sale otro/no sale ese; la semana siguiente vuelve a ser elegible); límite mensual (comprado el 1 → excluido el resto del mes aunque cambie de semana; el mes siguiente vuelve); compra sin monedas o a 0 vidas no descuenta; precio/nombre inválidos lanzan; gating (miércoles tras setup error; lunes programa y el martes con reloj avanzado el capricho aparece); migración 1→3 y 2→3 conservan datos.
 
-- [ ] Tests en verde + `assembleDebug`; sin tocar `ui/`.
+- [x] Tests en verde + `assembleDebug`; sin tocar `ui/`. (16 tests Fase 3 nuevos; migraciones 1→3 y 2→3 probadas con ficheros reales; `BlackCoupon.offerId` expuesto para la UI.)
 
 ### Task 2: UI del Mercado negro y los caprichos (`interfaz-pixel`)
 

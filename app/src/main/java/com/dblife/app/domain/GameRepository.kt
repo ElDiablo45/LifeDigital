@@ -145,4 +145,79 @@ interface GameRepository {
 
     /** Termina la configuración inicial (sin restricción de día). */
     suspend fun completeInitialSetup()
+
+    // ------------------------------------------------------------------
+    // Mercado negro (Fase 3)
+    // ------------------------------------------------------------------
+
+    /** Caprichos configurables del mercado negro, por id ascendente. */
+    val blackItemDefs: Flow<List<BlackItemDef>>
+
+    /**
+     * Oferta de HOY según el reloj inyectado (foto del capricho al generarla).
+     * Null si aún no se ha generado ([ensureTodayBlackOffer]) o si no había
+     * caprichos elegibles.
+     */
+    val blackOffer: Flow<BlackOffer?>
+
+    /** Vales comprados (pendientes y disfrutados), los más recientes primero. */
+    val blackCoupons: Flow<List<BlackCoupon>>
+
+    /**
+     * Genera (o devuelve la ya generada) la oferta de hoy. Selección
+     * determinista por fecha (SHA-256 de `dateKey` + ids elegibles ordenados,
+     * módulo n) entre los caprichos cuyo límite del periodo actual (1/semana
+     * ISO o 1/mes según su tipo) no está alcanzado. La oferta se persiste con
+     * UNIQUE(dateKey): durante todo el día es la misma aunque cambie la
+     * configuración.
+     *
+     * @return la oferta de hoy, o null si no hay caprichos elegibles (sin fila).
+     */
+    suspend fun ensureTodayBlackOffer(): BlackOffer?
+
+    /**
+     * Compra la oferta indicada en una transacción tras liquidar periodos:
+     * exige que sea la oferta de hoy, no comprada hoy, vidas > 0, monedas
+     * suficientes y el límite del periodo no alcanzado (re-comprobado dentro
+     * de la transacción). Descuenta de forma atómica, crea el vale pendiente
+     * y un registro idempotente en `purchase_logs`; repetir no cobra dos veces.
+     *
+     * @return true solo si la compra se aplicó.
+     */
+    suspend fun buyBlackOffer(offerId: Long): Boolean
+
+    /**
+     * Marca un vale como disfrutado (una sola vez; los vales no caducan).
+     * @return false si el vale no existe o ya estaba disfrutado.
+     */
+    suspend fun markCouponEnjoyed(couponId: Long): Boolean
+
+    /**
+     * Añade un capricho al mercado negro. Sin setup devuelve el id nuevo de
+     * inmediato; programado para el martes (lunes tras el setup) devuelve -1.
+     * El icono desconocido cae a la estrella por defecto, como en las misiones.
+     *
+     * @throws IllegalArgumentException si el nombre está vacío tras `trim`
+     *         o si `priceCoins < 1`. Textos de error en español.
+     * @throws IllegalStateException tras el setup en cualquier día que no
+     *         sea lunes.
+     */
+    suspend fun addBlackItem(
+        name: String,
+        iconKey: String,
+        priceCoins: Int,
+        limitType: BlackLimitType,
+    ): Long
+
+    /** Edita un capricho existente. @return cuándo se aplica el cambio. */
+    suspend fun updateBlackItem(
+        id: Long,
+        name: String,
+        iconKey: String,
+        priceCoins: Int,
+        limitType: BlackLimitType,
+    ): ChangeScheduling
+
+    /** Borra un capricho (las ofertas y vales ya generados conservan su foto). @return cuándo se aplica el borrado. */
+    suspend fun deleteBlackItem(id: Long): ChangeScheduling
 }
