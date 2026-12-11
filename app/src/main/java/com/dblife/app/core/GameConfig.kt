@@ -1,0 +1,45 @@
+package com.dblife.app.core
+
+import com.dblife.app.domain.MissionFrequency
+
+/**
+ * ÚNICO archivo con los números del juego.
+ *
+ * Los valores iniciales son provisionales hasta el estudio de economía
+ * (docs/ECONOMIA.md, antes de cerrar precios en la Fase 2). Las
+ * recompensas por frecuencia NO se editan desde la app: cualquier
+ * cambio se hace aquí, en código.
+ */
+object GameConfig {
+
+    /** Monedas por completar una misión diaria (una sola vez por periodo). */
+    const val dailyRewardCoins: Int = 10
+
+    /** Monedas por completar una misión semanal (una sola vez por periodo). */
+    const val weeklyRewardCoins: Int = 50
+
+    /** Monedas por completar una misión mensual (una sola vez por periodo). */
+    const val monthlyRewardCoins: Int = 200
+
+    /** Máximo de vidas del jugador. */
+    const val maxLives: Int = 5
+
+    /** Máximo de castigos pendientes a la vez; alcanzado el límite no se crea un cuarto. */
+    const val maxPendingPunishments: Int = 3
+
+    /** Vidas con las que revive el jugador al cumplir la misión de resurrección. */
+    const val reviveLives: Int = 3
+
+    /** Precio del escudo (anula un castigo pendiente al usarlo). */
+    const val shieldPriceCoins: Int = 40
+
+    /** Precio del frasco de vida (+1 vida o anula un castigo al usarlo). */
+    const val lifeFlaskPriceCoins: Int = 60
+
+    /** Recompensa en monedas por completar una misión de la frecuencia dada. */
+    fun rewardCoins(frequency: MissionFrequency): Int = when (frequency) {
+        MissionFrequency.DAILY -> dailyRewardCoins
+        MissionFrequency.WEEKLY -> weeklyRewardCoins
+        MissionFrequency.MONTHLY -> monthlyRewardCoins
+    }
+}

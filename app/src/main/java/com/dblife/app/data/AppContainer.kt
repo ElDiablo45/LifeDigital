@@ -1,0 +1,33 @@
+package com.dblife.app.data
+
+import android.content.Context
+import androidx.room.Room
+import com.dblife.app.core.Clock
+import com.dblife.app.core.SystemClock
+import com.dblife.app.data.db.AppDatabase
+import com.dblife.app.data.repository.RoomGameRepository
+import com.dblife.app.domain.GameRepository
+
+/**
+ * Contenedor manual de dependencias de datos/dominio (Fase 1: sin Hilt).
+ *
+ * El agente principal lo conectará en `LifeDigitalApp`:
+ * `AppContainer.create(applicationContext)`.
+ */
+class AppContainer private constructor(
+    val repository: GameRepository,
+) {
+
+    companion object {
+        fun create(context: Context, clock: Clock = SystemClock()): AppContainer {
+            val database = Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                DATABASE_NAME,
+            ).build()
+            return AppContainer(RoomGameRepository(database, clock))
+        }
+
+        private const val DATABASE_NAME: String = "lifedigital.db"
+    }
+}

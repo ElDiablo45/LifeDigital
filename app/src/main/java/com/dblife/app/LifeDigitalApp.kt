@@ -1,9 +1,12 @@
 package com.dblife.app
 
 import android.app.Application
+import com.dblife.app.data.AppContainer
 
 /**
  * Contenedor manual de dependencias (Fase 1: sin Hilt).
- * La base de datos y los repositorios se crean aquí cuando exista la capa data/dominio.
+ * La UI obtiene el repositorio con `(applicationContext as LifeDigitalApp).container.repository`.
  */
-class LifeDigitalApp : Application()
+class LifeDigitalApp : Application() {
+    val container: AppContainer by lazy { AppContainer.create(this) }
+}

@@ -28,8 +28,8 @@
 
 **Interfaces:** ninguna de dominio todavía. Entregable: `gradlew assembleDebug` compila un MainActivity vacío.
 
-- [ ] Generar Wrapper con Gradle 8.13 descargado en temporal (JAVA_HOME = JBR 21 de Android Studio).
-- [ ] `.\gradlew.bat --version` y `assembleDebug` en verde con la Activity vacía.
+- [x] Generar Wrapper con Gradle 8.13 descargado en temporal (JAVA_HOME = JBR 21 de Android Studio).
+- [x] `.\gradlew.bat --version` y `assembleDebug` en verde con la Activity vacía. (Hecho: BUILD SUCCESSFUL, APK vacío; AGP instaló solo platform 36 y build-tools 35.)
 
 ### Task 2: Tests del dominio en rojo (agente principal, TDD)
 
@@ -43,7 +43,7 @@
 - `Periods.periodKey(date: LocalDate, frequency: MissionFrequency): String` — diaria `yyyy-MM-dd`, semanal `yyyy-'W'ww` lunes-domingo ISO, mensual `yyyy-MM`.
 - Decisión de completado: función pura que, dado (misión, completadaEstePeriodo, progreso) devuelve si al sumar 1 se completa y cuántas monedas premia (10 diaria la primera vez; 0 si ya estaba completada).
 
-- [ ] Escribir los tests y ejecutarlos: deben FALLAR porque el dominio no existe (rojo verificado).
+- [x] Escribir los tests y ejecutarlos: deben FALLAR porque el dominio no existe (rojo verificado: compileDebugUnitTestKotlin FAILED con unresolved references Clock/GameConfig/Periods/policy).
 
 ### Task 3: Dominio + Room (subagente `logica-juego`)
 
