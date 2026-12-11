@@ -43,9 +43,11 @@ import com.dblife.app.ui.components.BottomDestination
 import com.dblife.app.ui.components.PixelBottomIcon
 import androidx.compose.runtime.mutableStateOf
 import com.dblife.app.ui.screens.BlackMarketScreen
+import com.dblife.app.ui.screens.CalendarScreen
 import com.dblife.app.ui.screens.ConfigScreen
 import com.dblife.app.ui.screens.HomeScreen
 import com.dblife.app.ui.screens.MarketScreen
+import com.dblife.app.ui.screens.StatsScreen
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 
@@ -66,19 +68,28 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
         destinationOrdinal = dest.ordinal
     }
     // Configuración no es una 4ª pestaña: se abre desde Inicio y la shell
-    // conserva el destino elegido al volver.
+    // conserva el destino elegido al volver. Calendario y Estadísticas
+    // (Fase 5) siguen el mismo patrón: se abren desde Inicio, ocultan la
+    // barra inferior y vuelven con «Volver» o con el Atrás del sistema.
     var showConfig by rememberSaveable { mutableStateOf(false) }
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    var showStatistics by rememberSaveable { mutableStateOf(false) }
+    val showOverlay = showConfig || showCalendar || showStatistics
 
-    // El botón Atrás del sistema sale de Configuración a Inicio, no de la app.
-    BackHandler(enabled = showConfig) {
-        showConfig = false
+    // El botón Atrás del sistema sale de estas pantallas a Inicio, no de la app.
+    BackHandler(enabled = showOverlay) {
+        when {
+            showConfig -> showConfig = false
+            showCalendar -> showCalendar = false
+            showStatistics -> showStatistics = false
+        }
     }
 
     Scaffold(
         modifier = modifier,
         containerColor = PixelColors.Parchment,
         bottomBar = {
-            if (!showConfig) {
+            if (!showOverlay) {
                 PixelBottomBar(
                     current = destination,
                     onSelect = { selectDestination(it) },
@@ -96,11 +107,23 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
                     repository = repository,
                     onBack = { showConfig = false },
                 )
+            } else if (showCalendar) {
+                CalendarScreen(
+                    repository = repository,
+                    onBack = { showCalendar = false },
+                )
+            } else if (showStatistics) {
+                StatsScreen(
+                    repository = repository,
+                    onBack = { showStatistics = false },
+                )
             } else {
                 when (destination) {
                     BottomDestination.HOME -> HomeScreen(
                         repository = repository,
                         onOpenConfig = { showConfig = true },
+                        onOpenCalendar = { showCalendar = true },
+                        onOpenStatistics = { showStatistics = true },
                     )
                     BottomDestination.MARKET -> MarketScreen(repository = repository)
                     BottomDestination.BLACK_MARKET -> BlackMarketScreen(repository = repository)

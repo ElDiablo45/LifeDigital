@@ -1,0 +1,342 @@
+package com.dblife.app.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsOwner
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.dblife.app.ui.theme.LocalPixelBreathing
+import com.dblife.app.ui.theme.LocalUse3DCharacter
+import com.dblife.app.ui.theme.PixelTheme
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.io.File
+import java.io.FileOutputStream
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Prueba de humo de la Fase 5 sin emulador ni móvil físico (Robolectric,
+ * mismo patrón directo por semántica que Fase 1/2/3/4, con
+ * `LocalUse3DCharacter=false` para ver el fallback pixel del avatar):
+ *
+ * 1. Crea y completa una diaria «PRUEBA-5» (Inicio muestra «Monedas: 10»).
+ * 2. Abre Calendario: cabecera del mes actual en español, el número de hoy
+ *    y su descripción semántica «Hoy, día <hoy>, perfecto».
+ * 3. Abre Estadísticas: «PRUEBA-5» con «Completadas: 1».
+ * 4. Abre Mercado → «Ropa y estilo»: «Mochila» con «Nivel 2» y su «Comprar»
+ *    DESHABILITADO (nivel 1 y saldo 10).
+ *
+ * Guarda capturas fase5-*.png en build/test-screenshots/.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-xhdpi")
+class Fase5AppSmokeTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Before
+    fun setUp() {
+        composeRule.activity.setContent {
+            PixelTheme {
+                CompositionLocalProvider(
+                    LocalPixelBreathing provides false,
+                    LocalUse3DCharacter provides false,
+                ) {
+                    LifeDigitalShell()
+                }
+            }
+        }
+        pump()
+        pump()
+    }
+
+    // ---------- Acceso directo a la semántica (sin esperar a idle) ----------
+
+    private fun windowViews(): List<View> {
+        val decor = composeRule.activity.window.decorView
+        return try {
+            val clazz = Class.forName("android.view.WindowManagerGlobal")
+            val instance = clazz.getMethod("getInstance").invoke(null)
+            val field = clazz.getDeclaredField("mViews")
+            field.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            val views = field.get(instance) as? List<View>
+            views?.takeIf { it.isNotEmpty() } ?: listOf(decor)
+        } catch (e: Throwable) {
+            println("Semántica: WindowManagerGlobal.mViews no disponible (${e.javaClass.simpleName}: ${e.message}); solo decor")
+            listOf(decor)
+        }
+    }
+
+    private fun composeViews(): List<View> {
+        val out = mutableListOf<View>()
+        fun visit(v: View) {
+            if (v.javaClass.simpleName == "AndroidComposeView") out.add(v)
+            if (v is ViewGroup) for (i in 0 until v.childCount) visit(v.getChildAt(i))
+        }
+        windowViews().forEach(::visit)
+        return out
+    }
+
+    private fun semanticsOwners(): List<SemanticsOwner> {
+        val out = mutableListOf<SemanticsOwner>()
+        for (view in composeViews()) {
+            for (method in listOf("getMergedSemanticsOwner", "getSemanticsOwner")) {
+                try {
+                    val owner = view.javaClass.getMethod(method).invoke(view) as? SemanticsOwner
+                    if (owner != null) {
+                        out.add(owner)
+                        break
+                    }
+                } catch (e: Throwable) {
+                    println("Semántica: getter $method no disponible (${e.javaClass.simpleName}: ${e.message})")
+                }
+            }
+        }
+        return out
+    }
+
+    private fun allNodes(): List<SemanticsNode> {
+        val out = mutableListOf<SemanticsNode>()
+        fun walk(n: SemanticsNode) {
+            out.add(n)
+            n.children.forEach(::walk)
+        }
+        semanticsOwners().forEach { it.rootSemanticsNode?.let(::walk) }
+        return out
+    }
+
+    private fun textosDe(n: SemanticsNode): List<String> =
+        if (n.config.contains(SemanticsProperties.Text)) {
+            n.config[SemanticsProperties.Text].map { it.text }
+        } else {
+            emptyList()
+        }
+
+    private fun descDe(n: SemanticsNode): List<String> =
+        if (n.config.contains(SemanticsProperties.ContentDescription)) {
+            n.config[SemanticsProperties.ContentDescription]
+        } else {
+            emptyList()
+        }
+
+    private fun pump() {
+        ShadowLooper.idleMainLooper()
+        composeRule.mainClock.advanceTimeByFrame()
+        ShadowLooper.idleMainLooper()
+    }
+
+    private fun esperar(condicion: () -> Boolean, descripcion: String) {
+        repeat(80) { pump(); if (condicion()) return; Thread.sleep(30) }
+        assertTrue("Timeout esperando: $descripcion", condicion())
+    }
+
+    private fun existeTexto(texto: String): Boolean =
+        allNodes().any { textosDe(it).contains(texto) }
+
+    private fun hayMonedas(cantidad: Int): Boolean =
+        allNodes().any { descDe(it).contains("Monedas: $cantidad") }
+
+    private fun clickDesdeNodo(inicio: SemanticsNode?): Boolean {
+        var actual = inicio
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Disabled)) return false
+            if (actual.config.contains(SemanticsActions.OnClick)) {
+                val handled = actual.config[SemanticsActions.OnClick].action?.invoke() ?: false
+                pump()
+                return handled
+            }
+            actual = actual.parent
+        }
+        return false
+    }
+
+    private fun clickPorTexto(texto: String): Boolean {
+        pump()
+        val nodo = allNodes().firstOrNull { textosDe(it).contains(texto) } ?: return false
+        return clickDesdeNodo(nodo)
+    }
+
+    /** Pulsa el primer nodo con [texto] que no esté deshabilitado. */
+    private fun clickPrimerHabilitadoPorTexto(texto: String): Boolean {
+        pump()
+        for (nodoTexto in allNodes().filter { textosDe(it).contains(texto) }) {
+            var actual: SemanticsNode? = nodoTexto
+            var deshabilitado = false
+            while (actual != null) {
+                if (actual.config.contains(SemanticsProperties.Disabled)) {
+                    deshabilitado = true
+                    break
+                }
+                if (actual.config.contains(SemanticsActions.OnClick)) {
+                    val handled = actual.config[SemanticsActions.OnClick].action?.invoke() ?: false
+                    pump()
+                    return handled
+                }
+                actual = actual.parent
+            }
+            if (!deshabilitado) return false
+        }
+        return false
+    }
+
+    /** Primer nodo «Comprar» tras el título dado en el orden del árbol. */
+    private fun nodoComprarTrasTitulo(titulo: String): SemanticsNode? {
+        pump()
+        val nodes = allNodes()
+        val indiceTitulo = nodes.indexOfFirst { textosDe(it).contains(titulo) }
+        if (indiceTitulo < 0) return null
+        return (indiceTitulo + 1 until nodes.size)
+            .asSequence()
+            .map { nodes[it] }
+            .firstOrNull { textosDe(it).contains("Comprar") }
+    }
+
+    private fun estaDeshabilitado(nodo: SemanticsNode): Boolean {
+        var actual: SemanticsNode? = nodo
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Disabled)) return true
+            actual = actual.parent
+        }
+        return false
+    }
+
+    private fun escribirEnCampo(texto: String): Boolean {
+        pump()
+        val node = allNodes().firstOrNull {
+            it.config.contains(SemanticsActions.SetText) &&
+                !it.config.contains(SemanticsProperties.Disabled)
+        } ?: return false
+        val handled = node.config[SemanticsActions.SetText].action
+            ?.invoke(androidx.compose.ui.text.AnnotatedString(texto)) ?: false
+        pump()
+        return handled
+    }
+
+    /** Desplaza la lista visible por semántica (Inicio/Mercado). */
+    private fun desplazar(deltaYPx: Float) {
+        pump()
+        val node = allNodes().firstOrNull { it.config.contains(SemanticsActions.ScrollBy) }
+        if (node == null) {
+            println("Semántica: ningún nodo con ScrollBy")
+            return
+        }
+        val handled = node.config[SemanticsActions.ScrollBy].action?.invoke(0f, deltaYPx) ?: false
+        println("Semántica: ScrollBy($deltaYPx) manejado=$handled")
+        repeat(50) { pump() }
+    }
+
+    private fun captura(nombre: String) {
+        val dir = File(System.getProperty("user.dir"), "build/test-screenshots")
+        dir.mkdirs()
+        val out = File(dir, "$nombre.png")
+        val decor = composeRule.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(
+            decor.width.coerceAtLeast(1),
+            decor.height.coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888,
+        )
+        val canvas = Canvas(bitmap)
+        decor.draw(canvas)
+        for (view in windowViews()) {
+            if (view === decor) continue
+            val loc = IntArray(2)
+            view.getLocationOnScreen(loc)
+            val save = canvas.save()
+            canvas.translate(loc[0].toFloat(), loc[1].toFloat())
+            view.draw(canvas)
+            canvas.restoreToCount(save)
+        }
+        FileOutputStream(out).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("Captura guardada: ${out.absolutePath}")
+    }
+
+    // ---------- Flujo Fase 5 ----------
+
+    @Test
+    fun diariaCalendarioEstadisticasYRopaYEstilo() {
+        pump()
+
+        // 1) Crear y completar una diaria «PRUEBA-5» → 10 monedas.
+        assertTrue("click en Nueva misión", clickPorTexto("+ Nueva misión"))
+        esperar({ existeTexto("Guardar") }, "que se abra el diálogo de nueva misión")
+        assertTrue("escribir PRUEBA-5", escribirEnCampo("PRUEBA-5"))
+        assertTrue("click en Guardar", clickPorTexto("Guardar"))
+        // La lista de Inicio es LazyColumn: la tarjeta nueva puede quedar
+        // fuera del viewport sin componerse; se desplaza hasta el final.
+        desplazar(2400f)
+        esperar({ existeTexto("PRUEBA-5") }, "que la misión PRUEBA-5 aparezca en Inicio")
+        assertTrue(
+            "click en Completar (PRUEBA-5)",
+            clickPrimerHabilitadoPorTexto("Completar"),
+        )
+        esperar({ hayMonedas(10) }, "que el contador pase a 10 monedas")
+
+        // 2) Calendario: título del mes actual en español y número de hoy.
+        assertTrue("click en Calendario", clickPorTexto("Calendario"))
+        val mesEsperado = YearMonth.from(LocalDate.now())
+            .format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("es", "ES")))
+        esperar({ existeTexto(mesEsperado) }, "que la cabecera sea «$mesEsperado»")
+        val diaHoy = LocalDate.now().dayOfMonth.toString()
+        esperar({ existeTexto(diaHoy) }, "que exista el número del día de hoy ($diaHoy)")
+        val descripcionHoy = "Hoy, día ${LocalDate.now().dayOfMonth}, perfecto"
+        esperar(
+            { allNodes().any { descDe(it).contains(descripcionHoy) } },
+            "que hoy tenga la descripción «$descripcionHoy»",
+        )
+        captura("fase5-0-calendario")
+
+        assertTrue("click en Volver (Calendario)", clickPorTexto("Volver"))
+        esperar({ existeTexto("Tus misiones") }, "que se vuelva a Inicio desde Calendario")
+
+        // 3) Estadísticas: la misión con «Completadas: 1».
+        assertTrue("click en Estadísticas", clickPorTexto("Estadísticas"))
+        esperar({ existeTexto("PRUEBA-5") }, "que Estadísticas liste PRUEBA-5")
+        esperar({ existeTexto("Completadas: 1") }, "que PRUEBA-5 tenga «Completadas: 1»")
+        captura("fase5-1-estadisticas")
+
+        assertTrue("click en Volver (Estadísticas)", clickPorTexto("Volver"))
+        esperar({ existeTexto("Tus misiones") }, "que se vuelva a Inicio desde Estadísticas")
+
+        // 4) Mercado → «Ropa y estilo»: «Mochila» con «Nivel 2» y el
+        // «Comprar» deshabilitado (nivel 1 y saldo 10).
+        assertTrue("click en Mercado", clickPorTexto("Mercado"))
+        esperar({ existeTexto("Tienda del pueblo") }, "que se abra el Mercado")
+        esperar({ existeTexto("Ropa y estilo") }, "que se vea la sección «Ropa y estilo»")
+        esperar({ existeTexto("Mochila") }, "que la tarjeta «Mochila» exista")
+        esperar({ existeTexto("Nivel 2") }, "que la Mochila muestre «Nivel 2»")
+
+        val botonMochila = nodoComprarTrasTitulo("Mochila")
+        assertTrue("debe localizarse el «Comprar» de la Mochila", botonMochila != null)
+        assertTrue(
+            "el «Comprar» de la Mochila debe estar DESHABILITADO (nivel 1, saldo 10)",
+            estaDeshabilitado(botonMochila!!),
+        )
+
+        desplazar(4000f)
+        captura("fase5-2-ropa")
+
+        val fallo = allNodes().flatMap { textosDe(it) }.distinct()
+        if (fallo.isEmpty()) fail("La app no muestra ningún texto")
+    }
+}

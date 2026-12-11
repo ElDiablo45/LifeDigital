@@ -614,6 +614,120 @@ fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
                 rr(0.23f, 0.60f, 0.54f, 0.12f, 0.05f, Color(0xFFD2691E))
                 circleAt(0.50f, 0.78f, 0.045f, PixelColors.Cream)
             }
+            "backpack" -> {
+                // Asas de la tapa.
+                line(0.36f, 0.20f, 0.36f, 0.10f, PixelColors.WoodDark, 0.05f)
+                line(0.64f, 0.20f, 0.64f, 0.10f, PixelColors.WoodDark, 0.05f)
+                line(0.36f, 0.10f, 0.64f, 0.10f, PixelColors.WoodDark, 0.05f)
+                // Cuerpo con tapa y bolsillo delantero.
+                rr(0.22f, 0.18f, 0.56f, 0.70f, 0.10f, Color(0xFF7A9B4E))
+                rr(0.22f, 0.18f, 0.56f, 0.30f, 0.10f, Color(0xFF9DBE6B))
+                line(0.22f, 0.48f, 0.78f, 0.48f, PixelColors.WoodDark, 0.045f)
+                rr(0.34f, 0.54f, 0.32f, 0.26f, 0.06f, Color(0xFFB8543A))
+                circleAt(0.50f, 0.62f, 0.045f, PixelColors.CoinGold)
+                // Correas laterales.
+                line(0.28f, 0.30f, 0.28f, 0.80f, PixelColors.WoodDark, 0.04f)
+                line(0.72f, 0.30f, 0.72f, 0.80f, PixelColors.WoodDark, 0.04f)
+            }
+            "hat" -> {
+                // Sombrero de explorador: ala ancha, cúpula baja y banda.
+                drawOval(
+                    Color(0xFFE8B87A),
+                    topLeft = Offset(size.width * 0.08f, size.height * 0.52f),
+                    size = Size(size.width * 0.84f, size.height * 0.20f),
+                )
+                val dome = Path().apply {
+                    moveTo(size.width * 0.30f, size.height * 0.60f)
+                    cubicTo(size.width * 0.30f, size.height * 0.28f, size.width * 0.42f, size.height * 0.16f, size.width * 0.50f, size.height * 0.16f)
+                    cubicTo(size.width * 0.58f, size.height * 0.16f, size.width * 0.70f, size.height * 0.28f, size.width * 0.70f, size.height * 0.60f)
+                    close()
+                }
+                drawPath(dome, Color(0xFFF2C879))
+                rr(0.30f, 0.44f, 0.40f, 0.14f, 0.05f, PixelColors.Roof)
+                circleAt(0.50f, 0.51f, 0.04f, PixelColors.CoinGold)
+            }
+            "rogue" -> {
+                // Capucha verde de pícaro con la cara asomando.
+                val hood = Path().apply {
+                    moveTo(size.width * 0.50f, size.height * 0.08f)
+                    cubicTo(size.width * 0.78f, size.height * 0.18f, size.width * 0.86f, size.height * 0.44f, size.width * 0.84f, size.height * 0.74f)
+                    lineTo(size.width * 0.66f, size.height * 0.92f)
+                    lineTo(size.width * 0.34f, size.height * 0.92f)
+                    lineTo(size.width * 0.16f, size.height * 0.74f)
+                    cubicTo(size.width * 0.14f, size.height * 0.44f, size.width * 0.22f, size.height * 0.18f, size.width * 0.50f, size.height * 0.08f)
+                    close()
+                }
+                drawPath(hood, Color(0xFF3FA34D))
+                circleAt(0.50f, 0.48f, 0.22f, PixelColors.Skin)
+                circleAt(0.44f, 0.46f, 0.028f, PixelColors.Ink)
+                circleAt(0.56f, 0.46f, 0.028f, PixelColors.Ink)
+                val smile = Path().apply {
+                    moveTo(size.width * 0.42f, size.height * 0.56f)
+                    cubicTo(size.width * 0.47f, size.height * 0.61f, size.width * 0.53f, size.height * 0.61f, size.width * 0.58f, size.height * 0.56f)
+                }
+                drawPath(smile, PixelColors.Ink, style = Stroke(width = size.width * 0.035f, cap = StrokeCap.Round))
+            }
+            "knight" -> {
+                // Yelmo de caballero con penacho rojo y ranura visera.
+                rr(0.28f, 0.24f, 0.44f, 0.60f, 0.16f, Color(0xFFB9C4D6))
+                rr(0.28f, 0.24f, 0.44f, 0.22f, 0.10f, Color(0xFFD8E2F0))
+                val plume = Path().apply {
+                    moveTo(size.width * 0.50f, size.height * 0.06f)
+                    cubicTo(size.width * 0.66f, size.height * 0.10f, size.width * 0.70f, size.height * 0.20f, size.width * 0.64f, size.height * 0.28f)
+                    cubicTo(size.width * 0.56f, size.height * 0.22f, size.width * 0.48f, size.height * 0.18f, size.width * 0.42f, size.height * 0.24f)
+                    cubicTo(size.width * 0.40f, size.height * 0.12f, size.width * 0.44f, size.height * 0.07f, size.width * 0.50f, size.height * 0.06f)
+                    close()
+                }
+                drawPath(plume, PixelColors.HeartRed)
+                rr(0.36f, 0.46f, 0.28f, 0.08f, 0.03f, PixelColors.Ink)
+                line(0.50f, 0.56f, 0.50f, 0.76f, PixelColors.TextMuted, 0.045f)
+                circleAt(0.50f, 0.76f, 0.04f, PixelColors.CoinGold)
+            }
+            "barbarian" -> {
+                // Casco de bárbaro con cuernos y banda de piel.
+                val hornLeft = Path().apply {
+                    moveTo(size.width * 0.30f, size.height * 0.34f)
+                    cubicTo(size.width * 0.16f, size.height * 0.30f, size.width * 0.10f, size.height * 0.20f, size.width * 0.10f, size.height * 0.10f)
+                    cubicTo(size.width * 0.20f, size.height * 0.16f, size.width * 0.30f, size.height * 0.16f, size.width * 0.36f, size.height * 0.24f)
+                    close()
+                }
+                drawPath(hornLeft, PixelColors.WoodLight)
+                val hornRight = Path().apply {
+                    moveTo(size.width * 0.70f, size.height * 0.34f)
+                    cubicTo(size.width * 0.84f, size.height * 0.30f, size.width * 0.90f, size.height * 0.20f, size.width * 0.90f, size.height * 0.10f)
+                    cubicTo(size.width * 0.80f, size.height * 0.16f, size.width * 0.70f, size.height * 0.16f, size.width * 0.64f, size.height * 0.24f)
+                    close()
+                }
+                drawPath(hornRight, PixelColors.WoodLight)
+                val dome = Path().apply {
+                    moveTo(size.width * 0.28f, size.height * 0.62f)
+                    cubicTo(size.width * 0.28f, size.height * 0.28f, size.width * 0.40f, size.height * 0.18f, size.width * 0.50f, size.height * 0.18f)
+                    cubicTo(size.width * 0.60f, size.height * 0.18f, size.width * 0.72f, size.height * 0.28f, size.width * 0.72f, size.height * 0.62f)
+                    close()
+                }
+                drawPath(dome, Color(0xFF8B5A2B))
+                rr(0.28f, 0.48f, 0.44f, 0.14f, 0.05f, Color(0xFFB8543A))
+                circleAt(0.42f, 0.55f, 0.035f, PixelColors.CoinGold)
+                circleAt(0.58f, 0.55f, 0.035f, PixelColors.CoinGold)
+                rr(0.36f, 0.70f, 0.28f, 0.20f, 0.06f, PixelColors.Skin)
+            }
+            "mage" -> {
+                // Sombrero picudo de mago con estrella y ala morada.
+                val cone = Path().apply {
+                    moveTo(size.width * 0.34f, size.height * 0.62f)
+                    cubicTo(size.width * 0.42f, size.height * 0.34f, size.width * 0.54f, size.height * 0.20f, size.width * 0.70f, size.height * 0.10f)
+                    cubicTo(size.width * 0.66f, size.height * 0.30f, size.width * 0.64f, size.height * 0.46f, size.width * 0.68f, size.height * 0.62f)
+                    close()
+                }
+                drawPath(cone, PixelColors.ShopPurpleTop)
+                drawOval(
+                    PixelColors.ShopPurpleDark,
+                    topLeft = Offset(size.width * 0.16f, size.height * 0.58f),
+                    size = Size(size.width * 0.68f, size.height * 0.18f),
+                )
+                starAt(0.52f, 0.40f, 0.09f, PixelColors.CoinLight)
+                circleAt(0.64f, 0.24f, 0.035f, PixelColors.CoinGold)
+            }
             else -> {
                 // Escudo por defecto (misma lectura que «shield»).
                 val shield = Path().apply {

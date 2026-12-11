@@ -45,6 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.core.GameConfig
+import com.dblife.app.domain.CosmeticCatalog
+import com.dblife.app.domain.CosmeticDef
+import com.dblife.app.domain.CosmeticSlot
+import com.dblife.app.domain.CosmeticState
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.PlayerEffects
@@ -71,12 +75,17 @@ private data class InventoryAction(
     val onClick: () -> Unit,
 )
 
-/** Fila del inventario: objeto comprable con stock o el adorno `flower_pot`. */
+/**
+ * Fila del inventario: objeto comprable con stock, el adorno equipable
+ * `flower_pot` o un cosmético poseído. [showQuantity] es false solo para el
+ * atuendo inicial «Pícaro», que se posee sin ocupar inventario.
+ */
 private data class InventoryEntry(
     val key: String,
     val title: String,
     val iconKey: String,
     val quantity: Int,
+    val showQuantity: Boolean = true,
 )
 
 /**
@@ -84,7 +93,9 @@ private data class InventoryEntry(
  * degradado, píldoras con vidas/racha/monedas, cinta dorada «Tienda del
  * pueblo», banner verde destacado del Escudo (no se duplica en la rejilla),
  * rejilla de 2 columnas con los otros 8 objetos del [ShopCatalog], tira de
- * efectos activos e Inventario con la acción de uso de cada objeto.
+ * efectos activos, sección «Ropa y estilo» (Fase 5, cosméticos comprables
+ * sin límite semanal) e Inventario con la acción de uso de cada objeto y
+ * equipar/quitar de los cosméticos poseídos.
  *
  * Raíz con scroll vertical clásico (`Column` + `verticalScroll`), sin
  * `LazyColumn`: los 9 objetos se componen siempre (las pruebas de humo no
@@ -118,10 +129,16 @@ fun MarketScreen(
     val weeklyCounts by repository.weeklyPurchaseCounts.collectAsStateWithLifecycle(
         initialValue = emptyMap(),
     )
+    val cosmetics by repository.cosmetics.collectAsStateWithLifecycle(
+        initialValue = CosmeticState(),
+    )
 
     val scope = rememberCoroutineScope()
     var buyingKey by remember { mutableStateOf<String?>(null) }
     var usePending by remember { mutableStateOf(false) }
+    // Pending global de cosméticos (Fase 5): comprar/equipar/quitar comparten
+    // un único bloqueo en pantalla.
+    var cosmeticPending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -194,6 +211,87 @@ fun MarketScreen(
             (weeklyCounts[item.key] ?: 0) < item.weeklyLimit &&
             buyingKey != item.key
 
+    // ---------- Cosméticos (Fase 5) ----------
+
+    fun isCosmeticOwned(def: CosmeticDef): Boolean =
+        def.key == CosmeticCatalog.ROGUE ||
+            (inventory.firstOrNull { it.itemKey == def.key }?.quantity ?: 0) > 0
+
+    fun isCosmeticEquipped(def: CosmeticDef): Boolean = when (def.slot) {
+        CosmeticSlot.CLOTHES -> cosmetics.equippedClothes == def.key
+        CosmeticSlot.ACCESSORY -> cosmetics.equippedAccessory == def.key
+    }
+
+    fun runCosmetic(
+        successMessage: String,
+        failureMessage: () -> String,
+        action: suspend () -> Boolean,
+    ) {
+        if (cosmeticPending) return
+        cosmeticPending = true
+        errorMessage = null
+        message = null
+        scope.launch {
+            try {
+                val done = action()
+                if (done) {
+                    message = successMessage
+                } else {
+                    errorMessage = failureMessage()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo completar la acción de estilo."
+            } finally {
+                cosmeticPending = false
+            }
+        }
+    }
+
+    fun buyCosmeticItem(def: CosmeticDef) {
+        runCosmetic(
+            successMessage = "Compra realizada: ${def.title}.",
+            failureMessage = {
+                when {
+                    player.lives <= 0 ->
+                        "El mercado está cerrado hasta resucitar."
+                    player.level < def.requiredLevel ->
+                        "Necesitas nivel ${def.requiredLevel} para comprar ${def.title}."
+                    player.coins < def.priceCoins ->
+                        "No tienes monedas suficientes para comprar ${def.title}."
+                    isCosmeticOwned(def) ->
+                        "Ya tienes ${def.title} en el inventario."
+                    else ->
+                        "No se pudo completar la compra de ${def.title}."
+                }
+            },
+        ) {
+            repository.buyCosmetic(def.key)
+        }
+    }
+
+    fun equipCosmeticItem(def: CosmeticDef) {
+        val successMessage = if (def.slot == CosmeticSlot.CLOTHES) {
+            "Atuendo equipado: ${def.title}."
+        } else {
+            "Accesorio equipado: ${def.title}."
+        }
+        runCosmetic(
+            successMessage = successMessage,
+            failureMessage = { "No se pudo equipar ${def.title}." },
+        ) {
+            repository.equipCosmetic(def.key)
+        }
+    }
+
+    fun canBuyCosmetic(def: CosmeticDef): Boolean =
+        !closed &&
+            player.level >= def.requiredLevel &&
+            player.coins >= def.priceCoins &&
+            !cosmeticPending
+
     val shieldItem = ShopCatalog.items.first { it.key == ShopCatalog.SHIELD }
     val gridItems = ShopCatalog.items.filter { it.key != ShopCatalog.SHIELD }
 
@@ -212,7 +310,33 @@ fun MarketScreen(
                     quantity = it,
                 )
             },
-    )
+    ) + CosmeticCatalog.items.mapNotNull { def ->
+        // Cosméticos poseídos en el inventario. El «Pícaro» inicial solo
+        // aparece cuando no está equipado (para poder volver a él sin
+        // romper el inventario vacío de quien aún no ha comprado nada);
+        // el resto exige 1 unidad en stock.
+        if (def.key == CosmeticCatalog.ROGUE) {
+            if (cosmetics.equippedClothes == CosmeticCatalog.ROGUE) {
+                null
+            } else {
+                InventoryEntry(
+                    key = def.key,
+                    title = def.title,
+                    iconKey = def.iconKey,
+                    quantity = 1,
+                    showQuantity = false,
+                )
+            }
+        } else {
+            val quantity = stockByKey[def.key]?.takeIf { it > 0 } ?: return@mapNotNull null
+            InventoryEntry(
+                key = def.key,
+                title = def.title,
+                iconKey = def.iconKey,
+                quantity = quantity,
+            )
+        }
+    }
 
     val activeEffects = buildList {
         if (coffeeActive) add("Café activo: XP doble hoy")
@@ -567,6 +691,39 @@ fun MarketScreen(
                 }
             }
 
+            // Sección «Ropa y estilo» (Fase 5): una tarjeta por cosmético
+            // comprable, tras la rejilla de objetos y antes del Inventario.
+            // Sus compras no cuentan para el límite semanal de la rejilla.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Ropa y estilo",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Cream,
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(3.dp)
+                        .background(PixelColors.GoldAction),
+                )
+            }
+            CosmeticCatalog.purchasableItems.forEach { def ->
+                CosmeticCard(
+                    def = def,
+                    owned = isCosmeticOwned(def),
+                    equipped = isCosmeticEquipped(def),
+                    canBuy = canBuyCosmetic(def),
+                    cosmeticPending = cosmeticPending,
+                    onBuy = { buyCosmeticItem(def) },
+                    onEquip = { equipCosmeticItem(def) },
+                )
+            }
+
             // Sección Inventario: una fila por objeto en stock (y la maceta).
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -726,7 +883,37 @@ fun MarketScreen(
                                 },
                             )
                         }
-                        else -> Unit // flower_pot: adorno sin botón.
+                        else -> {
+                            // Cosméticos poseídos (atuendos, accesorios y la
+                            // maceta de la semilla): equipar/equipado y, para
+                            // el accesorio equipado, «Quitar».
+                            val def = CosmeticCatalog.equippableDef(entry.key)
+                            if (def != null) {
+                                if (isCosmeticEquipped(def)) {
+                                    add(InventoryAction("Equipado", false) {})
+                                    if (def.slot == CosmeticSlot.ACCESSORY) {
+                                        add(
+                                            InventoryAction("Quitar", !cosmeticPending) {
+                                                runCosmetic(
+                                                    successMessage = "Accesorio quitado.",
+                                                    failureMessage = {
+                                                        "No había ningún accesorio equipado."
+                                                    },
+                                                ) {
+                                                    repository.unequipAccessory()
+                                                }
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    add(
+                                        InventoryAction("Equipar", !cosmeticPending) {
+                                            equipCosmeticItem(def)
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 InventoryRow(
@@ -777,6 +964,12 @@ private fun shopTileColor(iconKey: String): Color = when (iconKey) {
     "life_flask" -> Color(0xFFFFE3E8)
     "camping_day" -> Color(0xFFFFEFD9)
     "flower_pot" -> Color(0xFFFFE9F0)
+    "backpack" -> Color(0xFFEAF3D9)
+    "hat" -> Color(0xFFFFF0D9)
+    "rogue" -> Color(0xFFDFF2E3)
+    "knight" -> Color(0xFFE3EBF7)
+    "barbarian" -> Color(0xFFFFE8D9)
+    "mage" -> Color(0xFFE9E4FF)
     else -> Color(0xFFFFF3C4)
 }
 
@@ -916,6 +1109,159 @@ private fun ShopGridCard(
     }
 }
 
+/** Insignia «Nivel <n>» de una tarjeta de ropa y estilo. */
+@Composable
+private fun LevelBadge(requiredLevel: Int) {
+    Surface(
+        color = PixelColors.GoldAction,
+        shape = RoundedCornerShape(percent = 50),
+    ) {
+        Text(
+            text = "Nivel $requiredLevel",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = PixelColors.Ink,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
+
+/**
+ * Tarjeta de un cosmético comprable (Fase 5): icono, título, descripción,
+ * insignia «Nivel <n>» y precio «<p> monedas». El botón depende del estado:
+ * no poseído → «Comprar» (deshabilitado sin nivel, saldo, a 0 vidas o con
+ * una acción de estilo en curso); poseído y equipado → «Equipado»
+ * deshabilitado; poseído no equipado → «Equipar».
+ */
+@Composable
+private fun CosmeticCard(
+    def: CosmeticDef,
+    owned: Boolean,
+    equipped: Boolean,
+    canBuy: Boolean,
+    cosmeticPending: Boolean,
+    onBuy: () -> Unit,
+    onEquip: () -> Unit,
+) {
+    Surface(
+        color = PixelColors.CardWhite,
+        border = BorderStroke(1.5.dp, Color(0xFFEFE3CE)),
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(PixelSpacing.StepMedium),
+            verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .background(shopTileColor(def.iconKey), RoundedCornerShape(18.dp))
+                        .padding(9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PixelShopIcon(iconKey = def.iconKey, modifier = Modifier.fillMaxSize())
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = def.title,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Ink,
+                    )
+                    Text(
+                        text = def.description,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        color = PixelColors.WoodDark,
+                    )
+                    LevelBadge(requiredLevel = def.requiredLevel)
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PixelCoin(modifier = Modifier.size(22.dp))
+                Text(
+                    text = "${def.priceCoins} monedas",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.CoinDark,
+                    modifier = Modifier.weight(1f),
+                )
+                when {
+                    !owned -> {
+                        Button(
+                            onClick = onBuy,
+                            enabled = canBuy,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PixelColors.ShopGreenBottom,
+                                contentColor = PixelColors.Cream,
+                                disabledContainerColor = PixelColors.DisabledBg,
+                                disabledContentColor = PixelColors.DisabledInk,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .width(132.dp)
+                                .height(PixelSpacing.ButtonHeight),
+                        ) {
+                            Text(text = "Comprar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    equipped -> {
+                        Button(
+                            onClick = {},
+                            enabled = false,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PixelColors.DisabledBg,
+                                contentColor = PixelColors.DisabledInk,
+                                disabledContainerColor = PixelColors.DisabledBg,
+                                disabledContentColor = PixelColors.DisabledInk,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .width(132.dp)
+                                .height(PixelSpacing.ButtonHeight),
+                        ) {
+                            Text(text = "Equipado", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    else -> {
+                        Button(
+                            onClick = onEquip,
+                            enabled = !cosmeticPending,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PixelColors.GoldAction,
+                                contentColor = PixelColors.Ink,
+                                disabledContainerColor = PixelColors.DisabledBg,
+                                disabledContentColor = PixelColors.DisabledInk,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .width(132.dp)
+                                .height(PixelSpacing.ButtonHeight),
+                        ) {
+                            Text(text = "Equipar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun InventoryRow(
     entry: InventoryEntry,
@@ -948,7 +1294,11 @@ private fun InventoryRow(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "${entry.title}: ${entry.quantity}",
+                    text = if (entry.showQuantity) {
+                        "${entry.title}: ${entry.quantity}"
+                    } else {
+                        entry.title
+                    },
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = PixelColors.Ink,
