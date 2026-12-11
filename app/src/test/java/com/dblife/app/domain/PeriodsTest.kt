@@ -53,4 +53,35 @@ class PeriodsTest {
             Periods.periodKey(clock.today(), MissionFrequency.DAILY),
         )
     }
+
+    @Test
+    fun `la semana ISO que cruza el cambio de anno sigue siendo la misma`() {
+        // 2026 tiene 53 semanas ISO: del lunes 2026-12-28 al domingo 2027-01-03 es 2026-W53.
+        assertEquals(
+            "2026-W53",
+            Periods.periodKey(LocalDate.of(2026, 12, 31), MissionFrequency.WEEKLY),
+        )
+        assertEquals(
+            "2026-W53",
+            Periods.periodKey(LocalDate.of(2027, 1, 3), MissionFrequency.WEEKLY),
+        )
+        assertEquals(
+            "2027-W01",
+            Periods.periodKey(LocalDate.of(2027, 1, 4), MissionFrequency.WEEKLY),
+        )
+    }
+
+    @Test
+    fun `periodStart devuelve el primer dia del periodo`() {
+        val viernes = LocalDate.of(2026, 12, 11)
+        assertEquals(viernes, Periods.periodStart(viernes, MissionFrequency.DAILY))
+        assertEquals(
+            LocalDate.of(2026, 12, 7),
+            Periods.periodStart(viernes, MissionFrequency.WEEKLY),
+        )
+        assertEquals(
+            LocalDate.of(2026, 12, 1),
+            Periods.periodStart(viernes, MissionFrequency.MONTHLY),
+        )
+    }
 }

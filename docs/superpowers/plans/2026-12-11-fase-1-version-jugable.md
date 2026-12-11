@@ -55,7 +55,7 @@
 
 **Interfaces producidas para UI:** repositorios con `Flow<List<Mission>>`, `Flow<Player>`, `suspend fun createMission(...)`, `suspend fun addProgress(missionId, delta)` idempotente que devuelve `CompletionOutcome(coinsAwarded:Int, justCompleted:Boolean)`.
 
-- [ ] Implementar hasta verde; `testDebugUnitTest` OK. Sin tocar `ui/` ni `system/`.
+- [x] Implementar hasta verde; `testDebugUnitTest` OK. Sin tocar `ui/` ni `system/`. (Hecho por `logica-juego`, commit `e4f5353`.)
 
 ### Task 4: UI pixel de Inicio (subagente `interfaz-pixel`)
 
@@ -64,11 +64,11 @@
 
 **Interfaces consumidas:** las de Task 3. Entregable: crear una diaria → «+1» hasta el objetivo → salta la celebración y +10 monedas una sola vez; reabrir la app conserva monedas/misiones.
 
-- [ ] `assembleDebug` OK sin tocar `domain/` ni `data/`.
+- [x] `assembleDebug` OK sin tocar `domain/` ni `data/`. (Hecho por `interfaz-pixel`; verificado por el agente principal.)
 
 ### Task 5: Revisión y cierre (agente principal + `revisor`)
 
-- [ ] `revisor` revisa el diff completo de la fase, busca trampas (doble premio, reloj del sistema en dominio) y ejecuta `testDebugUnitTest` + `assembleDebug`.
-- [ ] Corregir hallazgos bloqueantes y re-revisar. Si queda algo sin probar en dispositivo, decirlo.
-- [ ] Commit verificado en `desarrollo` y `push`. Explicar al usuario cómo probarla en el Pixel 9 y esperar su visto bueno.
+- [x] `revisor` revisa el diff completo de la fase, busca trampas (doble premio, reloj del sistema en dominio) y ejecuta `testDebugUnitTest` + `assembleDebug`. (APTO, 0 bloqueantes; lint 0 errores.)
+- [x] Corregir hallazgos bloqueantes y re-revisar. Si queda algo sin probar en dispositivo, decirlo. (Sin bloqueantes; menores M1–M5 corregidos por el agente principal y reverificados con tests+lint.)
+- [ ] Commit verificado en `desarrollo` y `push`. Explicar al usuario cómo probarla en el Pixel 9 y esperar su visto bueno. (Commit en curso; queda la prueba en dispositivo del usuario.)
 
