@@ -48,8 +48,9 @@ interface GameRepository {
      * lunes y queda programada para el martes (en ese caso
      * [MissionCreateResult.missionId] es null y `scheduledTuesday` es true).
      *
-     * @throws IllegalArgumentException si el nombre está vacío tras `trim`
-     *         o si `targetQty < 1`. Textos de error en español.
+     * @throws IllegalArgumentException si el nombre está vacío tras `trim`,
+     *         si `targetQty < 1` o si una misión TIMER pide menos de 1
+     *         minuto. Textos de error en español.
      * @throws IllegalStateException tras el setup en cualquier día que no
      *         sea lunes.
      */
@@ -59,6 +60,9 @@ interface GameRepository {
         frequency: MissionFrequency,
         targetQty: Int,
         punishmentId: Long? = null,
+        verifyType: VerifyType = VerifyType.MANUAL,
+        timerMinutes: Int = 0,
+        healthKind: HealthKind = HealthKind.STEPS,
     ): MissionCreateResult
 
     /**
@@ -66,7 +70,9 @@ interface GameRepository {
      * la recompensa del periodo solo se paga la primera vez que se cruza
      * el objetivo, dentro de la misma transacción que persiste el progreso.
      *
-     * @throws IllegalArgumentException si `delta <= 0` o la misión no existe.
+     * @throws IllegalArgumentException si `delta <= 0`, si la misión no
+     *         existe o si no es MANUAL: las de temporizador y las de
+     *         Health Connect nunca se marcan a mano (antitrampas).
      */
     suspend fun addProgress(missionId: Long, delta: Int): CompletionOutcome
 
@@ -188,7 +194,11 @@ interface GameRepository {
         targetQty: Int,
     ): ChangeScheduling
 
-    /** Edita una misión existente. @return cuándo se aplica el cambio. */
+    /**
+     * Edita una misión existente. @return cuándo se aplica el cambio.
+     * @throws IllegalArgumentException si una misión TIMER pide menos de
+     *         1 minuto.
+     */
     suspend fun updateMission(
         id: Long,
         name: String,
@@ -196,6 +206,9 @@ interface GameRepository {
         frequency: MissionFrequency,
         targetQty: Int,
         punishmentId: Long?,
+        verifyType: VerifyType = VerifyType.MANUAL,
+        timerMinutes: Int = 0,
+        healthKind: HealthKind = HealthKind.STEPS,
     ): ChangeScheduling
 
     /** Borra una misión. @return cuándo se aplica el borrado. */
@@ -280,4 +293,76 @@ interface GameRepository {
 
     /** Borra un capricho (las ofertas y vales ya generados conservan su foto). @return cuándo se aplica el borrado. */
     suspend fun deleteBlackItem(id: Long): ChangeScheduling
+
+    // ------------------------------------------------------------------
+    // Temporizador, Health Connect y recordatorios (Fase 4)
+    // ------------------------------------------------------------------
+
+    /** Sesiones de temporizador: primero las RUNNING, luego las recientes. */
+    val timerSessions: Flow<List<TimerSession>>
+
+    /** Recordatorios, por hora del día (y creación dentro de la misma hora). */
+    val reminders: Flow<List<Reminder>>
+
+    /**
+     * Inicia el temporizador de una misión TIMER: persiste la sesión con
+     * `endsAt = ahora + timerMinutes` y programa su fin en el scheduler.
+     * Solo puede haber una sesión RUNNING por misión.
+     *
+     * @throws IllegalArgumentException si la misión no existe o no es TIMER.
+     * @throws IllegalStateException si ya hay una sesión RUNNING para esa misión.
+     */
+    suspend fun startTimer(missionId: Long): TimerSession
+
+    /**
+     * Cancela una sesión RUNNING (deja de poder completar) y cancela su fin
+     * programado. @return false si no existe o ya no estaba en curso.
+     */
+    suspend fun cancelTimer(sessionId: Long): Boolean
+
+    /**
+     * Completa una sesión solo si sigue RUNNING y el reloj inyectado ya
+     * alcanzó `endsAt` (antes, false sin progreso). Al completar suma 1 de
+     * progreso con la misma lógica idempotente de recompensa/XP que
+     * [addProgress], en la misma transacción que la marca COMPLETED:
+     * repetirla no paga dos veces.
+     * @return true solo si esta llamada aplicó la compleción.
+     */
+    suspend fun completeTimerSession(sessionId: Long): Boolean
+
+    /**
+     * Sincroniza las misiones HEALTH_CONNECT con la fuente inyectada: fija
+     * el progreso del periodo actual al total verificado de la fuente
+     * (excluyendo registros manuales, con tope en el objetivo) y paga la
+     * recompensa una sola vez al cruzar el objetivo. Sin permiso, sin
+     * fuente o con la fuente vacía no cambia nada ni lanza.
+     * @return el número de misiones sincronizadas.
+     */
+    suspend fun refreshHealthProgress(): Int
+
+    /**
+     * Crea un recordatorio (general si [missionId] es null), lo deja activo
+     * y programa su próximo disparo vía [ReminderTimes] en el scheduler.
+     * @return el id nuevo.
+     * @throws IllegalArgumentException si la hora no está en 00:00–23:59 o
+     *         la misión enlazada no existe. Textos en español.
+     */
+    suspend fun addReminder(missionId: Long?, timeMinutesOfDay: Int): Long
+
+    /** Borra un recordatorio y cancela su alarma. @return false si no existía. */
+    suspend fun deleteReminder(id: Long): Boolean
+
+    /**
+     * Activa o desactiva un recordatorio: al activar programa su próximo
+     * disparo; al desactivar cancela su alarma.
+     * @return false si el recordatorio no existe.
+     */
+    suspend fun setReminderEnabled(id: Long, enabled: Boolean): Boolean
+
+    /**
+     * Consume el aviso de un castigo pendiente: marca `warned` y devuelve
+     * true solo la primera vez (el receiver de `system/` solo notifica si
+     * devuelve true). Un castigo que ya no está pendiente no se consume.
+     */
+    suspend fun consumePunishmentWarning(punishmentId: Long): Boolean
 }

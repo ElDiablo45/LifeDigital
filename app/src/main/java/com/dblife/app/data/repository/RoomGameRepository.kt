@@ -17,7 +17,9 @@ import com.dblife.app.data.entity.PeriodSettlementEntity
 import com.dblife.app.data.entity.PlayerStateEntity
 import com.dblife.app.data.entity.PunishmentDefEntity
 import com.dblife.app.data.entity.PurchaseLogEntity
+import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
+import com.dblife.app.data.entity.TimerSessionEntity
 import com.dblife.app.domain.BlackCoupon
 import com.dblife.app.domain.BlackItemDef
 import com.dblife.app.domain.BlackLimitType
@@ -25,21 +27,33 @@ import com.dblife.app.domain.BlackOffer
 import com.dblife.app.domain.ChangeScheduling
 import com.dblife.app.domain.CompletionOutcome
 import com.dblife.app.domain.GameRepository
+import com.dblife.app.domain.HealthDataSource
+import com.dblife.app.domain.HealthKind
+import com.dblife.app.domain.HealthSample
+import com.dblife.app.domain.HealthTotals
 import com.dblife.app.domain.InventoryItem
 import com.dblife.app.domain.Levels
+import com.dblife.app.domain.Mission
 import com.dblife.app.domain.MissionCompletionPolicy
 import com.dblife.app.domain.MissionCreateResult
 import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.MissionProgress
 import com.dblife.app.domain.MissionProgressState
+import com.dblife.app.domain.NoOpHealthDataSource
+import com.dblife.app.domain.NoOpReminderScheduler
 import com.dblife.app.domain.PendingPunishment
 import com.dblife.app.domain.Periods
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.PunishmentDef
 import com.dblife.app.domain.PunishmentStatus
+import com.dblife.app.domain.Reminder
+import com.dblife.app.domain.ReminderScheduler
+import com.dblife.app.domain.ReminderTimes
 import com.dblife.app.domain.ResurrectionMission
 import com.dblife.app.domain.ShopCatalog
+import com.dblife.app.domain.TimerSession
+import com.dblife.app.domain.TimerStatus
 import com.dblife.app.domain.VerifyType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -54,7 +68,7 @@ import java.util.UUID
 import kotlin.random.Random
 
 /**
- * Repositorio Room del juego (Fases 1, 2 y 3).
+ * Repositorio Room del juego (Fases 1, 2, 3 y 4).
  *
  * Idempotencia: cada mutación corre en UNA transacción Room y empieza
  * liquidando los periodos vencidos ([settleElapsedPeriods], en su propia
@@ -70,6 +84,9 @@ import kotlin.random.Random
 class RoomGameRepository(
     private val database: AppDatabase,
     private val clock: Clock,
+    private val healthDataSource: HealthDataSource = NoOpHealthDataSource,
+    private val reminderScheduler: ReminderScheduler = NoOpReminderScheduler,
+    private val zoneId: ZoneId = ZoneId.systemDefault(),
 ) : GameRepository {
 
     private val playerDao = database.playerDao()
@@ -85,6 +102,8 @@ class RoomGameRepository(
     private val blackOfferDao = database.blackOfferDao()
     private val blackCouponDao = database.blackCouponDao()
     private val effectStateDao = database.effectStateDao()
+    private val timerSessionDao = database.timerSessionDao()
+    private val reminderDao = database.reminderDao()
 
     override val player: Flow<Player> = playerDao
         .observePlayer()
@@ -160,6 +179,22 @@ class RoomGameRepository(
     override val blackCoupons: Flow<List<BlackCoupon>> = blackCouponDao
         .observeCoupons()
         .map { entities -> entities.map { it.toDomain() } }
+
+    override val timerSessions: Flow<List<TimerSession>> = timerSessionDao
+        .observeSessions()
+        .map { entities -> entities.map { it.toDomain() } }
+
+    override val reminders: Flow<List<Reminder>> = combine(
+        reminderDao.observeReminders(),
+        missionDao.observeMissions(),
+    ) { reminderEntities, missionEntities ->
+        reminderEntities.map { entity ->
+            val missionName = missionEntities
+                .firstOrNull { it.id == entity.missionId }
+                ?.name
+            entity.toDomain(missionName)
+        }
+    }
 
     // ------------------------------------------------------------------
     // Liquidación de periodos
@@ -358,6 +393,30 @@ class RoomGameRepository(
         if (effects != effectsBeforeSettle) {
             effectStateDao.upsertEffects(effects)
         }
+
+        // (e) Avisos de castigos a punto de vencer (Fase 4), tras expirar y
+        // generar: para cada castigo PENDING cuyo aviso aún no se programó,
+        // - si faltan ≤ 24 h para su plazo, se programa con trigger
+        //   inmediato (ahora) y queda consumido al programar (`warned`);
+        // - si falta más, se programa para (plazo − 24 h) sin consumir: el
+        //   receiver lo consumirá con `consumePunishmentWarning` al saltar.
+        // `warningScheduled` impide duplicar la programación al repetir la
+        // liquidación (en la capa real, reprogramar el mismo id sustituiría
+        // la alarma igualmente). Las llamadas al scheduler van al final de
+        // la transacción de liquidación.
+        for (pending in punishmentDao.getPendingPunishments()) {
+            if (pending.warned || pending.warningScheduled) continue
+            val deadlineMs = LocalDate.ofEpochDay(pending.deadlineEndExclusiveEpochDay)
+                .atStartOfDay(zoneId).toInstant().toEpochMilli()
+            val triggerMs = deadlineMs - GameConfig.punishmentWarningWindowMs
+            if (triggerMs <= nowMs) {
+                reminderScheduler.schedulePunishmentWarning(pending.id, nowMs)
+                punishmentDao.markPunishmentWarned(pending.id)
+            } else {
+                reminderScheduler.schedulePunishmentWarning(pending.id, triggerMs)
+                punishmentDao.markWarningScheduled(pending.id)
+            }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -370,11 +429,15 @@ class RoomGameRepository(
         frequency: MissionFrequency,
         targetQty: Int,
         punishmentId: Long?,
+        verifyType: VerifyType,
+        timerMinutes: Int,
+        healthKind: HealthKind,
     ): MissionCreateResult {
         val trimmedName = requireMissionName(name)
         require(targetQty >= 1) {
             "El objetivo de la misión debe ser al menos 1 (recibido: $targetQty)."
         }
+        requireTimerMinutes(verifyType, timerMinutes)
         settleElapsedPeriods()
         return database.withTransaction {
             ensurePlayer()
@@ -386,10 +449,12 @@ class RoomGameRepository(
                             name = trimmedName,
                             iconKey = iconKey,
                             frequency = frequency.name,
-                            verifyType = VerifyType.MANUAL.name,
+                            verifyType = verifyType.name,
                             targetQty = targetQty,
                             createdAtEpochMs = clock.now().toEpochMilli(),
                             punishmentId = punishmentId,
+                            timerMinutes = timerMinutes,
+                            healthKind = healthKind.name,
                         ),
                     )
                     MissionCreateResult(missionId = id, scheduledTuesday = false)
@@ -402,6 +467,9 @@ class RoomGameRepository(
                         frequency = frequency,
                         targetQty = targetQty,
                         punishmentId = punishmentId,
+                        verifyType = verifyType,
+                        timerMinutes = timerMinutes,
+                        healthKind = healthKind,
                     ))
                     MissionCreateResult(missionId = null, scheduledTuesday = true)
                 }
@@ -416,11 +484,15 @@ class RoomGameRepository(
         frequency: MissionFrequency,
         targetQty: Int,
         punishmentId: Long?,
+        verifyType: VerifyType,
+        timerMinutes: Int,
+        healthKind: HealthKind,
     ): ChangeScheduling {
         val trimmedName = requireMissionName(name)
         require(targetQty >= 1) {
             "El objetivo de la misión debe ser al menos 1 (recibido: $targetQty)."
         }
+        requireTimerMinutes(verifyType, timerMinutes)
         settleElapsedPeriods()
         return database.withTransaction {
             ensurePlayer()
@@ -434,8 +506,11 @@ class RoomGameRepository(
                             name = trimmedName,
                             iconKey = iconKey,
                             frequency = frequency.name,
+                            verifyType = verifyType.name,
                             targetQty = targetQty,
                             punishmentId = punishmentId,
+                            timerMinutes = timerMinutes,
+                            healthKind = healthKind.name,
                         ),
                     )
                     ChangeScheduling.APPLIED_IMMEDIATELY
@@ -449,6 +524,9 @@ class RoomGameRepository(
                         frequency = frequency,
                         targetQty = targetQty,
                         punishmentId = punishmentId,
+                        verifyType = verifyType,
+                        timerMinutes = timerMinutes,
+                        healthKind = healthKind,
                     ))
                     ChangeScheduling.SCHEDULED_TUESDAY
                 }
@@ -488,88 +566,370 @@ class RoomGameRepository(
                     "No existe una misión con id $missionId.",
                 )
             val mission = missionEntity.toDomain()
+            // Fase 4 (antitrampas): solo las misiones MANUAL se marcan a mano.
+            // Las de temporizador solo avanzan al agotarse el tiempo y las de
+            // Health Connect solo con datos verificados de la fuente.
+            if (mission.verifyType != VerifyType.MANUAL) {
+                throw IllegalArgumentException(
+                    "Esta misión no se puede marcar a mano: se verifica con " +
+                        "temporizador o con Health Connect.",
+                )
+            }
             val periodKey = Periods.periodKey(clock.today(), mission.frequency)
+            persistProgressDelta(mission, periodKey, delta)
+        }
+    }
 
-            val existing = completionDao.getCompletion(missionId, periodKey)
-            val state = MissionProgressState(
-                missionId = mission.id,
-                periodKey = periodKey,
-                targetQty = mission.targetQty,
-                currentQty = existing?.qty ?: 0,
-                alreadyRewarded = existing?.rewarded ?: false,
+    /**
+     * Núcleo único de suma de progreso: lo comparten el marcado manual
+     * ([addProgress]), el fin del temporizador (+1) y la sincronización de
+     * salud (el delta hasta el total verificado). Aplica la política pura
+     * [MissionCompletionPolicy], persiste progreso/monedas/XP en la misma
+     * transacción del llamante y respeta UNIQUE(missionId, periodKey): la
+     * recompensa del periodo se paga una sola vez al cruzar el objetivo.
+     * Debe llamarse DENTRO de una transacción Room.
+     */
+    private suspend fun persistProgressDelta(
+        mission: Mission,
+        periodKey: String,
+        delta: Int,
+    ): CompletionOutcome {
+        val missionId = mission.id
+        val existing = completionDao.getCompletion(missionId, periodKey)
+        val state = MissionProgressState(
+            missionId = mission.id,
+            periodKey = periodKey,
+            targetQty = mission.targetQty,
+            currentQty = existing?.qty ?: 0,
+            alreadyRewarded = existing?.rewarded ?: false,
+        )
+
+        // Decisión pura: lanza IllegalArgumentException si delta <= 0,
+        // antes de escribir nada (la transacción no ha persistido aún).
+        val outcome = MissionCompletionPolicy.addProgress(
+            state = state,
+            delta = delta,
+            rewardCoins = GameConfig.rewardCoins(mission.frequency),
+        )
+
+        ensurePlayer()
+
+        if (existing == null) {
+            val insertedRowId = completionDao.insertCompletionIgnore(
+                MissionCompletionEntity(
+                    missionId = mission.id,
+                    periodKey = periodKey,
+                    qty = outcome.newQty,
+                    rewarded = outcome.coinsAwarded > 0,
+                    updatedAtEpochMs = clock.now().toEpochMilli(),
+                ),
             )
-
-            // Decisión pura: lanza IllegalArgumentException si delta <= 0,
-            // antes de escribir nada (la transacción no ha persistido aún).
-            val outcome = MissionCompletionPolicy.addProgress(
-                state = state,
-                delta = delta,
-                rewardCoins = GameConfig.rewardCoins(mission.frequency),
+            if (insertedRowId == -1L) {
+                // UNIQUE(missionId, periodKey) ya existía (carrera con otra
+                // transacción): no se paga nada dos veces. Se devuelve el
+                // qty persistido por quien ganó la carrera.
+                val persistedQty = completionDao
+                    .getCompletion(missionId, periodKey)
+                    ?.qty ?: outcome.newQty
+                return CompletionOutcome(
+                    newQty = persistedQty,
+                    justCompleted = false,
+                    coinsAwarded = 0,
+                )
+            }
+        } else {
+            completionDao.updateCompletion(
+                existing.copy(
+                    qty = outcome.newQty,
+                    rewarded = existing.rewarded || outcome.coinsAwarded > 0,
+                    updatedAtEpochMs = clock.now().toEpochMilli(),
+                ),
             )
+        }
 
+        // SOLO si hay premio se suman monedas, en esta misma transacción.
+        if (outcome.coinsAwarded > 0) {
+            playerDao.addCoins(PlayerStateEntity.PLAYER_ID, outcome.coinsAwarded)
+        }
+
+        // XP al completar (rediseño del Mercado): la de la frecuencia,
+        // duplicada si el café está activo en este instante, y el nivel
+        // recalculado, todo en la misma transacción que monedas/progreso.
+        // El café NO multiplica las monedas.
+        val xpAwarded = if (outcome.justCompleted) {
+            val nowMs = clock.now().toEpochMilli()
+            val coffeeActive = ensureEffects().xpBoostUntilEpochMs
+                ?.let { boostUntil -> nowMs < boostUntil } == true
+            GameConfig.xpForFrequency(mission.frequency) * if (coffeeActive) 2 else 1
+        } else {
+            0
+        }
+        if (xpAwarded > 0) {
+            val currentXp = playerDao.getPlayer()?.xp ?: DEFAULT_XP
+            val newLevel = Levels.levelForTotalXp(currentXp + xpAwarded)
+            playerDao.addXpAndLevel(
+                id = PlayerStateEntity.PLAYER_ID,
+                amount = xpAwarded,
+                level = newLevel,
+            )
+        }
+
+        return outcome.copy(xpAwarded = xpAwarded)
+    }
+
+    /**
+     * Fija el progreso de una misión de salud al [total] verificado del
+     * periodo (con tope en el objetivo), dentro de la transacción del
+     * llamante. Si el total sube respecto a lo guardado, reutiliza el
+     * núcleo [persistProgressDelta] (y su recompensa única al cruzar); si
+     * baja o iguala, fija la cantidad sin recompensa y conserva lo ya
+     * pagado en este periodo.
+     */
+    private suspend fun setHealthProgress(
+        mission: Mission,
+        periodKey: String,
+        total: Long,
+    ): CompletionOutcome {
+        val capped = minOf(total, mission.targetQty.toLong())
+            .coerceAtLeast(0L).toInt()
+        val existing = completionDao.getCompletion(mission.id, periodKey)
+        val current = existing?.qty ?: 0
+        if (capped > current) {
+            return persistProgressDelta(mission, periodKey, capped - current)
+        }
+        if (existing != null && capped != current) {
+            completionDao.updateCompletion(
+                existing.copy(
+                    qty = capped,
+                    updatedAtEpochMs = clock.now().toEpochMilli(),
+                ),
+            )
+        }
+        return CompletionOutcome(newQty = capped, justCompleted = false, coinsAwarded = 0)
+    }
+
+    // ------------------------------------------------------------------
+    // Temporizador, Health Connect y recordatorios (Fase 4)
+    // ------------------------------------------------------------------
+
+    override suspend fun startTimer(missionId: Long): TimerSession {
+        settleElapsedPeriods()
+        val creada = database.withTransaction {
             ensurePlayer()
-
-            if (existing == null) {
-                val insertedRowId = completionDao.insertCompletionIgnore(
-                    MissionCompletionEntity(
-                        missionId = mission.id,
-                        periodKey = periodKey,
-                        qty = outcome.newQty,
-                        rewarded = outcome.coinsAwarded > 0,
-                        updatedAtEpochMs = clock.now().toEpochMilli(),
-                    ),
+            val missionEntity = missionDao.getMission(missionId)
+                ?: throw IllegalArgumentException(
+                    "No existe una misión con id $missionId.",
                 )
-                if (insertedRowId == -1L) {
-                    // UNIQUE(missionId, periodKey) ya existía (carrera con otra
-                    // transacción): no se paga nada dos veces. Se devuelve el
-                    // qty persistido por quien ganó la carrera.
-                    val persistedQty = completionDao
-                        .getCompletion(missionId, periodKey)
-                        ?.qty ?: outcome.newQty
-                    return@withTransaction CompletionOutcome(
-                        newQty = persistedQty,
-                        justCompleted = false,
-                        coinsAwarded = 0,
+            val mission = missionEntity.toDomain()
+            if (mission.verifyType != VerifyType.TIMER) {
+                throw IllegalArgumentException(
+                    "Solo se puede iniciar el temporizador en una misión de temporizador.",
+                )
+            }
+            if (mission.timerMinutes < 1) {
+                throw IllegalArgumentException(
+                    "La duración del temporizador debe ser al menos 1 minuto.",
+                )
+            }
+            if (timerSessionDao.getRunningSessionForMission(missionId) != null) {
+                throw IllegalStateException(
+                    "Ya hay un temporizador en curso para esta misión.",
+                )
+            }
+            val nowMs = clock.now().toEpochMilli()
+            val endsAtMs = nowMs + mission.timerMinutes * MILLIS_PER_MINUTE
+            val sessionId = timerSessionDao.insertSession(
+                TimerSessionEntity(
+                    missionId = missionId,
+                    startedAtEpochMs = nowMs,
+                    endsAtEpochMs = endsAtMs,
+                    status = TimerStatus.RUNNING.name,
+                ),
+            )
+            TimerSession(
+                id = sessionId,
+                missionId = missionId,
+                startedAtEpochMs = nowMs,
+                endsAtEpochMs = endsAtMs,
+                status = TimerStatus.RUNNING,
+            )
+        }
+        // Fuera de la transacción: si esta revierte no queda alarma huérfana.
+        reminderScheduler.scheduleTimerFinish(creada.id, creada.endsAtEpochMs)
+        return creada
+    }
+
+    override suspend fun cancelTimer(sessionId: Long): Boolean {
+        settleElapsedPeriods()
+        val cancelada = database.withTransaction {
+            timerSessionDao.updateStatusIfRunning(sessionId, TimerStatus.CANCELLED.name) == 1
+        }
+        if (cancelada) {
+            reminderScheduler.cancelTimerFinish(sessionId)
+        }
+        return cancelada
+    }
+
+    override suspend fun completeTimerSession(sessionId: Long): Boolean {
+        settleElapsedPeriods()
+        val completada = database.withTransaction {
+            val session = timerSessionDao.getSession(sessionId)
+                ?: return@withTransaction false
+            if (session.status != TimerStatus.RUNNING.name) {
+                return@withTransaction false
+            }
+            // Antitrampas: antes del fin persistido no hay compleción posible.
+            if (clock.now().toEpochMilli() < session.endsAtEpochMs) {
+                return@withTransaction false
+            }
+            val missionEntity = missionDao.getMission(session.missionId)
+                ?: return@withTransaction false
+            val mission = missionEntity.toDomain()
+            if (mission.verifyType != VerifyType.TIMER) {
+                return@withTransaction false
+            }
+            // Transición atómica primero: solo quien la gana suma el +1 y
+            // paga, todo en esta transacción (repetir no repite nada).
+            if (timerSessionDao.updateStatusIfRunning(
+                    sessionId,
+                    TimerStatus.COMPLETED.name,
+                ) != 1
+            ) {
+                return@withTransaction false
+            }
+            val periodKey = Periods.periodKey(clock.today(), mission.frequency)
+            persistProgressDelta(mission, periodKey, delta = 1)
+            true
+        }
+        if (completada) {
+            reminderScheduler.cancelTimerFinish(sessionId)
+        }
+        return completada
+    }
+
+    override suspend fun refreshHealthProgress(): Int {
+        settleElapsedPeriods()
+        val healthMissions = missionDao.getMissions()
+            .map { it.toDomain() }
+            .filter { it.verifyType == VerifyType.HEALTH_CONNECT }
+        if (healthMissions.isEmpty()) return 0
+
+        val today = clock.today()
+        val permissions = mutableMapOf<HealthKind, Boolean>()
+        val samplesCache = mutableMapOf<Triple<HealthKind, Instant, Instant>, List<HealthSample>>()
+        var sincronizadas = 0
+        for (mission in healthMissions) {
+            val kind = mission.healthKind
+            val granted = permissions[kind]
+                ?: healthDataSource.hasPermission(kind).also { permissions[kind] = it }
+            // Sin permiso no se toca nada de esta misión (ni se lee la fuente).
+            if (!granted) continue
+
+            val startDate = Periods.periodStart(today, mission.frequency)
+            val endDate = Periods.periodEndExclusive(startDate, mission.frequency)
+            val from = startDate.atStartOfDay(zoneId).toInstant()
+            val to = endDate.atStartOfDay(zoneId).toInstant()
+            val cacheKey = Triple(kind, from, to)
+            val samples = samplesCache[cacheKey]
+                ?: healthDataSource.readSamples(kind, from, to)
+                    .also { samplesCache[cacheKey] = it }
+            // Fuente vacía: no se fija ningún progreso (podría ser un fallo
+            // de lectura; el total verificado «sin datos» no es un cero).
+            if (samples.isEmpty()) continue
+
+            val total = HealthTotals.total(samples, kind)
+            val periodKey = Periods.periodKey(today, mission.frequency)
+            database.withTransaction {
+                setHealthProgress(mission, periodKey, total)
+            }
+            sincronizadas++
+        }
+        return sincronizadas
+    }
+
+    override suspend fun addReminder(missionId: Long?, timeMinutesOfDay: Int): Long {
+        require(timeMinutesOfDay in 0 until 24 * 60) {
+            "La hora del recordatorio debe estar entre las 00:00 y las 23:59 " +
+                "(recibido: $timeMinutesOfDay minutos)."
+        }
+        settleElapsedPeriods()
+        var avisoCreado: Reminder? = null
+        val id = database.withTransaction {
+            ensurePlayer()
+            val missionName = if (missionId != null) {
+                missionDao.getMission(missionId)?.name
+                    ?: throw IllegalArgumentException(
+                        "No existe una misión con id $missionId.",
                     )
-                }
             } else {
-                completionDao.updateCompletion(
-                    existing.copy(
-                        qty = outcome.newQty,
-                        rewarded = existing.rewarded || outcome.coinsAwarded > 0,
-                        updatedAtEpochMs = clock.now().toEpochMilli(),
-                    ),
-                )
+                null
             }
+            val newId = reminderDao.insertReminder(
+                ReminderEntity(
+                    missionId = missionId,
+                    timeMinutesOfDay = timeMinutesOfDay,
+                    enabled = true,
+                    createdAtEpochMs = clock.now().toEpochMilli(),
+                ),
+            )
+            avisoCreado = Reminder(
+                id = newId,
+                missionId = missionId,
+                missionName = missionName,
+                timeMinutesOfDay = timeMinutesOfDay,
+                enabled = true,
+            )
+            newId
+        }
+        val aviso = avisoCreado ?: error("El recordatorio recién creado no quedó registrado.")
+        val triggerMs = ReminderTimes.nextTriggerEpochMs(clock.now(), zoneId, timeMinutesOfDay)
+        reminderScheduler.scheduleReminder(aviso, triggerMs)
+        return id
+    }
 
-            // SOLO si hay premio se suman monedas, en esta misma transacción.
-            if (outcome.coinsAwarded > 0) {
-                playerDao.addCoins(PlayerStateEntity.PLAYER_ID, outcome.coinsAwarded)
-            }
+    override suspend fun deleteReminder(id: Long): Boolean {
+        settleElapsedPeriods()
+        val borrado = database.withTransaction {
+            reminderDao.deleteReminder(id) == 1
+        }
+        if (borrado) {
+            reminderScheduler.cancelReminder(id)
+        }
+        return borrado
+    }
 
-            // XP al completar (rediseño del Mercado): la de la frecuencia,
-            // duplicada si el café está activo en este instante, y el nivel
-            // recalculado, todo en la misma transacción que monedas/progreso.
-            // El café NO multiplica las monedas.
-            val xpAwarded = if (outcome.justCompleted) {
-                val nowMs = clock.now().toEpochMilli()
-                val coffeeActive = ensureEffects().xpBoostUntilEpochMs
-                    ?.let { boostUntil -> nowMs < boostUntil } == true
-                GameConfig.xpForFrequency(mission.frequency) * if (coffeeActive) 2 else 1
-            } else {
-                0
+    override suspend fun setReminderEnabled(id: Long, enabled: Boolean): Boolean {
+        settleElapsedPeriods()
+        var avisoActualizado: Reminder? = null
+        val actualizado = database.withTransaction {
+            val existing = reminderDao.getReminder(id) ?: return@withTransaction false
+            reminderDao.setReminderEnabled(id, enabled)
+            val missionName = existing.missionId?.let { missionId ->
+                missionDao.getMission(missionId)?.name
             }
-            if (xpAwarded > 0) {
-                val currentXp = playerDao.getPlayer()?.xp ?: DEFAULT_XP
-                val newLevel = Levels.levelForTotalXp(currentXp + xpAwarded)
-                playerDao.addXpAndLevel(
-                    id = PlayerStateEntity.PLAYER_ID,
-                    amount = xpAwarded,
-                    level = newLevel,
-                )
-            }
+            avisoActualizado = existing.toDomain(missionName).copy(enabled = enabled)
+            true
+        }
+        if (!actualizado) return false
+        val aviso = avisoActualizado
+            ?: error("El recordatorio actualizado no quedó registrado.")
+        if (enabled) {
+            val triggerMs = ReminderTimes.nextTriggerEpochMs(
+                clock.now(),
+                zoneId,
+                aviso.timeMinutesOfDay,
+            )
+            reminderScheduler.scheduleReminder(aviso, triggerMs)
+        } else {
+            reminderScheduler.cancelReminder(id)
+        }
+        return true
+    }
 
-            outcome.copy(xpAwarded = xpAwarded)
+    override suspend fun consumePunishmentWarning(punishmentId: Long): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            punishmentDao.markPunishmentWarned(punishmentId) == 1
         }
     }
 
@@ -1359,6 +1719,18 @@ class RoomGameRepository(
         return trimmedName
     }
 
+    private fun requireTimerMinutes(verifyType: VerifyType, timerMinutes: Int) {
+        require(timerMinutes >= 0) {
+            "Los minutos del temporizador no pueden ser negativos (recibido: $timerMinutes)."
+        }
+        if (verifyType == VerifyType.TIMER) {
+            require(timerMinutes >= 1) {
+                "La duración del temporizador debe ser al menos 1 minuto " +
+                    "(recibido: $timerMinutes)."
+            }
+        }
+    }
+
     private fun missionChange(
         kind: String,
         missionId: Long? = null,
@@ -1367,6 +1739,9 @@ class RoomGameRepository(
         frequency: MissionFrequency? = null,
         targetQty: Int? = null,
         punishmentId: Long? = null,
+        verifyType: VerifyType? = null,
+        timerMinutes: Int? = null,
+        healthKind: HealthKind? = null,
     ): PendingConfigChangeEntity = PendingConfigChangeEntity(
         kind = kind,
         missionId = missionId,
@@ -1377,6 +1752,9 @@ class RoomGameRepository(
         punishmentId = punishmentId,
         applyEpochDay = applyEpochDay(),
         createdAtEpochMs = clock.now().toEpochMilli(),
+        verifyType = verifyType?.name,
+        timerMinutes = timerMinutes,
+        healthKind = healthKind?.name,
     )
 
     /** Aplica un borrador vencido; dentro de la transacción de [settleInternal]. */
@@ -1392,10 +1770,14 @@ class RoomGameRepository(
                         name = name,
                         iconKey = iconKey,
                         frequency = frequency,
-                        verifyType = VerifyType.MANUAL.name,
+                        // Borradores de antes de la Fase 4 no traían estos
+                        // campos (null): misión manual de siempre.
+                        verifyType = change.verifyType ?: VerifyType.MANUAL.name,
                         targetQty = targetQty,
                         createdAtEpochMs = nowMs,
                         punishmentId = change.punishmentId,
+                        timerMinutes = change.timerMinutes ?: 0,
+                        healthKind = change.healthKind ?: HealthKind.STEPS.name,
                     ),
                 )
             }
@@ -1407,8 +1789,11 @@ class RoomGameRepository(
                         name = change.name ?: existing.name,
                         iconKey = change.iconKey ?: existing.iconKey,
                         frequency = change.frequency ?: existing.frequency,
+                        verifyType = change.verifyType ?: existing.verifyType,
                         targetQty = change.targetQty ?: existing.targetQty,
                         punishmentId = change.punishmentId,
+                        timerMinutes = change.timerMinutes ?: existing.timerMinutes,
+                        healthKind = change.healthKind ?: existing.healthKind,
                     ),
                 )
             }
@@ -1560,5 +1945,8 @@ class RoomGameRepository(
 
         /** Bytes del SHA-256 que se usan como semilla (suficiente para módulo n). */
         const val SHA256_PREFIX_BYTES: Int = 8
+
+        /** Milisegundos de un minuto, para calcular el fin del temporizador. */
+        const val MILLIS_PER_MINUTE: Long = 60_000L
     }
 }

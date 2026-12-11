@@ -31,4 +31,18 @@ data class PendingPunishmentEntity(
      * coincida con el esquema que Room espera.
      */
     @ColumnInfo(defaultValue = "0") val reduced: Boolean = false,
+    /**
+     * Fase 4: el aviso de «castigo a punto de vencer» ya se consumió (lo
+     * marca `consumePunishmentWarning`, y la liquidación al programar un
+     * aviso inmediato). Última columna junto a [warningScheduled]: la
+     * migración 4→5 las añade en este orden con `DEFAULT 0`.
+     */
+    @ColumnInfo(defaultValue = "0") val warned: Boolean = false,
+    /**
+     * Fase 4 (interno, no expuesto en el dominio): el aviso ya se programó
+     * en el scheduler. Evita duplicar la programación al repetir la
+     * liquidación mientras el aviso futuro aún no se consumió (`warned`
+     * sigue a false hasta que el receiver lo consume).
+     */
+    @ColumnInfo(defaultValue = "0") val warningScheduled: Boolean = false,
 )

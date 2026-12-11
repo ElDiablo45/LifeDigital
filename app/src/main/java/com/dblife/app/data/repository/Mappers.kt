@@ -9,11 +9,14 @@ import com.dblife.app.data.entity.MissionEntity
 import com.dblife.app.data.entity.PendingPunishmentEntity
 import com.dblife.app.data.entity.PlayerStateEntity
 import com.dblife.app.data.entity.PunishmentDefEntity
+import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
+import com.dblife.app.data.entity.TimerSessionEntity
 import com.dblife.app.domain.BlackCoupon
 import com.dblife.app.domain.BlackItemDef
 import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.BlackOffer
+import com.dblife.app.domain.HealthKind
 import com.dblife.app.domain.InventoryItem
 import com.dblife.app.domain.Mission
 import com.dblife.app.domain.MissionFrequency
@@ -23,7 +26,10 @@ import com.dblife.app.domain.Player
 import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.PunishmentDef
 import com.dblife.app.domain.PunishmentStatus
+import com.dblife.app.domain.Reminder
 import com.dblife.app.domain.ResurrectionMission
+import com.dblife.app.domain.TimerSession
+import com.dblife.app.domain.TimerStatus
 import com.dblife.app.domain.VerifyType
 import java.time.LocalDate
 
@@ -47,6 +53,8 @@ internal fun MissionEntity.toDomain(): Mission = Mission(
     verifyType = VerifyType.valueOf(verifyType),
     createdAtEpochMs = createdAtEpochMs,
     punishmentId = punishmentId,
+    timerMinutes = timerMinutes,
+    healthKind = HealthKind.valueOf(healthKind),
 )
 
 /** Mapping entidad Room → dominio. */
@@ -66,6 +74,7 @@ internal fun PendingPunishmentEntity.toDomain(): PendingPunishment = PendingPuni
     deadlineEndExclusive = LocalDate.ofEpochDay(deadlineEndExclusiveEpochDay),
     status = PunishmentStatus.valueOf(status),
     reduced = reduced,
+    warned = warned,
 )
 
 /** Mapping entidad Room → dominio (efectos de objetos del mercado). */
@@ -122,6 +131,24 @@ internal fun BlackCouponEntity.toDomain(): BlackCoupon = BlackCoupon(
     priceCoins = priceCoins,
     purchasedAtEpochMs = purchasedAtEpochMs,
     enjoyedAtEpochMs = enjoyedAtEpochMs,
+)
+
+/** Mapping entidad Room → dominio (sesión de temporizador, Fase 4). */
+internal fun TimerSessionEntity.toDomain(): TimerSession = TimerSession(
+    id = id,
+    missionId = missionId,
+    startedAtEpochMs = startedAtEpochMs,
+    endsAtEpochMs = endsAtEpochMs,
+    status = TimerStatus.valueOf(status),
+)
+
+/** Mapping entidad Room → dominio (recordatorio, Fase 4; el nombre se resuelve en vivo). */
+internal fun ReminderEntity.toDomain(missionName: String?): Reminder = Reminder(
+    id = id,
+    missionId = missionId,
+    missionName = missionName,
+    timeMinutesOfDay = timeMinutesOfDay,
+    enabled = enabled,
 )
 
 /** Resultado de progreso de la misión de resurrección (nunca paga monedas). */

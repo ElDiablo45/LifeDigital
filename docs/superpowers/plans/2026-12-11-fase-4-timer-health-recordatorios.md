@@ -43,7 +43,7 @@
 
 **Tests (Robolectric + fakes):** temporizador (start→complete antes de hora false sin progreso; a la hora completa y paga una vez; doble complete no repite; cancel no completa; start duplicado rechazado; addProgress manual en TIMER lanza), Health (fake source: pasos manuales excluidos, progreso fijado al total del periodo con tope, recompensa una vez al alcanzar objetivo, sin permiso no toca nada, ejercicio segundos→minutos), recordatorios (CRUD + scheduler recibe schedule/cancel con el instante de `ReminderTimes`; `nextTriggerEpochMs` hoy/tomorrow/zona explícita), migración 4→5 y cadena 1→5 conservando datos.
 
-- [ ] Tests data/dominio en verde; sin tocar `ui/` ni `system/`.
+- [x] Tests data/dominio en verde; sin tocar `ui/` ni `system/`. (93 data+dominio, 97 con humos; interfaces HealthDataSource/ReminderScheduler con NoOp por defecto y cableado real en Task 2.)
 
 ### Task 2: Sistema Android (android-sistema)
 
