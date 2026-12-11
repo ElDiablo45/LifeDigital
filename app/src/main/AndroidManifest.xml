@@ -10,6 +10,32 @@
         android:name="android.permission.VIBRATE"
         tools:node="remove" />
 
+    <!-- Temporizador en primer plano (Fase 4): servicio + tipo specialUse. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- Avisos: solo se pide en tiempo de ejecución (Android 13+) al
+         activar el primer recordatorio/temporizador, nunca al arrancar. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Alarmas exactas de recordatorios/temporizador si el usuario las
+         concede en Ajustes; sin ellas se degrada a alarmas inexactas. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!-- Reprogramar alarmas tras reiniciar el móvil. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Health Connect: SOLO lectura, permisos mínimos por tipo de misión.
+         Sin lector de escritura alguno: la app nunca inserta registros. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+
+    <!-- Para comprobar con getSdkStatus si Health Connect está instalado
+         en Android < 14 (guía oficial de Health Connect 1.1). -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
     <application
         android:name=".LifeDigitalApp"
         android:allowBackup="true"
@@ -27,6 +53,64 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Health Connect (guía oficial 1.1): pantalla de justificación de
+             permisos que abre Health Connect al pulsar su enlace. El AAR de
+             connect-client no aporta este alias, así que apunta a la
+             actividad principal: hasta que la UI dé tratamiento propio a
+             estos intents, abre la app. -->
+        <activity-alias
+            android:name=".ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".MainActivity">
+            <!-- Android 14+: uso de permisos de salud -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+            <!-- Hasta Android 13: justificación de permisos -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Temporizador: completa la misión al agotarse el tiempo aunque
+             la pantalla esté apagada (la alarma de respaldo está en
+             TimerAlarmReceiver). -->
+        <service
+            android:name=".system.timer.TimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="temporizador de hábitos: cuenta atrás de una misión en segundo plano y aviso al completarla" />
+        </service>
+
+        <!-- Receivers de alarmas (intents explícitos del propio proceso). -->
+        <receiver
+            android:name=".system.notify.ReminderAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".system.notify.PunishmentAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".system.timer.TimerAlarmReceiver"
+            android:exported="false" />
+
+        <!-- Reprogramación al encender el móvil. USER_UNLOCKED repite la
+             pasada: en arranque directo, Room (cifrado por credenciales)
+             puede no abrir antes del primer desbloqueo. -->
+        <receiver
+            android:name=".system.notify.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.USER_UNLOCKED" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

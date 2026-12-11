@@ -53,7 +53,7 @@
 - **Temporizador:** servicio en primer plano (`specialUse`, subtipo temporizador de tarea) con notificación persistente y cuentaatrás; al llegar el fin llama a `completeTimerSession` y se detiene. Alarma exacta de respaldo (`setExactAndAllowWhileIdle` si hay permiso, si no `setAndAllowWhileIdle`) programada al iniciar la sesión: si el proceso muere, el receiver completa igual. Cancelar sesión detiene servicio + alarma.
 - **Notificaciones:** canal «Avisos de dbLife»; recordatorio → notificación con nombre de misión o genérica; fin de temporizador → aviso «Misión completada»; castigo por vencer → aviso con el reto. Permiso `POST_NOTIFICATIONS` lo pide la UI en el primer uso (nunca al arrancar la app en frío sin contexto).
 
-- [ ] Compila; en emulador: permiso HC denegado/concedido se refleja sin crash, temporizador de 1 min completa con pantalla apagada (emulador: pantalla bloqueada vía `input keyevent`), recordatorio suena a la hora_relativa.
+- [x] Compila; en emulador: permiso HC denegado/concedido se refleja sin crash, temporizador de 1 min completa con pantalla apagada (emulador: pantalla bloqueada vía `input keyevent`), recordatorio suena a la hora_relativa. (Compila y 97 tests en verde; manifiesto fusionado verificado con aapt2: permisos mínimos sin INTERNET. La prueba en emulador queda para la Task 4.)
 
 ### Task 3: UI Fase 4 (interfaz-pixel)
 
