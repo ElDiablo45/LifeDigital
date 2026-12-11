@@ -1,0 +1,47 @@
+# LifeDigital — Juego de hábitos en pixel art para Android
+
+App Android **local** (sin cuentas, sin servidor y sin conexión) que convierte los hábitos diarios del usuario en un juego pixel art de pueblo/granja. Kotlin + Jetpack Compose + Room + WorkManager + Health Connect. Orientación **vertical**. Target: Pixel 9, compatible con Android en general (minSdk 26).
+
+Idioma de trabajo y de la app: **español** (con tildes y ñ en textos y fuente).
+
+> Estado: preparación (documentación, subagentes y ramas). **No hay código de app todavía.** La Fase 1 empieza solo tras la aprobación del plan (`docs/PLAN.md`).
+
+## Reglas del proyecto
+
+### Git y GitHub
+- Ramas: `main` solo contiene versiones funcionales probadas; el trabajo diario va en `desarrollo`.
+- **Nunca** commits de código directamente en `main` (salvo el commit inicial que crea las ramas).
+- Ciclo de cada cambio: `git pull` de `desarrollo` → cambio pequeño y completo → revisión del subagente `revisor` + compilar + pruebas → corregir y re-revisar si falla → commit verificable en `desarrollo` (ej.: `Verificado: completar una misión diaria suma 10 monedas una sola vez`) → `git push` a `desarrollo`.
+- Solo el **agente principal** hace commits, push y pull requests. Prohibido `push --force` y reescribir historial.
+- Paso a `main`: cuando una fase funciona y el usuario la ha probado en el móvil, PR de `desarrollo` → `main` con resumen y pruebas; fusión solo con visto bueno del usuario, merge normal (sin squash) y etiqueta `v0.1`, `v0.2`, …
+- Nunca subir claves, keystores, `local.properties` ni secretos (ver `.gitignore`). No pedir contraseñas ni tokens por el chat: la autenticación de `gh` la hace el usuario en su terminal.
+
+### Calidad (no negociable)
+- Reloj **inyectable** (`AppClock`): toda la lógica de periodos usa la hora inyectada, nunca `System.currentTimeMillis()` directo en el dominio. Pruebas unitarias de cambio de día, semana y mes obligatorias en cada regla nueva.
+- **Idempotencia**: ninguna recompensa, penalización o compra se aplica dos veces. Transacciones Room + claves únicas + `idempotencyKey` en compras (ver `docs/PLAN.md`).
+- No decir que algo funciona sin haberlo comprobado (compilar + `gradlew test`). Si no se puede probar, decirlo explícitamente.
+- Al terminar cada fase: pasa el `revisor`, compila, ejecuta pruebas, se explica cómo probarla en el Pixel 9 y se espera el visto bueno del usuario.
+
+### Números del juego
+- Todos los valores iniciales (recompensas 10/50/200, escudo 40, frasco 60, máximo 5 vidas, máximo 3 castigos pendientes, revivir con 3 vidas…) viven **solo en `GameConfig.kt`**, único archivo de ajuste. Las recompensas por frecuencia **no** se editan desde la app.
+
+### Antitrampas
+- Configuración inicial libre. Después, crear/editar/borrar misiones, castigos, caprichos y la misión de resurrección solo en la revisión del **domingo**; los cambios se aplican el **lunes**.
+- Temporizador: solo completa al agotar el tiempo, aunque la pantalla se apague.
+- Health Connect: pasos/ejercicio verificados con Health Connect (ignorando registros manuales); nunca marcables a mano. Pedir solo los permisos necesarios y explicar el proceso si se deniegan.
+
+### Subagentes (`.opencode/agents/`)
+Cada uno empieza sin contexto: al delegar hay que darle objetivo, archivos, reglas que le afectan y criterio de «terminado». No poner a dos agentes a editar los mismos archivos a la vez; las interfaces compartidas se definen primero (ver tabla de propiedad en `docs/PLAN.md`).
+
+| Subagente | Ámbito | Permisos clave |
+|---|---|---|
+| `logica-juego` | Reglas, economía, Room, lógica de periodos, pruebas unitarias | Edita dominio/datos; sin git push/commit |
+| `interfaz-pixel` | Pantallas Compose, sprites, animaciones, tema pixel | Edita UI/recursos; sin tocar dominio |
+| `android-sistema` | Health Connect, temporizador, notificaciones, WorkManager | Edita capa de sistema; sin tocar dominio |
+| `revisor` | Revisión de cada fase, fallos y trampas | **Solo lectura** (+ ejecutar Gradle/tests); nunca edita |
+
+### Estilo visual
+Pixel art original de pueblo/granja acogedor (colores cálidos, madera, huertos, casitas), sin copiar personajes ni recursos de otros juegos. Sprites con escalado **sin suavizado**. Muñeco personalizable (pelo, ropa, accesorios comprables) con ánimo según vidas.
+
+### Tecnología
+Versiones **estables** y fijadas en el catálogo/version catalog de Gradle cuando exista el proyecto. Nada de cuentas, servidor, red ni telemetría.

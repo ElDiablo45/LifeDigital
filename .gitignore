@@ -1,0 +1,36 @@
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+.externalNativeBuild/
+.captures/
+output.json
+
+# Android Studio / VS Code
+/.idea/
+*.ipr
+*.iws
+
+# Keystores y firmas (NUNCA subir)
+*.jks
+*.keystore
+key.properties
+*.p12
+*.pem
+*.key
+
+# Secretos y entorno
+.env
+.env.*
+!.env.example
+
+# Sistema
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Capturas y logs
+*.log
+captures/
