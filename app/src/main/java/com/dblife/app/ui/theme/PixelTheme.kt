@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -69,6 +70,13 @@ val PixelFontFamily: FontFamily = FontFamily(
     Font(R.font.silkscreen_regular, FontWeight.Normal),
     Font(R.font.silkscreen_bold, FontWeight.Bold),
 )
+
+/**
+ * Activa/desactiva las animaciones pixel infinitas (respirar). Por defecto
+ * activadas; los tests Robolectric las apagan para poder sincronizar la UI
+ * y servirá para un futuro modo de reducir movimiento.
+ */
+val LocalPixelBreathing = staticCompositionLocalOf { true }
 
 /**
  * Tipografía pixel: ningún texto por debajo de 14sp (la fuente pixel
