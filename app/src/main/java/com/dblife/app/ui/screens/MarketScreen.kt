@@ -1,38 +1,44 @@
 package com.dblife.app.ui.screens
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,22 +47,53 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.Player
+import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.ShopItem
-import com.dblife.app.ui.components.PixelBackground
-import com.dblife.app.ui.components.PixelShopkeeper
+import com.dblife.app.ui.components.PixelCoin
+import com.dblife.app.ui.components.PixelHearts
+import com.dblife.app.ui.components.PixelShopIcon
 import com.dblife.app.ui.theme.PixelColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+/** Morado de la tienda (patrón propio de tienda de juego, arte original). */
+private val ShopPurpleTop = Color(0xFF6C2BD9)
+private val ShopPurpleBottom = Color(0xFF4C1D95)
+private val ShopPillDark = Color(0xFF2A0E5C)
+private val ShopGoldDark = Color(0xFFB8860B)
+
+/** Acción usable de una fila del inventario. */
+private data class InventoryAction(
+    val label: String,
+    val enabled: Boolean,
+    val onClick: () -> Unit,
+)
+
+/** Fila del inventario: objeto comprable con stock o el adorno `flower_pot`. */
+private data class InventoryEntry(
+    val key: String,
+    val title: String,
+    val iconKey: String,
+    val quantity: Int,
+)
+
 /**
- * Mercado (Fase 2): tendero pixel diurno, Escudo y Frasco de vida del
- * [ShopCatalog], sección de inventario usable y cartel de cierre a 0 vidas.
+ * Mercado rehecho como tienda de juego (rediseño 2026-12-11): fondo morado
+ * degradado, píldoras con vidas/racha/monedas, cinta dorada «Tienda del
+ * pueblo», banner verde destacado del Escudo (no se duplica en la rejilla),
+ * rejilla de 2 columnas con los otros 8 objetos del [ShopCatalog], tira de
+ * efectos activos e Inventario con la acción de uso de cada objeto.
  *
- * Un solo `pending` global deshabilita compras y usos mientras hay una
- * operación en curso (nada de doble compra por doble toque). Los errores
- * del repositorio se muestran tal cual; los `false` se traducen a un texto
- * en español según la causa visible (sin vidas, sin monedas, sin stock…).
+ * Raíz con scroll vertical clásico (`Column` + `verticalScroll`), sin
+ * `LazyColumn`: los 9 objetos se componen siempre (las pruebas de humo no
+ * dependen de desplazar la lista para encontrarlos).
+ *
+ * «Comprar» se deshabilita por objeto sin saldo, a 0 vidas (cartel «Cerrado
+ * hasta resucitar»), con el límite semanal alcanzado según
+ * `weeklyPurchaseCounts` o con esa compra en curso (`buyingKey`). Los usos
+ * comparten un `usePending` global en pantalla. Los errores del repositorio
+ * se muestran tal cual; un `false` se traduce a un texto honesto en español.
  */
 @Composable
 fun MarketScreen(
@@ -74,26 +111,34 @@ fun MarketScreen(
     val punishments by repository.punishments.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
+    val effects by repository.effects.collectAsStateWithLifecycle(
+        initialValue = PlayerEffects(),
+    )
+    val weeklyCounts by repository.weeklyPurchaseCounts.collectAsStateWithLifecycle(
+        initialValue = emptyMap(),
+    )
 
     val scope = rememberCoroutineScope()
-    var pending by remember { mutableStateOf(false) }
+    var buyingKey by remember { mutableStateOf<String?>(null) }
+    var usePending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var purchaseKey by remember { mutableIntStateOf(0) }
 
-    fun quantityOf(itemKey: String): Int =
-        inventory.firstOrNull { it.itemKey == itemKey }?.quantity ?: 0
+    val closed = player.lives <= 0
+    val firstPunishment = punishments.firstOrNull()
+    // El café está activo si su fin está en el futuro (comparación solo de
+    // presentación; la verdad la decide el repositorio al activar/usar).
+    val coffeeActive = (effects.xpBoostUntilEpochMs ?: 0L) > System.currentTimeMillis()
 
     fun buy(item: ShopItem) {
-        if (pending) return
-        pending = true
+        if (buyingKey == item.key) return
+        buyingKey = item.key
         errorMessage = null
         message = null
         scope.launch {
             try {
                 val bought = repository.buyItem(item.key)
                 if (bought) {
-                    purchaseKey++
                     message = "Compra realizada: ${item.title}."
                 } else {
                     errorMessage = when {
@@ -101,6 +146,8 @@ fun MarketScreen(
                             "El mercado está cerrado hasta resucitar."
                         player.coins < item.priceCoins ->
                             "No tienes monedas suficientes para comprar ${item.title}."
+                        (weeklyCounts[item.key] ?: 0) >= item.weeklyLimit ->
+                            "Ya has alcanzado el límite semanal de ${item.title}."
                         else ->
                             "No se pudo completar la compra de ${item.title}."
                     }
@@ -111,323 +158,646 @@ fun MarketScreen(
                 errorMessage = e.message?.takeIf { it.isNotBlank() }
                     ?: "No se pudo completar la compra."
             } finally {
-                pending = false
+                buyingKey = null
             }
         }
     }
 
-    fun useShield() {
-        val first = punishments.firstOrNull() ?: return
-        if (pending) return
-        pending = true
+    fun runUse(title: String, failureMessage: () -> String, action: suspend () -> Boolean) {
+        if (usePending) return
+        usePending = true
         errorMessage = null
         message = null
         scope.launch {
             try {
-                val done = repository.useShieldOnPunishment(first.id)
+                val done = action()
                 if (done) {
-                    message = "Castigo anulado con escudo."
+                    message = "Objeto usado: $title."
                 } else {
-                    errorMessage = "No se pudo anular el castigo con escudo."
+                    errorMessage = failureMessage()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 errorMessage = e.message?.takeIf { it.isNotBlank() }
-                    ?: "No se pudo anular el castigo con escudo."
+                    ?: "No se pudo usar $title."
             } finally {
-                pending = false
+                usePending = false
             }
         }
     }
 
-    fun useFlaskForLife() {
-        if (pending) return
-        pending = true
-        errorMessage = null
-        message = null
-        scope.launch {
-            try {
-                val done = repository.useLifeFlaskForLife()
-                if (done) {
-                    message = "Frasco usado: +1 vida."
-                } else {
-                    errorMessage = when {
-                        player.lives <= 0 ->
-                            "Con 0 vidas manda la misión de resurrección."
-                        player.lives >= GameConfig.maxLives ->
-                            "Ya tienes el máximo de vidas."
-                        else ->
-                            "No se pudo usar el frasco de vida."
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                errorMessage = e.message?.takeIf { it.isNotBlank() }
-                    ?: "No se pudo usar el frasco de vida."
-            } finally {
-                pending = false
-            }
+    fun canBuy(item: ShopItem): Boolean =
+        !closed &&
+            player.coins >= item.priceCoins &&
+            (weeklyCounts[item.key] ?: 0) < item.weeklyLimit &&
+            buyingKey != item.key
+
+    val shieldItem = ShopCatalog.items.first { it.key == ShopCatalog.SHIELD }
+    val gridItems = ShopCatalog.items.filter { it.key != ShopCatalog.SHIELD }
+
+    val stockByKey = inventory.associate { it.itemKey to it.quantity }
+    val inventoryEntries = ShopCatalog.items.mapNotNull { item ->
+        val quantity = stockByKey[item.key]?.takeIf { it > 0 } ?: return@mapNotNull null
+        InventoryEntry(key = item.key, title = item.title, iconKey = item.iconKey, quantity = quantity)
+    } + listOfNotNull(
+        stockByKey[ShopCatalog.FLOWER_POT]
+            ?.takeIf { it > 0 }
+            ?.let {
+                InventoryEntry(
+                    key = ShopCatalog.FLOWER_POT,
+                    title = "Maceta",
+                    iconKey = ShopCatalog.FLOWER_POT,
+                    quantity = it,
+                )
+            },
+    )
+
+    val activeEffects = buildList {
+        if (coffeeActive) add("Café activo: XP doble hoy")
+        if (effects.umbrellaArmed) add("Paraguas armado")
+        if (effects.campingRestEpochDay != null) add("Acampada reservada")
+        if (effects.seedPlantedEpochDay != null) {
+            add("Semilla: ${effects.seedPerfectDays}/3 días perfectos")
         }
     }
 
-    fun useFlaskOnPunishment() {
-        val first = punishments.firstOrNull() ?: return
-        if (pending) return
-        pending = true
-        errorMessage = null
-        message = null
-        scope.launch {
-            try {
-                val done = repository.useLifeFlaskOnPunishment(first.id)
-                if (done) {
-                    message = "Castigo anulado con frasco de vida."
-                } else {
-                    errorMessage = "No se pudo anular el castigo con el frasco."
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                errorMessage = e.message?.takeIf { it.isNotBlank() }
-                    ?: "No se pudo anular el castigo con el frasco."
-            } finally {
-                pending = false
-            }
-        }
-    }
-
-    val closed = player.lives <= 0
-    val firstPunishment = punishments.firstOrNull()
-
-    // Saltito finito del tendero al comprar (sin bucle infinito).
-    val shopkeeperJump = remember { Animatable(0f) }
-    LaunchedEffect(purchaseKey) {
-        if (purchaseKey > 0) {
-            shopkeeperJump.animateTo(-1f, animationSpec = tween(durationMillis = 160))
-            shopkeeperJump.animateTo(0f, animationSpec = tween(durationMillis = 180))
-        }
-    }
-
-    LazyColumn(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PixelColors.Parchment),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(ShopPurpleTop, ShopPurpleBottom),
+                ),
+            ),
     ) {
-        // Tendero pixel sobre el puesto (mismo dibujo que el placeholder).
-        item(key = "tendero") {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(196.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Píldoras oscuras: vidas y monedas en una fila; la racha debajo
+            // a todo ancho para que el texto nunca se corte a 411 dp.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                PixelBackground(modifier = Modifier.fillMaxSize(), dark = false)
-                // Al comprar, el tendero salta un poco (animación de compra).
-                PixelShopkeeper(
-                    dark = false,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .width(100.dp)
-                        .height(150.dp)
-                        .graphicsLayer {
-                            translationY = shopkeeperJump.value * 10.dp.toPx()
-                        },
-                )
                 Surface(
-                    color = PixelColors.WoodMid,
-                    border = BorderStroke(3.dp, PixelColors.WoodDark),
-                    shape = RectangleShape,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 18.dp),
+                    color = ShopPillDark,
+                    border = BorderStroke(2.dp, ShopGoldDark),
+                    shape = RoundedCornerShape(percent = 50),
+                    modifier = Modifier.semantics {
+                        contentDescription = "Vidas: ${player.lives} de ${GameConfig.maxLives}"
+                    },
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        PixelHearts(lives = player.lives, heartSize = 18.dp)
+                    }
+                }
+                Surface(
+                    color = ShopPillDark,
+                    border = BorderStroke(2.dp, ShopGoldDark),
+                    shape = RoundedCornerShape(percent = 50),
+                    modifier = Modifier.semantics {
+                        contentDescription = "Monedas: ${player.coins}"
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        PixelCoin(modifier = Modifier.size(20.dp))
+                        Text(
+                            text = "Monedas: ${player.coins}",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PixelColors.Cream,
+                        )
+                    }
+                }
+            }
+            Surface(
+                color = ShopPillDark,
+                border = BorderStroke(2.dp, ShopGoldDark),
+                shape = RoundedCornerShape(percent = 50),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (player.streakDays == 1) {
+                        "Racha: 1 día"
+                    } else {
+                        "Racha: ${player.streakDays} días"
+                    },
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Cream,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+
+            // Cinta dorada de título con extremos en pico.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RibbonTip(modifierShape = RibbonTipShape.LEFT)
+                Box(
+                    modifier = Modifier.background(
+                        Brush.horizontalGradient(
+                            colors = listOf(PixelColors.CoinGold, PixelColors.GoldAction),
+                        ),
+                    ),
                 ) {
                     Text(
-                        text = if (closed) "Cerrado hasta resucitar" else "Mercado",
-                        fontSize = 19.sp,
+                        text = "Tienda del pueblo",
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Cream,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = PixelColors.Ink,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
+                }
+                RibbonTip(modifierShape = RibbonTipShape.RIGHT)
+            }
+
+            // Cartel de cierre a 0 vidas (compras deshabilitadas en toda la pantalla).
+            if (closed) {
+                Surface(
+                    color = PixelColors.Cream,
+                    border = BorderStroke(3.dp, PixelColors.ErrorRed),
+                    shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Cerrado hasta resucitar",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PixelColors.ErrorRed,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "Los mercados están cerrados hasta que resucites " +
+                                "con la misión de resurrección.",
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = PixelColors.WoodDark,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            if (errorMessage != null) {
+                Surface(
+                    color = PixelColors.Cream,
+                    border = BorderStroke(2.dp, PixelColors.ErrorRed),
+                    shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        color = PixelColors.ErrorRed,
+                        modifier = Modifier.padding(10.dp),
                     )
                 }
             }
-        }
+            if (message != null) {
+                Surface(
+                    color = PixelColors.Cream,
+                    border = BorderStroke(2.dp, PixelColors.GreenDark),
+                    shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = message.orEmpty(),
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        color = PixelColors.GreenDark,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
 
-        item(key = "cabecera") {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            // Banner destacado verde del Escudo (no se duplica en la rejilla).
+            Surface(
+                color = PixelColors.GreenAction,
+                border = BorderStroke(3.dp, PixelColors.GreenDark),
+                shape = RectangleShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(74.dp)
+                                .background(PixelColors.Cream)
+                                .border(2.dp, PixelColors.WoodDark)
+                                .padding(10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PixelShopIcon(
+                                iconKey = shieldItem.iconKey,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = shieldItem.title,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PixelColors.Cream,
+                            )
+                            Text(
+                                text = shieldItem.description,
+                                fontSize = 14.sp,
+                                lineHeight = 19.sp,
+                                color = PixelColors.Cream,
+                            )
+                            WeeklyBadge(weeklyLimit = shieldItem.weeklyLimit)
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PixelCoin(modifier = Modifier.size(22.dp))
+                        Text(
+                            text = "${shieldItem.priceCoins} monedas",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PixelColors.CoinGold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = { buy(shieldItem) },
+                            enabled = canBuy(shieldItem),
+                            shape = RectangleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PixelColors.GoldAction,
+                                contentColor = PixelColors.Ink,
+                                disabledContainerColor = PixelColors.DisabledBg,
+                                disabledContentColor = PixelColors.DisabledInk,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .width(132.dp)
+                                .height(46.dp),
+                        ) {
+                            Text(text = "Comprar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // Tira de efectos activos (solo los que aplican).
+            if (activeEffects.isNotEmpty()) {
+                Surface(
+                    color = ShopPillDark,
+                    border = BorderStroke(2.dp, PixelColors.GoldAction),
+                    shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        activeEffects.forEach { effectText ->
+                            Text(
+                                text = effectText,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PixelColors.Cream,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Rejilla de 2 columnas con los 8 objetos restantes del catálogo.
+            gridItems.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    rowItems.forEach { item ->
+                        ShopGridCard(
+                            item = item,
+                            canBuy = canBuy(item),
+                            onBuy = { buy(item) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
+            // Sección Inventario: una fila por objeto en stock (y la maceta).
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "Mercado",
-                    fontSize = 22.sp,
+                    text = "Inventario",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Cream,
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(3.dp)
+                        .background(PixelColors.GoldAction),
+                )
+            }
+            if (inventoryEntries.isEmpty()) {
+                Text(
+                    text = "Todavía no tienes objetos en el inventario.",
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    color = PixelColors.Cream,
+                )
+            }
+            inventoryEntries.forEach { entry ->
+                val actions = buildList {
+                    when (entry.key) {
+                        ShopCatalog.SHIELD -> {
+                            val punishment = firstPunishment
+                            if (punishment != null) {
+                                add(
+                                    InventoryAction("Anular castigo", !usePending) {
+                                        runUse("Escudo", { "No se pudo anular el castigo con escudo." }) {
+                                            repository.useShieldOnPunishment(punishment.id)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        ShopCatalog.LIFE_FLASK -> {
+                            add(
+                                InventoryAction(
+                                    "+1 vida",
+                                    !usePending && player.lives in 1 until GameConfig.maxLives,
+                                ) {
+                                    runUse("Frasco de vida", {
+                                        when {
+                                            player.lives <= 0 ->
+                                                "Con 0 vidas manda la misión de resurrección."
+                                            player.lives >= GameConfig.maxLives ->
+                                                "Ya tienes el máximo de vidas."
+                                            else -> "No se pudo usar el frasco de vida."
+                                        }
+                                    }) {
+                                        repository.useLifeFlaskForLife()
+                                    }
+                                },
+                            )
+                            val punishment = firstPunishment
+                            if (punishment != null) {
+                                add(
+                                    InventoryAction("Anular castigo", !usePending) {
+                                        runUse("Frasco de vida", { "No se pudo anular el castigo con el frasco." }) {
+                                            repository.useLifeFlaskOnPunishment(punishment.id)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        ShopCatalog.DICE -> {
+                            val punishment = firstPunishment
+                            if (punishment != null) {
+                                add(
+                                    InventoryAction("Usar en el más próximo", !usePending) {
+                                        runUse("Dado del destino", { "No se pudo usar el dado del destino." }) {
+                                            repository.rerollPunishment(punishment.id)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        ShopCatalog.HOURGLASS -> {
+                            val punishment = firstPunishment
+                            if (punishment != null) {
+                                add(
+                                    InventoryAction("Usar en el más próximo", !usePending) {
+                                        runUse("Reloj de arena", { "No se pudo usar el reloj de arena." }) {
+                                            repository.extendPunishment(punishment.id)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        ShopCatalog.LIGHT_BOOTS -> {
+                            val punishment = firstPunishment
+                            if (punishment != null) {
+                                add(
+                                    InventoryAction(
+                                        "Usar en el más próximo",
+                                        !usePending && !punishment.reduced,
+                                    ) {
+                                        runUse("Botas ligeras", { "No se pudieron usar las botas ligeras." }) {
+                                            repository.halvePunishment(punishment.id)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        ShopCatalog.COFFEE -> {
+                            add(
+                                InventoryAction(
+                                    "Activar hoy",
+                                    !usePending && entry.quantity > 0 && !coffeeActive,
+                                ) {
+                                    runUse("Café del granjero", { "No se pudo activar el café del granjero." }) {
+                                        repository.activateCoffee()
+                                    }
+                                },
+                            )
+                        }
+                        ShopCatalog.STREAK_UMBRELLA -> {
+                            add(
+                                InventoryAction(
+                                    "Activar",
+                                    !usePending && entry.quantity > 0 && !effects.umbrellaArmed,
+                                ) {
+                                    runUse("Paraguas de racha", { "No se pudo activar el paraguas de racha." }) {
+                                        repository.armUmbrella()
+                                    }
+                                },
+                            )
+                        }
+                        ShopCatalog.MYSTERY_SEED -> {
+                            add(
+                                InventoryAction(
+                                    "Plantar",
+                                    !usePending && entry.quantity > 0 && effects.seedPlantedEpochDay == null,
+                                ) {
+                                    runUse("Semilla misteriosa", { "No se pudo plantar la semilla misteriosa." }) {
+                                        repository.plantSeed()
+                                    }
+                                },
+                            )
+                        }
+                        ShopCatalog.CAMPING_DAY -> {
+                            add(
+                                InventoryAction(
+                                    "Reservar mañana",
+                                    !usePending && entry.quantity > 0 && effects.campingRestEpochDay == null,
+                                ) {
+                                    runUse("Día de acampada", { "No se pudo reservar el día de acampada." }) {
+                                        repository.scheduleCamping()
+                                    }
+                                },
+                            )
+                        }
+                        else -> Unit // flower_pot: adorno sin botón.
+                    }
+                }
+                InventoryRow(
+                    entry = entry,
+                    actions = actions,
+                    isAdorn = entry.key == ShopCatalog.FLOWER_POT,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+    }
+}
+
+private enum class RibbonTipShape { LEFT, RIGHT }
+
+/** Extremo en pico (triángulo pixel) de la cinta dorada del título. */
+@Composable
+private fun RibbonTip(modifierShape: RibbonTipShape) {
+    Canvas(modifier = Modifier.size(width = 16.dp, height = 44.dp)) {
+        val path = Path().apply {
+            if (modifierShape == RibbonTipShape.LEFT) {
+                moveTo(size.width, 0f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height / 2f)
+            } else {
+                moveTo(0f, 0f)
+                lineTo(0f, size.height)
+                lineTo(size.width, size.height / 2f)
+            }
+            close()
+        }
+        drawPath(path, ShopGoldDark)
+    }
+}
+
+/** Insignia «<límite>/semana» de una tarjeta o del banner. */
+@Composable
+private fun WeeklyBadge(weeklyLimit: Int) {
+    Surface(
+        color = PixelColors.GoldAction,
+        shape = RectangleShape,
+    ) {
+        Text(
+            text = "$weeklyLimit/semana",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = PixelColors.Ink,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
+
+@Composable
+private fun ShopGridCard(
+    item: ShopItem,
+    canBuy: Boolean,
+    onBuy: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isNew = item.key == ShopCatalog.DICE || item.key == ShopCatalog.CAMPING_DAY
+    Surface(
+        color = PixelColors.CardBg,
+        border = BorderStroke(3.dp, PixelColors.WoodDark),
+        shape = RectangleShape,
+        modifier = modifier.fillMaxHeight(),
+    ) {
+        Box(modifier = Modifier.fillMaxHeight()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                // Hueco para la cinta de esquina: el título nunca queda debajo.
+                if (isNew) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(64.dp)
+                        .background(PixelColors.Cream)
+                        .border(2.dp, PixelColors.WoodMid)
+                        .padding(9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PixelShopIcon(iconKey = item.iconKey, modifier = Modifier.fillMaxSize())
+                }
+                Text(
+                    text = item.title,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = PixelColors.Ink,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "Monedas: ${player.coins}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = item.description,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
                     color = PixelColors.WoodDark,
-                    textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (closed) {
+                WeeklyBadge(weeklyLimit = item.weeklyLimit)
+                Spacer(modifier = Modifier.weight(1f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PixelCoin(modifier = Modifier.size(20.dp))
                     Text(
-                        text = "Cerrado hasta resucitar",
+                        text = "${item.priceCoins} monedas",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.ErrorRed,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        text = "Los mercados están cerrados hasta que resucites " +
-                            "con la misión de resurrección.",
-                        fontSize = 14.sp,
-                        color = PixelColors.WoodDark,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
+                        color = PixelColors.CoinDark,
                     )
                 }
-                if (errorMessage != null) {
-                    Surface(
-                        color = PixelColors.Cream,
-                        border = BorderStroke(2.dp, PixelColors.ErrorRed),
-                        shape = RectangleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = errorMessage.orEmpty(),
-                            fontSize = 14.sp,
-                            color = PixelColors.ErrorRed,
-                            modifier = Modifier.padding(10.dp),
-                        )
-                    }
-                }
-                if (message != null) {
-                    Surface(
-                        color = PixelColors.Cream,
-                        border = BorderStroke(2.dp, PixelColors.GreenDark),
-                        shape = RectangleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = message.orEmpty(),
-                            fontSize = 14.sp,
-                            color = PixelColors.GreenDark,
-                            modifier = Modifier.padding(10.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        items(
-            items = ShopCatalog.items,
-            key = { it.key },
-        ) { item ->
-            ShopItemCard(
-                item = item,
-                canBuy = !pending && !closed && player.coins >= item.priceCoins,
-                onBuy = { buy(item) },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-
-        item(key = "inventario-header") {
-            Text(
-                text = "Inventario",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-
-        items(
-            items = ShopCatalog.items,
-            key = { "inv-${it.key}" },
-        ) { item ->
-            val quantity = quantityOf(item.key)
-            InventoryRow(
-                item = item,
-                quantity = quantity,
-                lives = player.lives,
-                hasPunishments = firstPunishment != null,
-                pending = pending,
-                onUseShield = { useShield() },
-                onUseFlaskForLife = { useFlaskForLife() },
-                onUseFlaskOnPunishment = { useFlaskOnPunishment() },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-
-        item(key = "mostrador") {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .border(3.dp, PixelColors.WoodDark)
-                    .background(PixelColors.WoodLight)
-                    .height(54.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (closed) "Vuelva cuando resucite..." else "¡Gracias por su visita!",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PixelColors.Cream,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShopItemCard(
-    item: ShopItem,
-    canBuy: Boolean,
-    onBuy: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        color = PixelColors.CardBg,
-        border = BorderStroke(3.dp, PixelColors.WoodDark),
-        shape = RectangleShape,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = item.title,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
-            )
-            Text(
-                text = item.description,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
-                color = PixelColors.WoodDark,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "${item.priceCoins} monedas",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PixelColors.CoinDark,
-                    modifier = Modifier.weight(1f),
-                )
                 Button(
                     onClick = onBuy,
                     enabled = canBuy,
@@ -438,10 +808,29 @@ private fun ShopItemCard(
                         disabledContainerColor = PixelColors.DisabledBg,
                         disabledContentColor = PixelColors.DisabledInk,
                     ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    modifier = Modifier.height(48.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
                 ) {
                     Text(text = "Comprar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (isNew) {
+                Surface(
+                    color = PixelColors.HeartRed,
+                    shape = RectangleShape,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 6.dp, end = 6.dp),
+                ) {
+                    Text(
+                        text = "¡NUEVO!",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Cream,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                    )
                 }
             }
         }
@@ -450,50 +839,60 @@ private fun ShopItemCard(
 
 @Composable
 private fun InventoryRow(
-    item: ShopItem,
-    quantity: Int,
-    lives: Int,
-    hasPunishments: Boolean,
-    pending: Boolean,
-    onUseShield: () -> Unit,
-    onUseFlaskForLife: () -> Unit,
-    onUseFlaskOnPunishment: () -> Unit,
-    modifier: Modifier = Modifier,
+    entry: InventoryEntry,
+    actions: List<InventoryAction>,
+    isAdorn: Boolean,
 ) {
     Surface(
         color = PixelColors.CardBg,
         border = BorderStroke(2.dp, PixelColors.WoodMid),
         shape = RectangleShape,
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
+        Row(
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = "${item.title}: $quantity",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
-            )
-            if (item.key == ShopCatalog.SHIELD && quantity > 0 && hasPunishments) {
-                MarketActionButton(
-                    text = "Anular castigo más próximo",
-                    enabled = !pending,
-                    onClick = onUseShield,
-                )
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .background(PixelColors.Cream)
+                    .border(2.dp, PixelColors.WoodMid)
+                    .padding(7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                PixelShopIcon(iconKey = entry.iconKey, modifier = Modifier.fillMaxSize())
             }
-            if (item.key == ShopCatalog.LIFE_FLASK && quantity > 0) {
-                MarketActionButton(
-                    text = "+1 vida",
-                    enabled = !pending && lives in 1 until GameConfig.maxLives,
-                    onClick = onUseFlaskForLife,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "${entry.title}: ${entry.quantity}",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Ink,
                 )
-                if (hasPunishments) {
+                if (isAdorn) {
+                    Surface(
+                        color = PixelColors.GoldAction,
+                        shape = RectangleShape,
+                    ) {
+                        Text(
+                            text = "Adorno",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PixelColors.Ink,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+                actions.forEach { action ->
                     MarketActionButton(
-                        text = "Anular castigo",
-                        enabled = !pending,
-                        onClick = onUseFlaskOnPunishment,
+                        text = action.label,
+                        enabled = action.enabled,
+                        onClick = action.onClick,
                     )
                 }
             }
@@ -520,7 +919,7 @@ private fun MarketActionButton(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .height(46.dp),
     ) {
         Text(
             text = text,

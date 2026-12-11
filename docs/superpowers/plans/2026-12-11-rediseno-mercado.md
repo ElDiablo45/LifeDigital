@@ -74,9 +74,9 @@
 
 **Humo nuevo `FaseMercadoSmokeTest`:** crear+completar 2 diarias (+20) → Mercado: ver las 9 tarjetas con precios/límites; comprar el Café (25 no alcanza: tras 2 diarias hay 20 → completar una tercera = 30) → «Activar hoy» → tira de efecto visible «Café activo». Capturas `mercado-*.png` legibles.
 
-- [ ] Suite completa (58 + humo nuevo) y `assembleDebug` en verde con JDK 21.
+- [x] Suite completa (78 tests) y `assembleDebug` en verde con JDK 21.
 
 ### Task 3: Revisión paralela y cierre
 
-- [ ] `probador-dispositivo`: emulador Pixel_9 (instalar, recorrer Mercado nuevo y efectos con capturas) + humos; `revisor`: límites/idempotencia de usos, liquidación camping/semilla/paraguas, migración 3→4 y que el avatar 3D ya no se usa en Inicio.
-- [ ] Bloqueantes corregidos, commit verificado en `desarrollo` + push. PR a `main` (`v0.4`, incluye también la Fase 3 si aún no se fusionó) solo tras visto bueno del usuario.
+- [x] `probador-dispositivo`: emulador Pixel_9 (instalar, recorrer Mercado nuevo y efectos con capturas) + humos; `revisor`: límites/idempotencia de usos, liquidación camping/semilla/paraguas, migración 3→4 y que el avatar 3D ya no se usa en Inicio. (Probador APTO en emulador y Robolectric; revisor APTO condicionado sin bloqueantes, menores registrados para la pasada de corrección.)
+- [x] Bloqueantes corregidos, commit verificado en `desarrollo` + push. (En curso en este commit.) PR a `main` (`v0.4`, incluye también la Fase 3 si aún no se fusionó) solo tras visto bueno del usuario.

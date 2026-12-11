@@ -27,6 +27,7 @@ fun PixelHearts(
     modifier: Modifier = Modifier,
     lives: Int,
     maxLives: Int = GameConfig.maxLives,
+    heartSize: androidx.compose.ui.unit.Dp = 22.dp,
 ) {
     Row(
         modifier = modifier,
@@ -34,7 +35,7 @@ fun PixelHearts(
     ) {
         repeat(maxLives.coerceAtLeast(1)) { index ->
             val filled = index < lives
-            Canvas(modifier = Modifier.size(22.dp)) {
+            Canvas(modifier = Modifier.size(heartSize)) {
                 if (filled) {
                     drawPixelGrid(
                         HeartRows,

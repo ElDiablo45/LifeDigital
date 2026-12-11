@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -61,19 +60,18 @@ import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.components.PixelProgressBar
-import com.dblife.app.ui.components.Scene3DCharacter
 import com.dblife.app.ui.theme.PixelColors
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Pantalla de Inicio (Fase 1): escena de pueblo/granja con el personaje
- * principal 3D (gesto según evento y vidas; el muñeco pixel queda como
- * reserva mientras carga y en los tests), cabecera con corazones,
- * monedas, nivel y racha, y misiones del periodo agrupadas por frecuencia.
+ * Pantalla de Inicio (Fase 1): escena de pueblo/granja con la cabecera HUD
+ * (corazones, monedas, nivel y racha) y las misiones del periodo agrupadas
+ * por frecuencia. El personaje 3D se retiró de esta pantalla el 2026-12-11
+ * por decisión del usuario (queda solo el fondo y el HUD); las monedas
+ * siguen volando al contador al cobrar una recompensa.
  */
 @Composable
 fun HomeScreen(
@@ -118,45 +116,6 @@ fun HomeScreen(
     var rewardCoins by remember { mutableStateOf<Int?>(null) }
     var rewardKey by remember { mutableIntStateOf(0) }
 
-    // Personaje principal 3D: gesto transitorio por evento de juego (sin
-    // bucle). Mientras hay uno activo manda sobre el estado base; al cabo de
-    // su duración se vuelve al estado base según las vidas actuales. Cada
-    // evento nuevo incrementa la clave y cancela el retraso anterior, así
-    // que ningún gesto queda pegado si llega otro a mitad.
-    var transientAnimationName by remember { mutableStateOf<String?>(null) }
-    var transientDurationMs by remember { mutableIntStateOf(0) }
-    var transientKey by remember { mutableIntStateOf(0) }
-    var lastSeenLives by remember { mutableStateOf<Int?>(null) }
-
-    fun showTransientAnimation(name: String, durationMs: Int) {
-        transientAnimationName = name
-        transientDurationMs = durationMs
-        transientKey++
-    }
-
-    LaunchedEffect(transientKey) {
-        if (transientAnimationName != null && transientDurationMs > 0) {
-            delay(transientDurationMs.toLong())
-            transientAnimationName = null
-        }
-    }
-
-    // Perder una vida: gesto de daño y, si las vidas llegan a 0, caída. Se
-    // detecta comparando con el último valor visto, así que también salta
-    // cuando la liquidación al abrir Inicio resta la vida. La primera
-    // lectura solo fija la referencia, sin gesto.
-    LaunchedEffect(player.lives) {
-        val previousLives = lastSeenLives
-        if (previousLives != null && player.lives < previousLives) {
-            if (player.lives == 0) {
-                showTransientAnimation("Death_A", 1800)
-            } else {
-                showTransientAnimation("Hit_A", 1200)
-            }
-        }
-        lastSeenLives = player.lives
-    }
-
     // Al abrir Inicio se liquidan los periodos vencidos (idempotente en el
     // repositorio). Los errores se muestran tal cual, sin genérico.
     LaunchedEffect(Unit) {
@@ -178,10 +137,9 @@ fun HomeScreen(
                 val outcome = repository.addProgress(missionId, delta)
                 errorMessage = null
                 if (outcome.justCompleted || outcome.coinsAwarded > 0) {
+                    // celebrateKey se conserva: marca el momento de cobro que
+                    // dispara el vuelo de monedas hacia el contador del HUD.
                     celebrateKey++
-                    // «Jump_Idle» y no «Cheer»: Cheer trae desplazamiento de
-                    // raíz que aleja al personaje de la cámara.
-                    showTransientAnimation("Jump_Idle", 1600)
                 }
                 if (outcome.coinsAwarded > 0) {
                     rewardCoins = outcome.coinsAwarded
@@ -253,7 +211,6 @@ fun HomeScreen(
                 errorMessage = null
                 if (outcome.justCompleted) {
                     celebrateKey++
-                    showTransientAnimation("Jump_Idle", 1800)
                     infoMessage = "¡Has resucitado con ${GameConfig.reviveLives} vidas!"
                 } else {
                     infoMessage = "Progreso de resurrección actualizado: ${outcome.newQty}."
@@ -269,12 +226,6 @@ fun HomeScreen(
         }
     }
 
-    // Estado base del personaje 3D según las vidas; el gesto transitorio por
-    // evento (si hay uno en curso) tiene prioridad y va sin bucle.
-    val baseCharacterAnimation = if (player.lives == 0) "Lie_Idle" else "Idle"
-    val characterAnimationName = transientAnimationName ?: baseCharacterAnimation
-    val characterAnimationLoop = transientAnimationName == null
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -283,14 +234,12 @@ fun HomeScreen(
         HomeScene(
             player = player,
             celebrateKey = celebrateKey,
-            characterAnimationName = characterAnimationName,
-            characterAnimationLoop = characterAnimationLoop,
             rewardCoins = rewardCoins,
             rewardKey = rewardKey,
             onRewardAnimationFinished = { rewardCoins = null },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(292.dp),
+                .height(210.dp),
         )
 
         Row(
@@ -558,6 +507,20 @@ private fun PunishmentCard(
                 fontWeight = FontWeight.Bold,
                 color = PixelColors.ErrorRed,
             )
+            if (punishment.reduced) {
+                Surface(
+                    color = PixelColors.GoldAction,
+                    shape = RectangleShape,
+                ) {
+                    Text(
+                        text = "A la mitad",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Ink,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onComplete,
@@ -689,8 +652,6 @@ private fun ResurrectionCard(
 private fun HomeScene(
     player: Player,
     celebrateKey: Int,
-    characterAnimationName: String,
-    characterAnimationLoop: Boolean,
     rewardCoins: Int?,
     rewardKey: Int,
     onRewardAnimationFinished: () -> Unit,
@@ -700,22 +661,10 @@ private fun HomeScene(
         val sceneWidth = maxWidth
         val sceneHeight = maxHeight
 
+        // Fondo de pueblo/granja y HUD. Sin personaje: el avatar 3D se retiró
+        // de Inicio el 2026-12-11 (Scene3DCharacter queda apartado sin uso).
+        // celebrateKey marca el cobro que dispara el vuelo de monedas de abajo.
         PixelBackground(modifier = Modifier.fillMaxSize())
-
-        // Personaje principal 3D en el mismo hueco que ocupaba el muñeco
-        // pixel (centrado abajo). El pixel queda como reserva dentro de
-        // Scene3DCharacter: mientras carga el modelo y en Robolectric, donde
-        // recibe las mismas vidas/celebración de siempre.
-        Scene3DCharacter(
-            animationName = characterAnimationName,
-            animationLoop = characterAnimationLoop,
-            fallbackLives = player.lives,
-            fallbackCelebrateKey = celebrateKey,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .width(112.dp)
-                .height(168.dp),
-        )
 
         Column(
             modifier = Modifier
@@ -756,11 +705,12 @@ private fun HomeScene(
             }
         }
 
-        // Monedas + texto «+N» que vuelan del muñeco al contador de monedas.
+        // Monedas + texto «+N» que vuelan desde el centro de la escena al
+        // contador de monedas (celebrateKey/rewardKey cambian al cobrar).
         val flyingCoins = rewardCoins
         if (flyingCoins != null && flyingCoins > 0) {
             val progress = remember { Animatable(0f) }
-            LaunchedEffect(rewardKey) {
+            LaunchedEffect(rewardKey, celebrateKey) {
                 progress.snapTo(0f)
                 progress.animateTo(1f, animationSpec = tween(durationMillis = 1150))
                 onRewardAnimationFinished()

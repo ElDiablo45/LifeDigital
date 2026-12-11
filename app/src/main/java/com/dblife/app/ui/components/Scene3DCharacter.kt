@@ -43,6 +43,11 @@ private fun Node.hideSimpleCharacterNodes() {
 /**
  * Personaje principal 3D (SceneView/Filament): personaje glTF animado dentro
  * de Compose, montado en Inicio sobre el fondo de pueblo/granja.
+ *
+ * **RETIRADO de Inicio el 2026-12-11 por decisión del usuario:** este archivo
+ * y el asset del modelo quedan en el repo SIN USAR (apartados). No debe
+ * montarse en ninguna pantalla hasta retomar el tema del avatar; Inicio
+ * muestra solo el fondo de pueblo y el HUD.
  * - `animationName`/`animationLoop`: animación glTF a reproducir («Idle»,
  *   «Jump_Idle», «Hit_A», «Death_A», «Lie_Idle», …) y si va en bucle.
  * - `fallbackLives`/`fallbackCelebrateKey`: estado que recibe el muñeco
