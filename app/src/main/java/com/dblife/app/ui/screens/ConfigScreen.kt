@@ -31,8 +31,11 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,8 +59,10 @@ import com.dblife.app.domain.BlackItemDef
 import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.ChangeScheduling
 import com.dblife.app.domain.GameRepository
+import com.dblife.app.domain.HealthKind
 import com.dblife.app.domain.Mission
 import com.dblife.app.domain.Player
+import com.dblife.app.domain.Reminder
 import com.dblife.app.domain.ResurrectionMission
 import com.dblife.app.domain.VerifyType
 import com.dblife.app.ui.components.MissionIconCatalog
@@ -65,6 +71,8 @@ import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.util.Locale
 
 /**
  * Configuración (Fase 2): se abre desde Inicio (no es una pestaña).
@@ -72,8 +80,9 @@ import kotlinx.coroutines.launch
  * Secciones: configuración inicial (terminarla activa el bloqueo de lunes),
  * misiones (editar/borrar), retos castigo (añadir/borrar), caprichos del
  * mercado negro (Fase 3: añadir/editar/borrar con límite semanal o mensual,
- * tras los retos y antes de la resurrección) y misión de resurrección
- * (nombre y objetivo; se conserva el `iconKey` actual).
+ * tras los retos y antes de la resurrección), recordatorios y estado de
+ * Health Connect (Fase 4, tras los caprichos y antes de la resurrección) y
+ * misión de resurrección (nombre y objetivo; se conserva el `iconKey` actual).
  *
  * Cada resultado del repositorio se muestra como texto visible:
  * `SCHEDULED_TUESDAY` avisa de que se aplicará el martes y lo aplicado al
@@ -102,6 +111,26 @@ fun ConfigScreen(
     val blackItemDefs by repository.blackItemDefs.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
+    val reminders by repository.reminders.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+
+    // Estado de Health Connect para la línea de estado de esta pantalla:
+    // se lee con degradación segura (en Robolectric sale «no disponible»).
+    val context = LocalContext.current
+    var healthUiState by remember {
+        mutableStateOf(HealthUiState(sdkAvailable = false, grantedKinds = emptySet()))
+    }
+    var healthRefreshKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(context, healthRefreshKey) {
+        healthUiState = try {
+            readHealthUiState(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            HealthUiState(sdkAvailable = false, grantedKinds = emptySet())
+        }
+    }
     val resurrection by repository.resurrection.collectAsStateWithLifecycle(
         initialValue = ResurrectionMission(
             name = "Misión de resurrección",
@@ -123,6 +152,7 @@ fun ConfigScreen(
     var newBlackLimit by remember { mutableStateOf(BlackLimitType.WEEKLY) }
     var newBlackIconKey by remember { mutableStateOf(MissionIconCatalog.first().key) }
     var editingBlackItem by remember { mutableStateOf<BlackItemDef?>(null) }
+    var showAddReminder by remember { mutableStateOf(false) }
     val newBlackPrice = newBlackPriceText.trim().toIntOrNull()
     val newBlackPriceValid = newBlackPrice != null && newBlackPrice >= 1
 
@@ -300,6 +330,103 @@ fun ConfigScreen(
                 pending = false
             }
         }
+    }
+
+    // Permiso de notificaciones solo al activar/añadir el primer
+    // recordatorio: si se deniega, el aviso no sonará pero el
+    // recordatorio queda guardado igual (nota visible en la sección).
+    val ensureNotificationsPermission = rememberEnsureNotificationsPermission(
+        onDenied = {
+            infoMessage = "Si deniegas el permiso de notificaciones, los avisos no sonarán."
+        },
+    )
+
+    fun deleteReminder(reminder: Reminder) {
+        if (pending) return
+        pending = true
+        errorMessage = null
+        infoMessage = null
+        scope.launch {
+            try {
+                repository.deleteReminder(reminder.id)
+                errorMessage = null
+                infoMessage = "Recordatorio borrado."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showError(e, "No se pudo borrar el recordatorio.")
+            } finally {
+                pending = false
+            }
+        }
+    }
+
+    fun setReminderEnabled(reminder: Reminder, enabled: Boolean) {
+        if (pending) return
+        fun toggle() {
+            pending = true
+            errorMessage = null
+            infoMessage = null
+            scope.launch {
+                try {
+                    repository.setReminderEnabled(reminder.id, enabled)
+                    errorMessage = null
+                    infoMessage = if (enabled) {
+                        "Recordatorio activado."
+                    } else {
+                        "Recordatorio desactivado."
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showError(e, "No se pudo guardar el recordatorio.")
+                } finally {
+                    pending = false
+                }
+            }
+        }
+        // Al activar el primero se pide el permiso de notificaciones.
+        if (enabled && reminders.none { it.enabled }) {
+            ensureNotificationsPermission { toggle() }
+        } else {
+            toggle()
+        }
+    }
+
+    // «Conceder permiso» abre la pantalla del sistema de Health Connect
+    // solo con los tipos que faltan para las misiones de salud existentes
+    // (permisos mínimos); al volver se refrescan el estado leído por la UI
+    // y el progreso del repositorio.
+    val healthPermissionRequester = rememberHealthPermissionRequester(
+        onResult = {
+            pending = false
+            healthRefreshKey++
+            scope.launch {
+                try {
+                    repository.refreshHealthProgress()
+                    errorMessage = null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showError(e, "No se pudo actualizar el progreso de salud.")
+                }
+            }
+        },
+    )
+
+    fun requestMissingHealthPermissions() {
+        if (pending) return
+        val neededKinds = missions
+            .map { it.mission }
+            .filter { it.verifyType == VerifyType.HEALTH_CONNECT }
+            .map { it.healthKind }
+            .toSet()
+        val missingKinds = neededKinds - healthUiState.grantedKinds
+        if (missingKinds.isEmpty()) return
+        pending = true
+        errorMessage = null
+        infoMessage = null
+        healthPermissionRequester(missingKinds)
     }
 
     fun saveResurrection() {
@@ -831,6 +958,164 @@ fun ConfigScreen(
             }
         }
 
+        // --- Recordatorios (Fase 4) ------------------------------------
+        item(key = "recordatorios-header") {
+            SectionTitle(text = "Recordatorios")
+        }
+        item(key = "recordatorios-add") {
+            Column(verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall)) {
+                ConfigActionButton(
+                    text = "Añadir recordatorio",
+                    enabled = !pending,
+                    containerColor = PixelColors.GreenAction,
+                    contentColor = PixelColors.Cream,
+                    onClick = { showAddReminder = true },
+                )
+                Text(
+                    text = "Si deniegas el permiso de notificaciones, los avisos no sonarán.",
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    color = PixelColors.WoodDark,
+                )
+            }
+        }
+        if (reminders.isEmpty()) {
+            item(key = "recordatorios-vacio") {
+                Text(
+                    text = "Todavía no tienes recordatorios.",
+                    fontSize = 15.sp,
+                    color = PixelColors.WoodDark,
+                )
+            }
+        } else {
+            items(
+                items = reminders,
+                key = { "recordatorio-${it.id}" },
+            ) { reminder ->
+                Surface(
+                    color = PixelColors.CardWhite,
+                    border = BorderStroke(1.5.dp, Color(0xFFE4DCF8)),
+                    shape = RoundedCornerShape(24.dp),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = reminderTimeLabel(reminder.timeMinutesOfDay),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PixelColors.Ink,
+                            )
+                            Text(
+                                text = reminder.missionName ?: "General",
+                                fontSize = 14.sp,
+                                color = PixelColors.WoodDark,
+                                maxLines = 2,
+                            )
+                        }
+                        Switch(
+                            checked = reminder.enabled,
+                            onCheckedChange = { enabled ->
+                                setReminderEnabled(reminder, enabled)
+                            },
+                            enabled = !pending,
+                        )
+                        Button(
+                            onClick = { deleteReminder(reminder) },
+                            enabled = !pending,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PixelColors.ShopPurpleTop,
+                                contentColor = PixelColors.Cream,
+                                disabledContainerColor = PixelColors.DisabledBg,
+                                disabledContentColor = PixelColors.DisabledInk,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.height(PixelSpacing.ButtonHeight),
+                        ) {
+                            Text(text = "Borrar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "health-estado") {
+            Surface(
+                color = PixelColors.CardWhite,
+                border = BorderStroke(1.5.dp, Color(0xFFE4DCF8)),
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = 3.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Health Connect",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Ink,
+                    )
+                    val neededHealthKinds = missions
+                        .map { it.mission }
+                        .filter { it.verifyType == VerifyType.HEALTH_CONNECT }
+                        .map { it.healthKind }
+                        .toSet()
+                    val missingHealthKinds = neededHealthKinds - healthUiState.grantedKinds
+                    Text(
+                        text = when {
+                            !healthUiState.sdkAvailable ->
+                                "Health Connect no disponible"
+                            neededHealthKinds.isNotEmpty() && missingHealthKinds.isEmpty() ->
+                                "Health Connect: permiso concedido"
+                            healthUiState.grantedKinds.isNotEmpty() -> {
+                                val falta = missingHealthKinds.joinToString(", ") { kind ->
+                                    if (kind == HealthKind.STEPS) "Pasos" else "Ejercicio"
+                                }
+                                if (falta.isBlank()) {
+                                    "Health Connect: permiso concedido"
+                                } else {
+                                    "Health Connect: permiso parcial (falta: $falta)"
+                                }
+                            }
+                            else ->
+                                "Health Connect: sin permiso"
+                        },
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        color = PixelColors.WoodDark,
+                    )
+                    if (!healthUiState.sdkAvailable) {
+                        Text(
+                            text = "Instala Health Connect desde Play Store " +
+                                "para verificar esta misión",
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = PixelColors.WoodDark,
+                        )
+                    }
+                    if (healthUiState.sdkAvailable && missingHealthKinds.isNotEmpty()) {
+                        ConfigActionButton(
+                            text = "Conceder permiso",
+                            enabled = !pending,
+                            containerColor = PixelColors.GoldAction,
+                            contentColor = PixelColors.Ink,
+                            onClick = { requestMissingHealthPermissions() },
+                        )
+                    }
+                }
+            }
+        }
+
         // --- Misión de resurrección ------------------------------------
         item(key = "resurreccion-header") {
             SectionTitle(text = "Misión de resurrección")
@@ -952,8 +1237,12 @@ fun ConfigScreen(
             initialFrequency = missionBeingEdited.frequency,
             initialTargetQty = missionBeingEdited.targetQty,
             initialPunishmentId = missionBeingEdited.punishmentId,
+            initialVerifyType = missionBeingEdited.verifyType,
+            initialTimerMinutes = missionBeingEdited.timerMinutes,
+            initialHealthKind = missionBeingEdited.healthKind,
             editingMissionId = missionBeingEdited.id,
-            onUpdate = { name, iconKey, frequency, targetQty, punishmentId ->
+            onUpdate = { name, iconKey, frequency, targetQty, punishmentId,
+                         verifyType, timerMinutes, healthKind ->
                 repository.updateMission(
                     id = missionBeingEdited.id,
                     name = name,
@@ -961,6 +1250,9 @@ fun ConfigScreen(
                     frequency = frequency,
                     targetQty = targetQty,
                     punishmentId = punishmentId,
+                    verifyType = verifyType,
+                    timerMinutes = timerMinutes,
+                    healthKind = healthKind,
                 )
             },
             onSavedUpdated = { scheduling ->
@@ -1000,6 +1292,27 @@ fun ConfigScreen(
                     appliedText = "Capricho actualizado.",
                     scheduledText = "Edición del capricho programada: se aplicará el martes",
                 )
+            },
+            onError = { message ->
+                // El diálogo muestra el mensaje tal cual; queda también en
+                // la pantalla de Configuración al cerrarlo.
+                errorMessage = message
+            },
+        )
+    }
+
+    if (showAddReminder) {
+        AddReminderDialog(
+            missions = missions.map { it.mission },
+            requestNotificationsOnSave = reminders.none { it.enabled },
+            onDismiss = { showAddReminder = false },
+            onSave = { missionId, timeMinutesOfDay ->
+                repository.addReminder(missionId, timeMinutesOfDay)
+            },
+            onSaved = {
+                showAddReminder = false
+                errorMessage = null
+                infoMessage = "Recordatorio añadido."
             },
             onError = { message ->
                 // El diálogo muestra el mensaje tal cual; queda también en
@@ -1190,6 +1503,221 @@ private fun BlackIconGrid(
             }
         }
     }
+}
+
+/** Hora de un recordatorio en formato «HH:mm» desde sus minutos del día. */
+private fun reminderTimeLabel(timeMinutesOfDay: Int): String {
+    val minutes = timeMinutesOfDay.coerceIn(0, 23 * 60 + 59)
+    return String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
+}
+
+/**
+ * Diálogo «Nuevo recordatorio» (Fase 4): selector de misión con chips
+ * «General» más las misiones actuales y un [TimePicker] de Material 3
+ * (hora por defecto: la actual al abrir el diálogo). Al guardar el
+ * primero se pide el permiso de notificaciones antes de añadirlo; si se
+ * deniega, el recordatorio se guarda igual y la nota visible lo explica.
+ * Los errores del repositorio se muestran tal cual en el diálogo.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddReminderDialog(
+    missions: List<Mission>,
+    requestNotificationsOnSave: Boolean,
+    onDismiss: () -> Unit,
+    onSave: suspend (missionId: Long?, timeMinutesOfDay: Int) -> Long,
+    onSaved: () -> Unit,
+    onError: (String) -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
+    var selectedMissionId by remember { mutableStateOf<Long?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val initialTime = remember { LocalTime.now() }
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialTime.hour,
+        initialMinute = initialTime.minute,
+        is24Hour = true,
+    )
+    val ensureNotificationsPermission = rememberEnsureNotificationsPermission()
+
+    fun save() {
+        if (saving) return
+        val missionId = selectedMissionId
+        val timeMinutesOfDay = timePickerState.hour * 60 + timePickerState.minute
+        fun launchSave() {
+            saving = true
+            errorMessage = null
+            scope.launch {
+                try {
+                    onSave(missionId, timeMinutesOfDay)
+                    onSaved()
+                    onDismiss()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Mensaje del repositorio tal cual (en español).
+                    val message = e.message?.takeIf { it.isNotBlank() }
+                        ?: "No se pudo guardar el recordatorio. Inténtalo de nuevo."
+                    errorMessage = message
+                    onError(message)
+                } finally {
+                    saving = false
+                }
+            }
+        }
+        if (requestNotificationsOnSave) {
+            ensureNotificationsPermission { launchSave() }
+        } else {
+            launchSave()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        containerColor = PixelColors.CardWhite,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                text = "Nuevo recordatorio",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = PixelColors.Ink,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+            ) {
+                Text(
+                    text = "Misión",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Ink,
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ReminderMissionChip(
+                        label = "General",
+                        selected = selectedMissionId == null,
+                        enabled = !saving,
+                        onClick = { selectedMissionId = null },
+                    )
+                    missions.forEach { mission ->
+                        ReminderMissionChip(
+                            label = mission.name,
+                            selected = selectedMissionId == mission.id,
+                            enabled = !saving,
+                            onClick = { selectedMissionId = mission.id },
+                        )
+                    }
+                }
+                Text(
+                    text = "Hora",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Ink,
+                )
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TimePicker(state = timePickerState)
+                }
+                Text(
+                    text = "Si deniegas el permiso de notificaciones, los avisos no sonarán.",
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    color = PixelColors.WoodDark,
+                )
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        fontSize = 14.sp,
+                        color = PixelColors.ErrorRed,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { save() },
+                enabled = !saving,
+                shape = RoundedCornerShape(percent = 50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PixelColors.GreenAction,
+                    contentColor = PixelColors.Cream,
+                    disabledContainerColor = PixelColors.DisabledBg,
+                    disabledContentColor = PixelColors.DisabledInk,
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
+            ) {
+                Text(
+                    text = if (saving) "Guardando..." else "Guardar recordatorio",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { if (!saving) onDismiss() },
+                enabled = !saving,
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
+            ) {
+                Text(
+                    text = "Cancelar",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.WoodDark,
+                )
+            }
+        },
+    )
+}
+
+/** Chip a ancho completo del selector de misión del recordatorio. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderMissionChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        label = {
+            Text(
+                text = label,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        shape = RoundedCornerShape(percent = 50),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = PixelColors.CardWhite,
+            labelColor = PixelColors.WoodDark,
+            selectedContainerColor = PixelColors.GoldAction,
+            selectedLabelColor = PixelColors.Ink,
+            disabledContainerColor = PixelColors.DisabledBg,
+            disabledSelectedContainerColor = PixelColors.DisabledBg,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+    )
 }
 
 /**

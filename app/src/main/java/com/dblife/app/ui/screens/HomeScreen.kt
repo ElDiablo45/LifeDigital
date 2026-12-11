@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -48,12 +50,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.GameRepository
+import com.dblife.app.domain.HealthKind
+import com.dblife.app.domain.Mission
 import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.MissionProgress
 import com.dblife.app.domain.PendingPunishment
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.ResurrectionMission
 import com.dblife.app.domain.ShopCatalog
+import com.dblife.app.domain.TimerSession
+import com.dblife.app.domain.TimerStatus
+import com.dblife.app.domain.VerifyType
+import com.dblife.app.system.timer.TimerService
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.dblife.app.ui.components.PixelBackground
@@ -64,6 +72,7 @@ import com.dblife.app.ui.components.PixelProgressBar
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.pow
@@ -107,7 +116,28 @@ fun HomeScreen(
             currentQty = 0,
         ),
     )
+    val timerSessions by repository.timerSessions.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
     val shieldQty = inventory.firstOrNull { it.itemKey == ShopCatalog.SHIELD }?.quantity ?: 0
+
+    // Estado de Health Connect leído desde la UI (Fase 4): se refresca al
+    // abrir Inicio y cada vez que vuelve de pedir el permiso. En
+    // Robolectric la lectura degrada a «no disponible» sin crashear.
+    val context = LocalContext.current
+    var healthUiState by remember {
+        mutableStateOf(HealthUiState(sdkAvailable = false, grantedKinds = emptySet()))
+    }
+    var healthRefreshKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(context, healthRefreshKey) {
+        healthUiState = try {
+            readHealthUiState(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            HealthUiState(sdkAvailable = false, grantedKinds = emptySet())
+        }
+    }
 
     val scope = rememberCoroutineScope()
     var showNewMission by rememberSaveable { mutableStateOf(false) }
@@ -119,6 +149,8 @@ fun HomeScreen(
     var celebrateKey by remember { mutableIntStateOf(0) }
     var rewardCoins by remember { mutableStateOf<Int?>(null) }
     var rewardKey by remember { mutableIntStateOf(0) }
+    var busyTimerMissionId by remember { mutableStateOf<Long?>(null) }
+    var busyHealth by remember { mutableStateOf(false) }
 
     // Al abrir Inicio se liquidan los periodos vencidos (idempotente en el
     // repositorio). Los errores se muestran tal cual, sin genérico.
@@ -158,6 +190,123 @@ fun HomeScreen(
                 pendingMissionId = null
             }
         }
+    }
+
+    // Permiso de notificaciones (Android 13+) solo al pulsar «Iniciar
+    // temporizador»: si falta se pide primero y, se conceda o se deniegue,
+    // el temporizador arranca igual (sin avisar al terminar si se denegó).
+    val ensureNotificationsPermission = rememberEnsureNotificationsPermission(
+        onDenied = {
+            infoMessage =
+                "Sin permiso de notificaciones el temporizador seguirá " +
+                    "funcionando pero no avisará al terminar"
+        },
+    )
+
+    fun startTimerNow(mission: Mission) {
+        if (busyTimerMissionId != null) return
+        busyTimerMissionId = mission.id
+        scope.launch {
+            try {
+                val session = repository.startTimer(mission.id)
+                try {
+                    TimerService.start(
+                        context.applicationContext,
+                        session.id,
+                        mission.name,
+                        session.endsAtEpochMs,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Sin servicio en primer plano la alarma de respaldo
+                    // programada por el repositorio completa igual.
+                }
+                errorMessage = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo iniciar el temporizador. Inténtalo de nuevo."
+            } finally {
+                busyTimerMissionId = null
+            }
+        }
+    }
+
+    fun onStartTimerTapped(mission: Mission) {
+        ensureNotificationsPermission { startTimerNow(mission) }
+    }
+
+    fun cancelTimer(session: TimerSession) {
+        if (busyTimerMissionId != null) return
+        busyTimerMissionId = session.missionId
+        scope.launch {
+            try {
+                repository.cancelTimer(session.id)
+                try {
+                    TimerService.stopSession(context.applicationContext, session.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // La sesión ya está cancelada en el repositorio.
+                }
+                errorMessage = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo cancelar el temporizador. Inténtalo de nuevo."
+            } finally {
+                busyTimerMissionId = null
+            }
+        }
+    }
+
+    fun refreshHealthOnTap() {
+        if (busyHealth) return
+        busyHealth = true
+        scope.launch {
+            try {
+                repository.refreshHealthProgress()
+                healthRefreshKey++
+                errorMessage = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo actualizar el progreso de salud. Inténtalo de nuevo."
+            } finally {
+                busyHealth = false
+            }
+        }
+    }
+
+    // «Conceder permiso» abre la pantalla del sistema de Health Connect
+    // (contrato oficial 1.1.0); al volver se refrescan el estado leído
+    // por la UI y el progreso ya fijado por el repositorio.
+    val healthPermissionRequester = rememberHealthPermissionRequester(
+        onResult = {
+            busyHealth = false
+            healthRefreshKey++
+            scope.launch {
+                try {
+                    repository.refreshHealthProgress()
+                    errorMessage = null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    errorMessage = e.message?.takeIf { it.isNotBlank() }
+                        ?: "No se pudo actualizar el progreso de salud. Inténtalo de nuevo."
+                }
+            }
+        },
+    )
+
+    fun requestHealthPermissionOnTap(kind: HealthKind) {
+        if (busyHealth) return
+        busyHealth = true
+        healthPermissionRequester(setOf(kind))
     }
 
     fun completePunishment(punishmentId: Long) {
@@ -426,7 +575,16 @@ fun HomeScreen(
                         ) { progress ->
                             MissionCard(
                                 progress = progress,
-                                busy = pendingMissionId != null,
+                                busy = pendingMissionId != null ||
+                                    busyTimerMissionId != null || busyHealth,
+                                runningSession = timerSessions.firstOrNull {
+                                    it.missionId == progress.mission.id &&
+                                        it.status == TimerStatus.RUNNING
+                                },
+                                healthSdkAvailable = healthUiState.sdkAvailable,
+                                healthGranted = healthUiState.isGranted(
+                                    progress.mission.healthKind,
+                                ),
                                 onAddOne = { addProgress(progress.mission.id, 1) },
                                 onComplete = {
                                     val remaining =
@@ -435,6 +593,12 @@ fun HomeScreen(
                                     if (remaining > 0) {
                                         addProgress(progress.mission.id, remaining)
                                     }
+                                },
+                                onStartTimer = { onStartTimerTapped(progress.mission) },
+                                onCancelTimer = { session -> cancelTimer(session) },
+                                onRefreshHealth = { refreshHealthOnTap() },
+                                onRequestHealthPermission = {
+                                    requestHealthPermissionOnTap(progress.mission.healthKind)
                                 },
                             )
                         }
@@ -448,8 +612,18 @@ fun HomeScreen(
         NewMissionDialog(
             onDismiss = { showNewMission = false },
             punishmentDefs = punishmentDefs,
-            onCreate = { name, iconKey, frequency, targetQty, punishmentId ->
-                repository.createMission(name, iconKey, frequency, targetQty, punishmentId)
+            onCreate = { name, iconKey, frequency, targetQty, punishmentId,
+                         verifyType, timerMinutes, healthKind ->
+                repository.createMission(
+                    name = name,
+                    iconKey = iconKey,
+                    frequency = frequency,
+                    targetQty = targetQty,
+                    punishmentId = punishmentId,
+                    verifyType = verifyType,
+                    timerMinutes = timerMinutes,
+                    healthKind = healthKind,
+                )
             },
             onSavedCreated = { result ->
                 if (result.scheduledTuesday) {
@@ -927,8 +1101,15 @@ private fun SectionHeader(label: String) {
 private fun MissionCard(
     progress: MissionProgress,
     busy: Boolean,
+    runningSession: TimerSession? = null,
+    healthSdkAvailable: Boolean = false,
+    healthGranted: Boolean = false,
     onAddOne: () -> Unit,
     onComplete: () -> Unit,
+    onStartTimer: () -> Unit = {},
+    onCancelTimer: (TimerSession) -> Unit = {},
+    onRefreshHealth: () -> Unit = {},
+    onRequestHealthPermission: () -> Unit = {},
 ) {
     val mission = progress.mission
     val completed = progress.completed
@@ -1023,44 +1204,194 @@ private fun MissionCard(
                     color = PixelColors.GreenDark,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = onAddOne,
-                        enabled = !busy && !completed,
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PixelColors.WoodMid,
-                            contentColor = PixelColors.Cream,
-                            disabledContainerColor = PixelColors.DisabledBg,
-                            disabledContentColor = PixelColors.DisabledInk,
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(PixelSpacing.ButtonHeight),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    ) {
-                        Text(text = "+1", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            when (mission.verifyType) {
+                VerifyType.MANUAL -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onAddOne,
+                            enabled = !busy && !completed,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PixelColors.WoodMid,
+                                contentColor = PixelColors.Cream,
+                                disabledContainerColor = PixelColors.DisabledBg,
+                                disabledContentColor = PixelColors.DisabledInk,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(PixelSpacing.ButtonHeight),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        ) {
+                            Text(text = "+1", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = onComplete,
+                            enabled = !busy && !completed,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PixelColors.GoldAction,
+                                contentColor = PixelColors.Ink,
+                                disabledContainerColor = PixelColors.DisabledBg,
+                                disabledContentColor = PixelColors.DisabledInk,
+                            ),
+                            modifier = Modifier
+                                .weight(1.3f)
+                                .height(PixelSpacing.ButtonHeight),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        ) {
+                            Text(text = "Completar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    Button(
-                        onClick = onComplete,
-                        enabled = !busy && !completed,
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PixelColors.GoldAction,
-                            contentColor = PixelColors.Ink,
-                            disabledContainerColor = PixelColors.DisabledBg,
-                            disabledContentColor = PixelColors.DisabledInk,
-                        ),
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .height(PixelSpacing.ButtonHeight),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    ) {
-                        Text(text = "Completar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+
+                VerifyType.TIMER -> {
+                    val session = runningSession
+                    if (!completed) {
+                        if (session == null) {
+                            Button(
+                                onClick = onStartTimer,
+                                enabled = !busy,
+                                shape = RoundedCornerShape(percent = 50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PixelColors.GreenAction,
+                                    contentColor = PixelColors.Cream,
+                                    disabledContainerColor = PixelColors.DisabledBg,
+                                    disabledContentColor = PixelColors.DisabledInk,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(PixelSpacing.ButtonHeight),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "Iniciar temporizador (${mission.timerMinutes} min)",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        } else {
+                            TimerCountdownText(endsAtEpochMs = session.endsAtEpochMs)
+                            Button(
+                                onClick = { onCancelTimer(session) },
+                                enabled = !busy,
+                                shape = RoundedCornerShape(percent = 50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PixelColors.ShopPurpleTop,
+                                    contentColor = PixelColors.Cream,
+                                    disabledContainerColor = PixelColors.DisabledBg,
+                                    disabledContentColor = PixelColors.DisabledInk,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(PixelSpacing.ButtonHeight),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "Cancelar temporizador",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
                     }
+                }
+
+                VerifyType.HEALTH_CONNECT -> {
+                    Text(
+                        text = "Pasos y ejercicio se verifican con Health Connect; " +
+                            "no se pueden marcar a mano.",
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        color = PixelColors.WoodDark,
+                    )
+                    if (!healthSdkAvailable) {
+                        Text(
+                            text = "Instala Health Connect desde Play Store " +
+                                "para verificar esta misión",
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = PixelColors.WoodDark,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onRefreshHealth,
+                            enabled = !busy,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PixelColors.WoodMid,
+                                contentColor = PixelColors.Cream,
+                                disabledContainerColor = PixelColors.DisabledBg,
+                                disabledContentColor = PixelColors.DisabledInk,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(PixelSpacing.ButtonHeight),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        ) {
+                            Text(text = "Actualizar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (healthSdkAvailable && !healthGranted) {
+                            Button(
+                                onClick = onRequestHealthPermission,
+                                enabled = !busy,
+                                shape = RoundedCornerShape(percent = 50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PixelColors.GoldAction,
+                                    contentColor = PixelColors.Ink,
+                                    disabledContainerColor = PixelColors.DisabledBg,
+                                    disabledContentColor = PixelColors.DisabledInk,
+                                ),
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .height(PixelSpacing.ButtonHeight),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "Conceder permiso",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+/**
+ * Cuenta atrás «mm:ss» de una sesión RUNNING, actualizada cada segundo.
+ * Es solo presentación: la verdad de si el temporizador puede completar
+ * la decide el repositorio/servicio al llegar `endsAtEpochMs`.
+ */
+@Composable
+private fun TimerCountdownText(endsAtEpochMs: Long) {
+    var nowMs by remember(endsAtEpochMs) {
+        mutableLongStateOf(System.currentTimeMillis())
+    }
+    LaunchedEffect(endsAtEpochMs) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+    val remainingMs = (endsAtEpochMs - nowMs).coerceAtLeast(0L)
+    val totalSeconds = remainingMs / 1_000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    Text(
+        text = String.format(Locale.ROOT, "%02d:%02d", minutes, seconds),
+        fontSize = 19.sp,
+        fontWeight = FontWeight.Bold,
+        color = PixelColors.Ink,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

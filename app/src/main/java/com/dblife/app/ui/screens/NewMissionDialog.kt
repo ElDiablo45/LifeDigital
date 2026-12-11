@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,13 +39,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dblife.app.domain.ChangeScheduling
+import com.dblife.app.domain.HealthKind
 import com.dblife.app.domain.MissionCreateResult
 import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.PunishmentDef
+import com.dblife.app.domain.VerifyType
 import com.dblife.app.ui.components.MissionIconCatalog
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.theme.PixelColors
@@ -66,6 +70,17 @@ import kotlinx.coroutines.launch
  * cada [PunishmentDef] recibido; sin retos se muestra la pista
  * «Añade retos en Configuración».
  *
+ * Selector «Cómo se comprueba» (Fase 4): «Manual» conserva el stepper
+ * «Objetivo»; «Temporizador» añade el campo numérico «Duración
+ * (minutos)» (defecto 25, inválido si está vacío o por debajo de 1, lo
+ * que deshabilita Guardar y muestra el error en español); «Health
+ * Connect» ofrece los chips «Pasos»/«Ejercicio» (defecto Pasos) y el
+ * objetivo pasa a campo numérico libre («Objetivo (pasos)» con defecto
+ * 10000 u «Objetivo (minutos)» con defecto 30 al cambiar de chip si el
+ * usuario no lo ha tocado; válido desde 1). Al guardar se pasan al
+ * repositorio el [VerifyType], los minutos y el [HealthKind] reales
+ * (en edición, los iniciales de la misión llegan por parámetro).
+ *
  * Los errores del repositorio (p. ej. el gating de lunes) se muestran tal
  * cual en el diálogo y se avisan con [onError], sin sustituirlos por un
  * genérico (solo si el mensaje viniera vacío se usa un texto de reserva).
@@ -80,9 +95,12 @@ fun NewMissionDialog(
     initialFrequency: MissionFrequency = MissionFrequency.DAILY,
     initialTargetQty: Int = 1,
     initialPunishmentId: Long? = null,
+    initialVerifyType: VerifyType = VerifyType.MANUAL,
+    initialTimerMinutes: Int = 0,
+    initialHealthKind: HealthKind = HealthKind.STEPS,
     editingMissionId: Long? = null,
-    onCreate: (suspend (name: String, iconKey: String, frequency: MissionFrequency, targetQty: Int, punishmentId: Long?) -> MissionCreateResult)? = null,
-    onUpdate: (suspend (name: String, iconKey: String, frequency: MissionFrequency, targetQty: Int, punishmentId: Long?) -> ChangeScheduling)? = null,
+    onCreate: (suspend (name: String, iconKey: String, frequency: MissionFrequency, targetQty: Int, punishmentId: Long?, verifyType: VerifyType, timerMinutes: Int, healthKind: HealthKind) -> MissionCreateResult)? = null,
+    onUpdate: (suspend (name: String, iconKey: String, frequency: MissionFrequency, targetQty: Int, punishmentId: Long?, verifyType: VerifyType, timerMinutes: Int, healthKind: HealthKind) -> ChangeScheduling)? = null,
     onSavedCreated: (MissionCreateResult) -> Unit = {},
     onSavedUpdated: (ChangeScheduling) -> Unit = {},
     onError: (String) -> Unit = {},
@@ -100,8 +118,71 @@ fun NewMissionDialog(
     var punishmentId by remember(editingMissionId, initialPunishmentId) {
         mutableStateOf(initialPunishmentId)
     }
+    var verifyType by remember(editingMissionId, initialVerifyType) {
+        mutableStateOf(initialVerifyType)
+    }
+    var healthKind by remember(editingMissionId, initialHealthKind) {
+        mutableStateOf(initialHealthKind)
+    }
+    // Duración del temporizador como texto: vacío o < 1 es inválido.
+    // Defecto 25 al crear; al editar una misión TIMER, su duración real.
+    var timerText by remember(editingMissionId, initialTimerMinutes, initialVerifyType) {
+        mutableStateOf(
+            if (initialVerifyType == VerifyType.TIMER && initialTimerMinutes >= 1) {
+                initialTimerMinutes.toString()
+            } else {
+                "25"
+            },
+        )
+    }
+    // Objetivo de salud como texto libre: al editar una HEALTH es el
+    // objetivo real; al crear (o al llegar desde otro tipo) nace con el
+    // defecto del chip elegido y solo se conserva tal cual si el
+    // usuario lo ha tocado (healthTargetTouched).
+    var healthTargetText by remember(
+        editingMissionId,
+        initialVerifyType,
+        initialHealthKind,
+        initialTargetQty,
+    ) {
+        mutableStateOf(
+            if (initialVerifyType == VerifyType.HEALTH_CONNECT) {
+                initialTargetQty.coerceAtLeast(1).toString()
+            } else {
+                healthTargetDefaultFor(initialHealthKind).toString()
+            },
+        )
+    }
+    var healthTargetTouched by remember(editingMissionId, initialVerifyType, initialHealthKind) {
+        mutableStateOf(false)
+    }
+    val timerValue = timerText.trim().toIntOrNull()
+    val timerValid = verifyType != VerifyType.TIMER ||
+        (timerValue != null && timerValue >= 1)
+    val healthValue = healthTargetText.trim().toIntOrNull()
+    val healthValid = verifyType != VerifyType.HEALTH_CONNECT ||
+        (healthValue != null && healthValue >= 1)
     var saving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun selectVerifyType(option: VerifyType) {
+        if (option == verifyType) return
+        verifyType = option
+        // Al llegar a Health sin haber tocado el objetivo, se ofrece el
+        // defecto del chip de salud vigente (10000 pasos / 30 minutos).
+        if (option == VerifyType.HEALTH_CONNECT && !healthTargetTouched) {
+            healthTargetText = healthTargetDefaultFor(healthKind).toString()
+        }
+    }
+
+    fun selectHealthKind(option: HealthKind) {
+        if (option == healthKind) return
+        healthKind = option
+        // Sin tocar el objetivo, el campo toma el defecto del chip nuevo.
+        if (!healthTargetTouched) {
+            healthTargetText = healthTargetDefaultFor(option).toString()
+        }
+    }
 
     fun save() {
         val cleanName = name.trim()
@@ -110,18 +191,48 @@ fun NewMissionDialog(
             errorMessage = "Escribe un nombre para la misión."
             return
         }
+        if (!timerValid || !healthValid) return
+        // Valores reales por tipo: el temporizador conserva su objetivo
+        // de repeticiones (stepper) y su duración; la de salud, el
+        // objetivo numérico libre y su chip; la manual, el stepper.
+        val effectiveTargetQty = when (verifyType) {
+            VerifyType.HEALTH_CONNECT -> healthValue ?: 1
+            else -> targetQty
+        }
+        val effectiveTimerMinutes = when (verifyType) {
+            VerifyType.TIMER -> timerValue ?: 25
+            else -> 0
+        }
+        val effectiveHealthKind = when (verifyType) {
+            VerifyType.HEALTH_CONNECT -> healthKind
+            else -> HealthKind.STEPS
+        }
         saving = true
         errorMessage = null
         scope.launch {
             try {
                 if (isEditing) {
                     val scheduling = onUpdate?.invoke(
-                        cleanName, iconKey, frequency, targetQty, punishmentId,
+                        cleanName,
+                        iconKey,
+                        frequency,
+                        effectiveTargetQty,
+                        punishmentId,
+                        verifyType,
+                        effectiveTimerMinutes,
+                        effectiveHealthKind,
                     ) ?: ChangeScheduling.APPLIED_IMMEDIATELY
                     onSavedUpdated(scheduling)
                 } else {
                     val result = onCreate?.invoke(
-                        cleanName, iconKey, frequency, targetQty, punishmentId,
+                        cleanName,
+                        iconKey,
+                        frequency,
+                        effectiveTargetQty,
+                        punishmentId,
+                        verifyType,
+                        effectiveTimerMinutes,
+                        effectiveHealthKind,
                     ) ?: MissionCreateResult(missionId = null, scheduledTuesday = false)
                     onSavedCreated(result)
                 }
@@ -227,6 +338,183 @@ fun NewMissionDialog(
                     }
                 }
 
+                Text(
+                    text = "Cómo se comprueba",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PixelColors.Ink,
+                )
+                // Filas a ancho completo como el selector de frecuencia:
+                // «Health Connect» cabe en una línea a 411 dp.
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val verifyOptions = listOf(
+                        VerifyType.MANUAL to "Manual",
+                        VerifyType.TIMER to "Temporizador",
+                        VerifyType.HEALTH_CONNECT to "Health Connect",
+                    )
+                    verifyOptions.forEach { (option, label) ->
+                        FilterChip(
+                            selected = verifyType == option,
+                            onClick = { selectVerifyType(option) },
+                            enabled = !saving,
+                            label = {
+                                Text(
+                                    text = label,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = PixelColors.CardWhite,
+                                labelColor = PixelColors.WoodDark,
+                                selectedContainerColor = PixelColors.GoldAction,
+                                selectedLabelColor = PixelColors.Ink,
+                                disabledContainerColor = PixelColors.DisabledBg,
+                                disabledSelectedContainerColor = PixelColors.DisabledBg,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                        )
+                    }
+                }
+
+                if (verifyType == VerifyType.TIMER) {
+                    Text(
+                        text = "Duración (minutos)",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Ink,
+                    )
+                    OutlinedTextField(
+                        value = timerText,
+                        onValueChange = { newText ->
+                            if (newText.all { it.isDigit() } && newText.length <= 9) {
+                                timerText = newText
+                            }
+                        },
+                        placeholder = { Text(text = "Ej.: 25", fontSize = 14.sp) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        enabled = !saving,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PixelColors.ShopPurpleTop,
+                            unfocusedBorderColor = Color(0xFFCBBFE8),
+                            focusedContainerColor = PixelColors.CardWhite,
+                            unfocusedContainerColor = PixelColors.CardWhite,
+                            cursorColor = PixelColors.ShopPurpleTop,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(PixelSpacing.FieldHeight),
+                    )
+                    if (!timerValid) {
+                        Text(
+                            text = "Escribe una duración de al menos 1 minuto.",
+                            fontSize = 14.sp,
+                            color = PixelColors.ErrorRed,
+                        )
+                    }
+                }
+
+                if (verifyType == VerifyType.HEALTH_CONNECT) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            HealthKind.STEPS to "Pasos",
+                            HealthKind.EXERCISE to "Ejercicio",
+                        ).forEach { (option, label) ->
+                            FilterChip(
+                                selected = healthKind == option,
+                                onClick = { selectHealthKind(option) },
+                                enabled = !saving,
+                                label = {
+                                    Text(
+                                        text = label,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = PixelColors.CardWhite,
+                                    labelColor = PixelColors.WoodDark,
+                                    selectedContainerColor = PixelColors.GoldAction,
+                                    selectedLabelColor = PixelColors.Ink,
+                                    disabledContainerColor = PixelColors.DisabledBg,
+                                    disabledSelectedContainerColor = PixelColors.DisabledBg,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (healthKind == HealthKind.STEPS) {
+                            "Objetivo (pasos)"
+                        } else {
+                            "Objetivo (minutos)"
+                        },
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Ink,
+                    )
+                    OutlinedTextField(
+                        value = healthTargetText,
+                        onValueChange = { newText ->
+                            if (newText.all { it.isDigit() } && newText.length <= 9) {
+                                healthTargetText = newText
+                                healthTargetTouched = true
+                            }
+                        },
+                        placeholder = {
+                            Text(
+                                text = healthTargetDefaultFor(healthKind).toString(),
+                                fontSize = 14.sp,
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        enabled = !saving,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PixelColors.ShopPurpleTop,
+                            unfocusedBorderColor = Color(0xFFCBBFE8),
+                            focusedContainerColor = PixelColors.CardWhite,
+                            unfocusedContainerColor = PixelColors.CardWhite,
+                            cursorColor = PixelColors.ShopPurpleTop,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(PixelSpacing.FieldHeight),
+                    )
+                    if (!healthValid) {
+                        Text(
+                            text = if (healthKind == HealthKind.STEPS) {
+                                "Escribe un objetivo de pasos de al menos 1."
+                            } else {
+                                "Escribe un objetivo de minutos de al menos 1."
+                            },
+                            fontSize = 14.sp,
+                            color = PixelColors.ErrorRed,
+                        )
+                    }
+                }
+
+                if (verifyType != VerifyType.HEALTH_CONNECT) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -263,6 +551,7 @@ fun NewMissionDialog(
                         enabled = !saving && targetQty < 999,
                         onClick = { if (targetQty < 999) targetQty++ },
                     )
+                }
                 }
 
                 Text(
@@ -370,7 +659,7 @@ fun NewMissionDialog(
         confirmButton = {
             Button(
                 onClick = { save() },
-                enabled = name.isNotBlank() && !saving,
+                enabled = name.isNotBlank() && timerValid && healthValid && !saving,
                 shape = RoundedCornerShape(percent = 50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = PixelColors.GreenAction,
@@ -403,6 +692,12 @@ fun NewMissionDialog(
             }
         },
     )
+}
+
+/** Objetivo por defecto de una misión de salud: 10000 pasos o 30 minutos. */
+private fun healthTargetDefaultFor(kind: HealthKind): Int = when (kind) {
+    HealthKind.STEPS -> 10_000
+    HealthKind.EXERCISE -> 30
 }
 
 /** Fila seleccionable a ancho completo del selector «Reto si falla». */

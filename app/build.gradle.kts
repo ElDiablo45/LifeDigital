@@ -71,6 +71,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.sceneview)
+    implementation(libs.androidx.health.connect.client)
 
     testImplementation(libs.junit)
     testImplementation(platform(libs.androidx.compose.bom))

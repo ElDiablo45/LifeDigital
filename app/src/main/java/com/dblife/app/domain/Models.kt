@@ -28,6 +28,13 @@ data class Mission(
     val createdAtEpochMs: Long,
     /** Reto castigo enlazado a esta misión, o null si usa el primero de la lista. */
     val punishmentId: Long? = null,
+    /**
+     * Fase 4: duración en minutos del temporizador (solo si
+     * [verifyType] es TIMER; 0 en el resto).
+     */
+    val timerMinutes: Int = 0,
+    /** Fase 4: qué lee una misión HEALTH_CONNECT (pasos por defecto). */
+    val healthKind: HealthKind = HealthKind.STEPS,
 )
 
 /** Estado del jugador (fila singleton en Room, id = 1). */
@@ -74,6 +81,12 @@ data class PendingPunishment(
     val status: PunishmentStatus,
     /** Botas ligeras usadas: el reto quedó reducido a la mitad (se cumple igual). */
     val reduced: Boolean = false,
+    /**
+     * Fase 4: el aviso de «castigo a punto de vencer» ya se consumió. Lo marca
+     * `consumePunishmentWarning` la primera vez; en la liquidación, un aviso
+     * inmediato (faltan ≤ 24 h) también queda consumido al programarlo.
+     */
+    val warned: Boolean = false,
 )
 
 /** Misión de resurrección: solo avanza con 0 vidas; al completarla revive con 3. */

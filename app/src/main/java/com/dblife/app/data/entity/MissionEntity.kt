@@ -1,5 +1,6 @@
 package com.dblife.app.data.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -20,4 +21,15 @@ data class MissionEntity(
     val createdAtEpochMs: Long,
     /** Fase 2: reto castigo enlazado a esta misión (null = el primero de la lista). */
     val punishmentId: Long? = null,
+    /**
+     * Fase 4: duración en minutos para misiones TIMER. `defaultValue` SQL
+     * para que la migración 4→5 (`DEFAULT 0`) coincida con el esquema que
+     * Room espera en las BD migradas.
+     */
+    @ColumnInfo(defaultValue = "0") val timerMinutes: Int = 0,
+    /**
+     * Fase 4: tipo de salud de las misiones HEALTH_CONNECT (STEPS/EXERCISE,
+     * el `name` del enum de dominio). Última columna, como `timerMinutes`.
+     */
+    @ColumnInfo(defaultValue = "'STEPS'") val healthKind: String = "STEPS",
 )

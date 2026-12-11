@@ -36,6 +36,12 @@ object GameConfig {
     /** Precio del frasco de vida (+1 vida o anula un castigo al usarlo). */
     const val lifeFlaskPriceCoins: Int = 60
 
+    /**
+     * Anticipación del aviso de castigos a punto de vencer (PLAN §4): se avisa
+     * cuando faltan 24 h o menos para el plazo del castigo.
+     */
+    const val punishmentWarningWindowMs: Long = 86_400_000L
+
     /** Experiencia (XP) por completar una misión diaria. */
     const val xpDaily: Int = 10
 

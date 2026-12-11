@@ -16,7 +16,9 @@ import com.dblife.app.data.dao.PeriodSettlementDao
 import com.dblife.app.data.dao.PlayerDao
 import com.dblife.app.data.dao.PunishmentDao
 import com.dblife.app.data.dao.PurchaseLogDao
+import com.dblife.app.data.dao.ReminderDao
 import com.dblife.app.data.dao.ResurrectionDao
+import com.dblife.app.data.dao.TimerSessionDao
 import com.dblife.app.data.entity.BlackCouponEntity
 import com.dblife.app.data.entity.BlackItemDefEntity
 import com.dblife.app.data.entity.BlackOfferEntity
@@ -30,9 +32,11 @@ import com.dblife.app.data.entity.PeriodSettlementEntity
 import com.dblife.app.data.entity.PlayerStateEntity
 import com.dblife.app.data.entity.PunishmentDefEntity
 import com.dblife.app.data.entity.PurchaseLogEntity
+import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
+import com.dblife.app.data.entity.TimerSessionEntity
 
-/** Base de datos Room (rediseño del Mercado, versión 4). */
+/** Base de datos Room (Fase 4: temporizador, salud y recordatorios, versión 5). */
 @Database(
     entities = [
         PlayerStateEntity::class,
@@ -49,8 +53,10 @@ import com.dblife.app.data.entity.ResurrectionStateEntity
         BlackOfferEntity::class,
         BlackCouponEntity::class,
         EffectStateEntity::class,
+        TimerSessionEntity::class,
+        ReminderEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -67,6 +73,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun blackOfferDao(): BlackOfferDao
     abstract fun blackCouponDao(): BlackCouponDao
     abstract fun effectStateDao(): EffectStateDao
+    abstract fun timerSessionDao(): TimerSessionDao
+    abstract fun reminderDao(): ReminderDao
 }
 
 /**
@@ -187,6 +195,47 @@ val MIGRATION_3_4: Migration = object : Migration(3, 4) {
                 "`xpBoostUntilEpochMs` INTEGER, `umbrellaArmed` INTEGER NOT NULL, " +
                 "`campingRestEpochDay` INTEGER, `seedPlantedEpochDay` INTEGER, " +
                 "`seedPerfectDays` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+    }
+}
+
+/**
+ * Migración explícita 4 → 5 (sin fallback destructivo: los datos de la
+ * Fase 4/rediseño se conservan). Añade las columnas de la Fase 4 al final
+ * de sus tablas (así quedan en las entidades): `timerMinutes` y
+ * `healthKind` en `missions`, `warned` y `warningScheduled` en
+ * `pending_punishments`, y las equivalentes anulables en
+ * `pending_config_changes` (los borradores antiguos quedan con null en
+ * lo nuevo). Crea vacías `timer_sessions` y `reminders`. Room valida el
+ * esquema tras migrar. La cadena completa queda 1 → 2 → 3 → 4 → 5.
+ */
+val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `missions` ADD COLUMN `timerMinutes` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `missions` ADD COLUMN `healthKind` TEXT NOT NULL DEFAULT 'STEPS'",
+        )
+        db.execSQL(
+            "ALTER TABLE `pending_punishments` ADD COLUMN `warned` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `pending_punishments` ADD COLUMN `warningScheduled` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `verifyType` TEXT")
+        db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `timerMinutes` INTEGER")
+        db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `healthKind` TEXT")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `timer_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`missionId` INTEGER NOT NULL, `startedAtEpochMs` INTEGER NOT NULL, " +
+                "`endsAtEpochMs` INTEGER NOT NULL, `status` TEXT NOT NULL, " +
+                "`endsAtElapsedRealtimeMs` INTEGER NOT NULL, `bootCount` INTEGER NOT NULL)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `reminders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`missionId` INTEGER, `timeMinutesOfDay` INTEGER NOT NULL, " +
+                "`enabled` INTEGER NOT NULL, `createdAtEpochMs` INTEGER NOT NULL)",
         )
     }
 }

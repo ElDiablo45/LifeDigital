@@ -36,6 +36,17 @@ data class PendingConfigChangeEntity(
     val priceCoins: Int? = null,
     /** Fase 3: límite del capricho (WEEKLY/MONTHLY) en ADD/UPDATE_BLACK_ITEM. */
     val limitType: String? = null,
+    /**
+     * Fase 4: cómo se comprueba la misión en CREATE/UPDATE_MISSION
+     * (MANUAL/TIMER/HEALTH_CONNECT); null en borradores antiguos = MANUAL.
+     * Como las de la Fase 3, van al final y anulables, sin valor por
+     * defecto: la migración 4→5 las añade con ALTER TABLE.
+     */
+    val verifyType: String? = null,
+    /** Fase 4: duración del temporizador en CREATE/UPDATE_MISSION. */
+    val timerMinutes: Int? = null,
+    /** Fase 4: tipo de salud (STEPS/EXERCISE) en CREATE/UPDATE_MISSION. */
+    val healthKind: String? = null,
 ) {
     companion object {
         const val KIND_CREATE_MISSION: String = "CREATE_MISSION"

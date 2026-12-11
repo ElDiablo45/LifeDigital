@@ -69,6 +69,28 @@ interface PunishmentDao {
     @Query("UPDATE pending_punishments SET reduced = 1 WHERE id = :id AND status = 'PENDING'")
     suspend fun markPunishmentReduced(id: Long): Int
 
+    /**
+     * Fase 4: marca que el aviso de vencimiento ya se programó en el
+     * scheduler (sin consumirlo: `warned` lo sigue poniendo el receiver).
+     * Solo la primera vez y solo si sigue pendiente sin avisar.
+     */
+    @Query(
+        "UPDATE pending_punishments SET warningScheduled = 1 WHERE id = :id " +
+            "AND status = 'PENDING' AND warningScheduled = 0 AND warned = 0",
+    )
+    suspend fun markWarningScheduled(id: Long): Int
+
+    /**
+     * Fase 4: consume el aviso marcando `warned` (y lo programado). Solo
+     * la primera vez y solo si el castigo sigue pendiente: devuelve 1
+     * únicamente para quien consume de verdad.
+     */
+    @Query(
+        "UPDATE pending_punishments SET warned = 1, warningScheduled = 1 WHERE id = :id " +
+            "AND status = 'PENDING' AND warned = 0",
+    )
+    suspend fun markPunishmentWarned(id: Long): Int
+
     /** Cambia el estado de un castigo (DONE/ANNULLED/EXPIRED) con su resolución. */
     @Query(
         "UPDATE pending_punishments SET status = :status, resolvedAtEpochMs = :resolvedAtEpochMs " +

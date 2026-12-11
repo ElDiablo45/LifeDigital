@@ -9,6 +9,7 @@ import com.dblife.app.data.db.AppDatabase
 import com.dblife.app.data.db.MIGRATION_1_2
 import com.dblife.app.data.db.MIGRATION_2_3
 import com.dblife.app.data.db.MIGRATION_3_4
+import com.dblife.app.data.db.MIGRATION_4_5
 import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.Levels
 import com.dblife.app.domain.MissionFrequency
@@ -567,7 +568,7 @@ class RoomGameRepositoryMercadoTest {
         }
 
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {
@@ -590,7 +591,9 @@ class RoomGameRepositoryMercadoTest {
             migrada.close()
         }
 
-        // Comprobación en crudo: `reduced` es la última columna y vale 0; existe effect_state.
+        // Comprobación en crudo: `reduced` vale 0 y existe effect_state. En la
+        // v5 (Fase 4) la migración 4→5 añade `warned` y `warningScheduled`
+        // después, así que ya no es la última columna.
         try {
             val cruda = android.database.sqlite.SQLiteDatabase.openDatabase(
                 fichero.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
@@ -600,7 +603,7 @@ class RoomGameRepositoryMercadoTest {
                 db.rawQuery("PRAGMA table_info(pending_punishments)", null).use { cursor ->
                     while (cursor.moveToNext()) columnas += cursor.getString(1)
                 }
-                assertEquals("reduced", columnas.last())
+                assertEquals(listOf("reduced", "warned", "warningScheduled"), columnas.takeLast(3))
                 db.rawQuery("SELECT reduced FROM pending_punishments", null).use { cursor ->
                     assertTrue(cursor.moveToFirst())
                     assertEquals(0, cursor.getInt(0))
@@ -658,7 +661,7 @@ class RoomGameRepositoryMercadoTest {
         }
 
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {

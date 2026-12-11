@@ -8,28 +8,46 @@ import com.dblife.app.data.db.AppDatabase
 import com.dblife.app.data.db.MIGRATION_1_2
 import com.dblife.app.data.db.MIGRATION_2_3
 import com.dblife.app.data.db.MIGRATION_3_4
+import com.dblife.app.data.db.MIGRATION_4_5
 import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.GameRepository
+import com.dblife.app.domain.HealthDataSource
+import com.dblife.app.domain.NoOpHealthDataSource
+import com.dblife.app.domain.NoOpReminderScheduler
+import com.dblife.app.domain.ReminderScheduler
 
 /**
  * Contenedor manual de dependencias de datos/dominio (Fase 1: sin Hilt).
  *
  * El agente principal lo conectará en `LifeDigitalApp`:
  * `AppContainer.create(applicationContext)`.
+ *
+ * Fase 4: la fuente de salud y el programador de alarmas se inyectan con
+ * defaults NoOp (tests y humos sin sistema real). La app real pasa las
+ * implementaciones de `system/` desde `LifeDigitalApp`; sus constructores
+ * son ligeros (el cliente de Health Connect es perezoso), así que crear el
+ * contenedor sigue siendo seguro en Robolectric.
  */
 class AppContainer private constructor(
     val repository: GameRepository,
 ) {
 
     companion object {
-        fun create(context: Context, clock: Clock = SystemClock()): AppContainer {
+        fun create(
+            context: Context,
+            clock: Clock = SystemClock(context),
+            healthDataSource: HealthDataSource = NoOpHealthDataSource,
+            reminderScheduler: ReminderScheduler = NoOpReminderScheduler,
+        ): AppContainer {
             val database = Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
-            return AppContainer(RoomGameRepository(database, clock))
+            return AppContainer(
+                RoomGameRepository(database, clock, healthDataSource, reminderScheduler),
+            )
         }
 
         private const val DATABASE_NAME: String = "lifedigital.db"
