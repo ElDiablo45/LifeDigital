@@ -79,6 +79,14 @@ val PixelFontFamily: FontFamily = FontFamily(
 val LocalPixelBreathing = staticCompositionLocalOf { true }
 
 /**
+ * Activa el personaje 3D principal (SceneView/Filament). Por defecto activado
+ * (emulador y móvil); los tests Robolectric lo apagan porque Filament nativo
+ * no corre en JVM: en ese caso se dibuja el muñeco pixel de reserva sin
+ * crear ningún Engine.
+ */
+val LocalUse3DCharacter = staticCompositionLocalOf { true }
+
+/**
  * Tipografía pixel: ningún texto por debajo de 14sp (la fuente pixel
  * pierde legibilidad en tamaños pequeños).
  */

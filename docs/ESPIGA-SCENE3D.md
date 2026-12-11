@@ -40,6 +40,10 @@ El usuario eligió SceneView 3D pidiendo un personaje sencillo, sin ballesta/pic
 
 En el emulador, además, el shader de Filament solo compila con **`-gpu host`** (con SwiftShader/ANGLE aborta por límite de uniformes, 256); en el Pixel real queda por confirmar en la revisión manual.
 
+## Integración en Inicio (tras la espiga)
+
+El usuario aprobó integrar el personaje sencillo en Inicio. La pantalla de espiga se retiró y el personaje principal es ahora el 3D (con fallback pixel en Robolectric vía `LocalUse3DCharacter=false`), animado por eventos: `Idle` en reposo, `Jump_Idle` al completar misión o resucitar, `Hit_A` al perder vida, `Death_A` al llegar a 0 y `Lie_Idle` tumbado. Verificado en el emulador Pixel_9 con GPU host (reposo y tumbado a 0 vidas capturados; el tumbado requirió levantar el modelo en el encuadre porque el cuerpo se extiende en profundidad). Pendiente de confirmar en el Pixel físico: compilación del shader de Filament en su GPU y aspecto/timing definitivos ya con la UI oscura de juego de la pasada de estilo.
+
 ## Veredicto de la espiga
 
 Técnicamente viable: personaje 3D vivo dentro de Compose, sin motor de juego, con assets CC0 y coste cero de licencia. Los riesgos son de acabado (encuadre de cámara, elección/modelo del personaje coherente con personalización de ropa/pelo/mochila bastón de la Fase 5) y de plataforma (GPU del emulador; confirmar en Pixel real). La alternativa Rive (runtime MIT, editor por suscripción solo para quitar el splash al exportar: Cadet 9 $/mes) sigue abierta si se prefiere un personaje 2D con expresiones faciales ricas y personalización por capas; y el vectorial Compose puro queda como fallback sin dependencias.

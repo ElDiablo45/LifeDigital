@@ -57,27 +57,28 @@ import com.dblife.app.domain.ShopCatalog
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.dblife.app.ui.components.PixelBackground
-import com.dblife.app.ui.components.PixelCharacter
 import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.components.PixelProgressBar
+import com.dblife.app.ui.components.Scene3DCharacter
 import com.dblife.app.ui.theme.PixelColors
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Pantalla de Inicio (Fase 1): escena de pueblo/granja con el muñeco
- * (respira, ánimo según vidas y celebra al cobrar), cabecera con corazones,
+ * Pantalla de Inicio (Fase 1): escena de pueblo/granja con el personaje
+ * principal 3D (gesto según evento y vidas; el muñeco pixel queda como
+ * reserva mientras carga y en los tests), cabecera con corazones,
  * monedas, nivel y racha, y misiones del periodo agrupadas por frecuencia.
  */
 @Composable
 fun HomeScreen(
     repository: GameRepository,
     onOpenConfig: () -> Unit = {},
-    onOpenSpike3D: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val player by repository.player.collectAsStateWithLifecycle(
@@ -117,6 +118,45 @@ fun HomeScreen(
     var rewardCoins by remember { mutableStateOf<Int?>(null) }
     var rewardKey by remember { mutableIntStateOf(0) }
 
+    // Personaje principal 3D: gesto transitorio por evento de juego (sin
+    // bucle). Mientras hay uno activo manda sobre el estado base; al cabo de
+    // su duración se vuelve al estado base según las vidas actuales. Cada
+    // evento nuevo incrementa la clave y cancela el retraso anterior, así
+    // que ningún gesto queda pegado si llega otro a mitad.
+    var transientAnimationName by remember { mutableStateOf<String?>(null) }
+    var transientDurationMs by remember { mutableIntStateOf(0) }
+    var transientKey by remember { mutableIntStateOf(0) }
+    var lastSeenLives by remember { mutableStateOf<Int?>(null) }
+
+    fun showTransientAnimation(name: String, durationMs: Int) {
+        transientAnimationName = name
+        transientDurationMs = durationMs
+        transientKey++
+    }
+
+    LaunchedEffect(transientKey) {
+        if (transientAnimationName != null && transientDurationMs > 0) {
+            delay(transientDurationMs.toLong())
+            transientAnimationName = null
+        }
+    }
+
+    // Perder una vida: gesto de daño y, si las vidas llegan a 0, caída. Se
+    // detecta comparando con el último valor visto, así que también salta
+    // cuando la liquidación al abrir Inicio resta la vida. La primera
+    // lectura solo fija la referencia, sin gesto.
+    LaunchedEffect(player.lives) {
+        val previousLives = lastSeenLives
+        if (previousLives != null && player.lives < previousLives) {
+            if (player.lives == 0) {
+                showTransientAnimation("Death_A", 1800)
+            } else {
+                showTransientAnimation("Hit_A", 1200)
+            }
+        }
+        lastSeenLives = player.lives
+    }
+
     // Al abrir Inicio se liquidan los periodos vencidos (idempotente en el
     // repositorio). Los errores se muestran tal cual, sin genérico.
     LaunchedEffect(Unit) {
@@ -139,6 +179,9 @@ fun HomeScreen(
                 errorMessage = null
                 if (outcome.justCompleted || outcome.coinsAwarded > 0) {
                     celebrateKey++
+                    // «Jump_Idle» y no «Cheer»: Cheer trae desplazamiento de
+                    // raíz que aleja al personaje de la cámara.
+                    showTransientAnimation("Jump_Idle", 1600)
                 }
                 if (outcome.coinsAwarded > 0) {
                     rewardCoins = outcome.coinsAwarded
@@ -210,6 +253,7 @@ fun HomeScreen(
                 errorMessage = null
                 if (outcome.justCompleted) {
                     celebrateKey++
+                    showTransientAnimation("Jump_Idle", 1800)
                     infoMessage = "¡Has resucitado con ${GameConfig.reviveLives} vidas!"
                 } else {
                     infoMessage = "Progreso de resurrección actualizado: ${outcome.newQty}."
@@ -225,6 +269,12 @@ fun HomeScreen(
         }
     }
 
+    // Estado base del personaje 3D según las vidas; el gesto transitorio por
+    // evento (si hay uno en curso) tiene prioridad y va sin bucle.
+    val baseCharacterAnimation = if (player.lives == 0) "Lie_Idle" else "Idle"
+    val characterAnimationName = transientAnimationName ?: baseCharacterAnimation
+    val characterAnimationLoop = transientAnimationName == null
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -233,6 +283,8 @@ fun HomeScreen(
         HomeScene(
             player = player,
             celebrateKey = celebrateKey,
+            characterAnimationName = characterAnimationName,
+            characterAnimationLoop = characterAnimationLoop,
             rewardCoins = rewardCoins,
             rewardKey = rewardKey,
             onRewardAnimationFinished = { rewardCoins = null },
@@ -282,23 +334,6 @@ fun HomeScreen(
                 .height(48.dp),
         ) {
             Text(text = "Configuración", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        }
-
-        // Espiga SceneView 3D (evaluación del personaje vivo): pantalla separada.
-        Button(
-            onClick = onOpenSpike3D,
-            shape = RectangleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PixelColors.WoodDark,
-                contentColor = PixelColors.Cream,
-            ),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp)
-                .height(48.dp),
-        ) {
-            Text(text = "Probar personaje 3D", fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
 
         if (errorMessage != null) {
@@ -654,6 +689,8 @@ private fun ResurrectionCard(
 private fun HomeScene(
     player: Player,
     celebrateKey: Int,
+    characterAnimationName: String,
+    characterAnimationLoop: Boolean,
     rewardCoins: Int?,
     rewardKey: Int,
     onRewardAnimationFinished: () -> Unit,
@@ -665,9 +702,15 @@ private fun HomeScene(
 
         PixelBackground(modifier = Modifier.fillMaxSize())
 
-        PixelCharacter(
-            lives = player.lives,
-            celebrateKey = celebrateKey,
+        // Personaje principal 3D en el mismo hueco que ocupaba el muñeco
+        // pixel (centrado abajo). El pixel queda como reserva dentro de
+        // Scene3DCharacter: mientras carga el modelo y en Robolectric, donde
+        // recibe las mismas vidas/celebración de siempre.
+        Scene3DCharacter(
+            animationName = characterAnimationName,
+            animationLoop = characterAnimationLoop,
+            fallbackLives = player.lives,
+            fallbackCelebrateKey = celebrateKey,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .width(112.dp)
