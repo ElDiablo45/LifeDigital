@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.dblife.app.ui.theme.LocalPixelBreathing
+import com.dblife.app.ui.theme.LocalUse3DCharacter
 import com.dblife.app.ui.theme.PixelTheme
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -32,8 +33,9 @@ import java.io.FileOutputStream
  * mismo patrón directo por semántica que Fase 1): abre la shell real,
  * entra en Configuración, añade un reto castigo, vuelve a Inicio, crea una
  * misión enlazada a ese reto, comprueba que la tarjeta de resurrección NO
- * aparece con vidas > 0 y que el Mercado muestra Escudo/Frasco e inventario
- * a 0. Guarda capturas fase2-*.png en build/test-screenshots/.
+ * aparece con vidas > 0 y que el Mercado muestra el Escudo del banner, el
+ * Frasco en la rejilla con precios y el inventario vacío (sin filas a 0).
+ * Guarda capturas fase2-*.png en build/test-screenshots/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -47,7 +49,10 @@ class Fase2AppSmokeTest {
     fun setUp() {
         composeRule.activity.setContent {
             PixelTheme {
-                CompositionLocalProvider(LocalPixelBreathing provides false) {
+                CompositionLocalProvider(
+                    LocalPixelBreathing provides false,
+                    LocalUse3DCharacter provides false,
+                ) {
                     LifeDigitalShell()
                 }
             }
@@ -250,14 +255,29 @@ class Fase2AppSmokeTest {
             allNodes().none { textosDe(it).contains("Misión de resurrección") },
         )
 
-        // Mercado real: Escudo/Frasco con precios e inventario a 0.
+        // Mercado real (rediseño tienda): Escudo en el banner destacado sin
+        // scroll, Frasco en la rejilla con precios y límites, e inventario
+        // vacío porque sus filas solo aparecen con stock > 0.
         assertTrue("click en Mercado", clickPorTexto("Mercado"))
-        esperar({ existeTexto("Escudo") }, "que el Mercado muestre «Escudo»")
-        assertTrue("debe verse «Frasco de vida»", existeTexto("Frasco de vida"))
+        esperar({ existeTexto("Escudo") }, "que el Mercado muestre «Escudo» en el banner")
+        assertTrue("debe verse la cinta «Tienda del pueblo»", existeTexto("Tienda del pueblo"))
+        assertTrue("debe verse «Frasco de vida» en la rejilla", existeTexto("Frasco de vida"))
         assertTrue("precio del escudo visible", existeTexto("40 monedas"))
         assertTrue("precio del frasco visible", existeTexto("60 monedas"))
-        assertTrue("inventario: escudos a 0", existeTexto("Escudo: 0"))
-        assertTrue("inventario: frascos a 0", existeTexto("Frasco de vida: 0"))
+        assertTrue("insignia de límite semanal visible", existeTexto("2/semana"))
+        assertTrue("debe verse la sección «Inventario»", existeTexto("Inventario"))
+        assertTrue(
+            "sin stock no hay fila de escudos",
+            allNodes().none { textosDe(it).contains("Escudo: 0") },
+        )
+        assertTrue(
+            "sin stock no hay fila de frascos",
+            allNodes().none { textosDe(it).contains("Frasco de vida: 0") },
+        )
+        assertTrue(
+            "el inventario vacío lo explica",
+            existeTexto("Todavía no tienes objetos en el inventario."),
+        )
         captura("fase2-5-mercado")
 
         val fallo = allNodes().flatMap { textosDe(it) }.distinct()

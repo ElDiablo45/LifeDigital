@@ -72,6 +72,8 @@ data class PendingPunishment(
     val sourcePeriodKey: String,
     val deadlineEndExclusive: LocalDate,
     val status: PunishmentStatus,
+    /** Botas ligeras usadas: el reto quedó reducido a la mitad (se cumple igual). */
+    val reduced: Boolean = false,
 )
 
 /** Misión de resurrección: solo avanza con 0 vidas; al completarla revive con 3. */
@@ -92,35 +94,178 @@ data class InventoryItem(
     val quantity: Int,
 )
 
-/** Objeto comprable del mercado (precios desde [GameConfig]). */
+/**
+ * Objeto comprable del mercado. [weeklyLimit] es el máximo de compras por
+ * semana ISO; escudo y frasco conservan su precio de [GameConfig] y el resto
+ * de precios/límites los fija esta tabla del rediseño del Mercado.
+ */
 data class ShopItem(
     val key: String,
     val title: String,
     val description: String,
     val priceCoins: Int,
+    val weeklyLimit: Int,
+    val iconKey: String,
 )
 
-/** Catálogo del mercado de la Fase 2: escudo y frasco de vida. */
+/**
+ * Estado de los efectos de objetos del mercado (fila singleton en Room).
+ * [xpBoostUntilEpochMs] es el fin del café (sin efecto una vez pasado);
+ * [campingRestEpochDay] y [seedPlantedEpochDay] son días epoch.
+ */
+data class PlayerEffects(
+    val xpBoostUntilEpochMs: Long? = null,
+    val umbrellaArmed: Boolean = false,
+    val campingRestEpochDay: Long? = null,
+    val seedPlantedEpochDay: Long? = null,
+    val seedPerfectDays: Int = 0,
+)
+
+/** Catálogo del mercado: los 9 objetos del rediseño, en este orden. */
 object ShopCatalog {
+    const val DICE: String = "dice"
+    const val HOURGLASS: String = "hourglass"
+    const val COFFEE: String = "coffee"
+    const val LIGHT_BOOTS: String = "light_boots"
+    const val MYSTERY_SEED: String = "mystery_seed"
     const val SHIELD: String = "shield"
+    const val STREAK_UMBRELLA: String = "streak_umbrella"
     const val LIFE_FLASK: String = "life_flask"
+    const val CAMPING_DAY: String = "camping_day"
+
+    /** Adorno que da la semilla al florecer. Sin uso y no comprable. */
+    const val FLOWER_POT: String = "flower_pot"
 
     val items: List<ShopItem> = listOf(
+        ShopItem(
+            key = DICE,
+            title = "Dado del destino",
+            description = "Cambia un castigo pendiente por otro al azar de tu lista.",
+            priceCoins = 15,
+            weeklyLimit = 2,
+            iconKey = DICE,
+        ),
+        ShopItem(
+            key = HOURGLASS,
+            title = "Reloj de arena",
+            description = "Añade 24 horas al plazo de un castigo pendiente.",
+            priceCoins = 20,
+            weeklyLimit = 2,
+            iconKey = HOURGLASS,
+        ),
+        ShopItem(
+            key = COFFEE,
+            title = "Café del granjero",
+            description = "Doble de experiencia hasta el fin del día de activación.",
+            priceCoins = 25,
+            weeklyLimit = 2,
+            iconKey = COFFEE,
+        ),
+        ShopItem(
+            key = LIGHT_BOOTS,
+            title = "Botas ligeras",
+            description = "Reduce un castigo a la mitad: se marca reducido.",
+            priceCoins = 25,
+            weeklyLimit = 2,
+            iconKey = LIGHT_BOOTS,
+        ),
+        ShopItem(
+            key = MYSTERY_SEED,
+            title = "Semilla misteriosa",
+            description = "Plántala y consigue una maceta tras 3 días perfectos seguidos.",
+            priceCoins = 35,
+            weeklyLimit = 1,
+            iconKey = MYSTERY_SEED,
+        ),
         ShopItem(
             key = SHIELD,
             title = "Escudo",
             description = "Anula un castigo pendiente al usarlo.",
             priceCoins = GameConfig.shieldPriceCoins,
+            weeklyLimit = 2,
+            iconKey = SHIELD,
+        ),
+        ShopItem(
+            key = STREAK_UMBRELLA,
+            title = "Paraguas de racha",
+            description = "El próximo día no perfecto no romperá tu racha.",
+            priceCoins = 50,
+            weeklyLimit = 1,
+            iconKey = STREAK_UMBRELLA,
         ),
         ShopItem(
             key = LIFE_FLASK,
             title = "Frasco de vida",
             description = "Recupera 1 vida o anula un castigo, a elegir al usarlo.",
             priceCoins = GameConfig.lifeFlaskPriceCoins,
+            weeklyLimit = 2,
+            iconKey = LIFE_FLASK,
+        ),
+        ShopItem(
+            key = CAMPING_DAY,
+            title = "Día de acampada",
+            description = "Reserva mañana de descanso: sin castigos ese día y la racha se conserva.",
+            priceCoins = 80,
+            weeklyLimit = 1,
+            iconKey = CAMPING_DAY,
         ),
     )
 
     fun item(key: String): ShopItem? = items.firstOrNull { it.key == key }
+}
+
+/** Límite de compra de un capricho del mercado negro: 1 por semana ISO o 1 por mes. */
+enum class BlackLimitType {
+    WEEKLY,
+    MONTHLY,
+}
+
+/**
+ * Capricho configurable del mercado negro (Fase 3). El precio lo fija el
+ * usuario por capricho (la economía sigue apartada: no vive en [GameConfig]).
+ * El límite propio es siempre 1 en el periodo de su [limitType].
+ */
+data class BlackItemDef(
+    val id: Long,
+    val name: String,
+    val iconKey: String,
+    val priceCoins: Int,
+    val limitType: BlackLimitType,
+)
+
+/**
+ * Oferta del día del mercado negro: foto del capricho al generarla (nombre,
+ * icono, precio y tipo de límite), única por fecha (`UNIQUE(dateKey)` en
+ * Room). No cambia en todo el día aunque cambie la configuración: la compra
+ * se rige por esta foto, no por el capricho actual.
+ */
+data class BlackOffer(
+    val id: Long,
+    val dateKey: String,
+    val blackItemId: Long,
+    val itemName: String,
+    val iconKey: String,
+    val priceCoins: Int,
+    val limitType: BlackLimitType,
+)
+
+/**
+ * Vale de una compra del mercado negro. Pendiente hasta marcarlo disfrutado;
+ * los vales no caducan y se marcan disfrutados una sola vez. [offerId] enlaza
+ * con la oferta comprada (p. ej. para saber si la oferta de hoy ya se compró).
+ */
+data class BlackCoupon(
+    val id: Long,
+    val offerId: Long,
+    val blackItemId: Long,
+    val itemName: String,
+    val iconKey: String,
+    val priceCoins: Int,
+    val purchasedAtEpochMs: Long,
+    val enjoyedAtEpochMs: Long?,
+) {
+    val pending: Boolean
+        get() = enjoyedAtEpochMs == null
 }
 
 /** Cuándo se aplica un cambio de configuración. */
@@ -165,4 +310,6 @@ data class CompletionOutcome(
     val newQty: Int,
     val justCompleted: Boolean,
     val coinsAwarded: Int,
+    /** XP sumado en esta llamada (0 si no se acaba de completar). */
+    val xpAwarded: Int = 0,
 )

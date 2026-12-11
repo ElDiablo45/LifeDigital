@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dbLife — estilo juego móvil con personaje animado</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, Roboto, sans-serif; background: #0d1117; color: #eef2f6; padding: 26px 18px 44px; }
+  header { max-width: 1180px; margin: 0 auto 22px; }
+  h1 { font-size: 27px; font-weight: 800; }
+  header p { color: #9fb0c0; margin-top: 8px; font-size: 15px; line-height: 1.55; max-width: 820px; }
+  .grid { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px; align-items: start; }
+  .concept h2 { font-size: 18px; margin: 12px 2px 3px; }
+  .concept .tag { color: #93a8bd; font-size: 13px; line-height: 1.5; margin-bottom: 12px; }
+  .phone { width: 100%; max-width: 350px; margin: 0 auto; aspect-ratio: 350 / 760; border-radius: 42px; padding: 9px; background: #05070a; box-shadow: 0 24px 60px rgba(0,0,0,.6), inset 0 0 0 2px #262d36; }
+  .screen { border-radius: 35px; overflow: hidden; height: 100%; display: flex; flex-direction: column; background: radial-gradient(120% 55% at 50% 18%, #2c3542 0%, #171d26 45%, #10161c 100%); }
+  .statusbar { display: flex; justify-content: space-between; padding: 10px 18px 2px; font-size: 12px; font-weight: 700; color: #dfe7ee; }
+  .content { padding: 10px 16px 10px; flex: 1; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; background: rgba(16,20,27,.72); border: 1px solid #3a434f; border-radius: 12px; padding: 6px 10px; font-size: 13px; font-weight: 700; color: #fff; }
+  .pill svg { width: 16px; height: 16px; }
+  .xpRow { display: flex; align-items: center; gap: 10px; margin-top: 9px; font-size: 12px; font-weight: 800; color: #cfe3ff; }
+  .xpBar { flex: 1; height: 9px; border-radius: 99px; background: #2c333e; overflow: hidden; }
+  .xpBar i { display: block; height: 100%; width: 64%; border-radius: 99px; background: linear-gradient(90deg, #59d7e8, #ffd23f); }
+  .stage { position: relative; margin-top: 12px; height: 208px; display: flex; align-items: flex-end; justify-content: center; }
+  .glow { position: absolute; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(255,190,70,.34) 0%, rgba(255,190,70,.10) 45%, transparent 70%); top: -14px; left: 50%; transform: translateX(-50%); }
+  .stage svg.chibi { position: relative; width: 190px; height: 208px; filter: drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
+  .stage img.render { position: relative; width: 250px; height: 208px; object-fit: cover; object-position: 24% 12%; transform: scale(1.85); transform-origin: 24% 12%; border-radius: 22px; -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+  .plus10 { position: absolute; right: 26px; top: 44px; color: #ffd23f; font-weight: 900; font-size: 26px; text-shadow: 0 2px 10px rgba(255,180,0,.55); transform: rotate(6deg); }
+  .plus10 small { display: block; font-size: 12px; text-align: center; color: #ffe9a8; }
+  .kicker { font-size: 11.5px; letter-spacing: .08em; color: #8fa3b8; font-weight: 700; margin-top: 14px; text-transform: uppercase; }
+  .sectTitle { display: flex; align-items: center; gap: 10px; margin-top: 3px; }
+  .sectTitle b { font-size: 21px; }
+  .sectTitle button { margin-left: auto; background: #232b36; color: #e8eef4; border: 1px solid #3d4756; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 650; }
+  .card { margin-top: 14px; background: linear-gradient(180deg, #1d2733, #18212b); border: 1px solid #33404f; border-radius: 18px; padding: 20px 18px; text-align: center; }
+  .card h3 { font-size: 16px; letter-spacing: .02em; margin-top: 10px; }
+  .card p { color: #9db0c2; font-size: 13.5px; line-height: 1.5; margin-top: 7px; }
+  .cta { margin-top: 16px; display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(180deg, #3fc1c9, #1f9aa8); color: #fff; border: 0; border-radius: 12px; padding: 12px 20px; font: inherit; font-size: 14.5px; font-weight: 750; box-shadow: 0 4px 16px rgba(31,154,168,.4); }
+  .mission { margin-top: 14px; background: linear-gradient(180deg, #16241f, #14201b); border: 1.5px solid #2e7d5b; border-radius: 18px; padding: 16px; }
+  .mission .top { display: flex; align-items: center; gap: 12px; }
+  .micon { width: 46px; height: 46px; border-radius: 13px; background: #1d2c35; border: 1px solid #355264; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .mission .name { font-size: 16.5px; font-weight: 750; }
+  .mission .meta { color: #93b8a4; font-size: 12.5px; margin-top: 2px; }
+  .chipOk { margin-left: auto; background: #123528; color: #4ade80; border: 1px solid #2e7d5b; font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 8px; }
+  .bar { height: 9px; border-radius: 99px; background: #26313a; margin-top: 13px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffb020, #ffd23f); border-radius: 99px; }
+  .okBox { margin-top: 12px; background: rgba(34,197,94,.14); border: 1px solid rgba(74,222,128,.35); color: #a7e8bd; border-radius: 12px; padding: 10px 12px; font-size: 13px; text-align: left; }
+  .mActions { display: flex; gap: 10px; margin-top: 12px; }
+  .goldBtn { background: linear-gradient(180deg, #ffd23f, #f5a623); color: #3a2500; border: 0; border-radius: 11px; padding: 11px 16px; font: inherit; font-weight: 800; font-size: 13.5px; }
+  .offBtn { flex: 1; background: #232b36; color: #5f7082; border: 1px solid #33404f; border-radius: 11px; padding: 11px 16px; font: inherit; font-weight: 650; font-size: 13.5px; }
+  .nav { display: flex; background: rgba(10,14,19,.92); border-top: 1px solid #232b36; padding: 9px 8px 17px; }
+  .navItem { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 650; color: #7d8fa3; }
+  .navItem svg { width: 22px; height: 22px; }
+  .navItem.active { color: #ffd23f; }
+
+  .states { max-width: 1180px; margin: 40px auto 0; }
+  .states h2 { font-size: 20px; margin-bottom: 6px; }
+  .states p { color: #9fb0c0; font-size: 14px; line-height: 1.55; max-width: 820px; }
+  .stateGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-top: 18px; }
+  .stateCard { background: #161c24; border: 1px solid #28323f; border-radius: 18px; padding: 16px 14px; text-align: center; }
+  .stateCard svg { width: 74px; height: 74px; }
+  .stateCard b { display: block; font-size: 14.5px; margin-top: 8px; }
+  .stateCard span { display: block; color: #93a8bd; font-size: 12.5px; line-height: 1.45; margin-top: 4px; }
+  .verdict { max-width: 1180px; margin: 26px auto 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .vcard { border-radius: 18px; padding: 18px; line-height: 1.55; font-size: 14px; }
+  .vcard b { display: block; font-size: 16px; margin-bottom: 6px; }
+  .vgood { background: #12241c; border: 1px solid #245c42; color: #c9e8d8; }
+  .vbad { background: #1d2027; border: 1px solid #39404d; color: #c3cad4; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 20.8S3.7 15.4 2.2 10.6C1 6.9 3.3 4 6.4 4c1.9 0 3.6 1 4.6 2.6l1 1.5 1-1.5c1-1.6 2.7-2.6 4.6-2.6 3.1 0 5.4 2.9 4.2 6.6C20.3 15.4 12 20.8 12 20.8z" transform="scale(.92) translate(1 1)"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffd23f" stroke="#b8860b" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#b8860b" stroke-width="1.6"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path fill="#ff7a1a" d="M12 2s1 3.2-1.2 5.3C9.3 8.7 8 9.9 8 12a4.5 4.5 0 0 0 9 0c0-1.2-.5-2.3-1.3-3.2-.3 1-.9 1.7-1.8 2.1.3-2.9-.6-6.4-1.9-8.9zM5 21a7 7 0 0 1 7-7h4a5 5 0 0 1 3 9.4A10 10 0 0 1 5 21z" transform="scale(.9) translate(1.2 1)"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3.5 10.5V20a1 1 0 0 0 1 1H10v-6h4v6h5.5a1 1 0 0 0 1-1v-9.5z"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h16l-1.2 5H5.2zm-1 7h18v2H3zm2 4h14v6H5z" transform="scale(.92) translate(1 1)"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path fill="currentColor" d="M6 8h12l1 12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20zm6-5a4 4 0 0 1 4 4h-2a2 2 0 1 0-4 0H8a4 4 0 0 1 4-4z" transform="scale(.92) translate(1 .6)"/></symbol>
+
+    <!-- Personaje vectorial chibi TIEMPO LIBRE (saluda, bastón) -->
+    <symbol id="chibi-idle" viewBox="0 0 200 225">
+      <ellipse cx="100" cy="212" rx="58" ry="9" fill="#000" opacity=".38"/>
+      <line x1="40" y1="58" x2="54" y2="196" stroke="#8b5a2b" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="40" cy="55" r="8" fill="#a9713d"/>
+      <path d="M76 148h20v34l-5 14H78l-5-14z" fill="#7a4a21"/>
+      <path d="M104 148h20l5 34-5 14h-13l-5-14z" fill="#8a5627"/>
+      <path d="M70 196h26v10H66zM104 196h26v10h-30z" fill="#5d3a1a"/>
+      <path d="M62 92Q100 80 138 92l7 58q-45 13-90 0z" fill="#2a9d8f"/>
+      <rect x="58" y="130" width="84" height="13" rx="4" fill="#8b5a2b"/>
+      <rect x="92" y="132" width="16" height="10" rx="2" fill="#f7c948"/>
+      <path d="M66 96L132 140" stroke="#8b5a2b" stroke-width="9" stroke-linecap="round"/>
+      <path d="M64 100q-16 12-14 32" stroke="#f2c49b" stroke-width="13" fill="none" stroke-linecap="round"/>
+      <circle cx="50" cy="136" r="10" fill="#f2c49b"/>
+      <path d="M136 102q18-20 26-30" stroke="#f2c49b" stroke-width="13" fill="none" stroke-linecap="round"/>
+      <circle cx="166" cy="66" r="11" fill="#f2c49b"/>
+      <circle cx="63" cy="56" r="9" fill="#f2c49b"/><circle cx="137" cy="56" r="9" fill="#f2c49b"/>
+      <circle cx="100" cy="56" r="40" fill="#f6c79b"/>
+      <path d="M60 58C57 22 76 10 100 10c24 0 43 12 40 48l-9-16-7 14-9-16-10 15-11-16-10 15-8-15-7 14z" fill="#6b4423"/>
+      <path d="M92 12q8-10 18-6-4 8-14 10z" fill="#7d4f27"/>
+      <ellipse cx="84" cy="62" rx="5.5" ry="8.5" fill="#26221e"/><ellipse cx="116" cy="62" rx="5.5" ry="8.5" fill="#26221e"/>
+      <circle cx="86" cy="59" r="2" fill="#fff"/><circle cx="118" cy="59" r="2" fill="#fff"/>
+      <path d="M76 50q8-5 15-2M109 48q8-3 15 2" stroke="#5d3a1a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="72" cy="74" rx="7" ry="4.5" fill="#f2a08c" opacity=".7"/><ellipse cx="128" cy="74" rx="7" ry="4.5" fill="#f2a08c" opacity=".7"/>
+      <path d="M89 76q11 9 22 0" stroke="#7a3b22" stroke-width="4" fill="none" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Personaje vectorial CELEBRANDO (salto, moneda, ojos felices) -->
+    <symbol id="chibi-celebrate" viewBox="0 0 200 225">
+      <ellipse cx="100" cy="214" rx="52" ry="8" fill="#000" opacity=".35"/>
+      <path d="M78 150h19l-4 30-6 13h-13l-4-13z" fill="#7a4a21" transform="rotate(-14 86 160)"/>
+      <path d="M105 150h19l10 26-2 14h-13l-9-16z" fill="#8a5627" transform="rotate(16 116 160)"/>
+      <path d="M62 196h28l4 10H58zM112 192h28l-2 12h-28z" fill="#5d3a1a"/>
+      <path d="M62 92Q100 80 138 92l7 58q-45 13-90 0z" fill="#2a9d8f"/>
+      <rect x="58" y="130" width="84" height="13" rx="4" fill="#8b5a2b"/>
+      <rect x="92" y="132" width="16" height="10" rx="2" fill="#f7c948"/>
+      <path d="M66 96L132 140" stroke="#8b5a2b" stroke-width="9" stroke-linecap="round"/>
+      <path d="M64 102q-20-8-26-26" stroke="#f2c49b" stroke-width="13" fill="none" stroke-linecap="round"/>
+      <circle cx="38" cy="72" r="10" fill="#f2c49b"/>
+      <path d="M136 102q16-22 24-34" stroke="#f2c49b" stroke-width="13" fill="none" stroke-linecap="round"/>
+      <circle cx="164" cy="62" r="11" fill="#f2c49b"/>
+      <circle cx="61" cy="58" r="10" fill="#ffd23f" stroke="#b8860b" stroke-width="3"/>
+      <path d="M26 34l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#ffd23f"/>
+      <path d="M168 110l2 7 7 2-7 2-2 7-2-7-7-2 7-2z" fill="#ffd23f"/>
+      <circle cx="63" cy="56" r="9" fill="#f2c49b"/><circle cx="137" cy="56" r="9" fill="#f2c49b"/>
+      <circle cx="100" cy="56" r="40" fill="#f6c79b"/>
+      <path d="M60 58C57 22 76 10 100 10c24 0 43 12 40 48l-9-16-7 14-9-16-10 15-11-16-10 15-8-15-7 14z" fill="#6b4423"/>
+      <path d="M78 62q6-7 13 0M109 62q6-7 13 0" stroke="#26221e" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <ellipse cx="72" cy="73" rx="8" ry="5" fill="#f2a08c" opacity=".8"/><ellipse cx="128" cy="73" rx="8" ry="5" fill="#f2a08c" opacity=".8"/>
+      <path d="M86 73q14 14 28 0-3 12-14 12t-14-12z" fill="#7a3b22"/>
+      <path d="M93 80q7 5 14 0-2 6-7 6t-7-6z" fill="#f28b82"/>
+    </symbol>
+
+    <!-- Caras para la tira de estados -->
+    <symbol id="face-happy" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="42" fill="#f6c79b"/>
+      <path d="M14 44C16 18 32 8 50 8s34 10 36 36l-8-12-5 10-8-12-9 11-8-11-7 11-6-10z" fill="#6b4423"/>
+      <path d="M28 52q7-8 14 0M58 52q7-8 14 0" stroke="#26221e" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M36 64q14 12 28 0" stroke="#7a3b22" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="28" cy="64" rx="7" ry="4.5" fill="#f2a08c" opacity=".8"/><ellipse cx="72" cy="64" rx="7" ry="4.5" fill="#f2a08c" opacity=".8"/>
+    </symbol>
+    <symbol id="face-worried" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="42" fill="#f6c79b"/>
+      <path d="M14 44C16 18 32 8 50 8s34 10 36 36l-8-12-5 10-8-12-9 11-8-11-7 11-6-10z" fill="#6b4423"/>
+      <path d="M26 44l16 6M74 44L58 50" stroke="#5d3a1a" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="36" cy="58" r="5" fill="#26221e"/><circle cx="64" cy="58" r="5" fill="#26221e"/>
+      <path d="M38 78q12-7 24 0" stroke="#7a3b22" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M82 38q6 8 0 13-6-5 0-13z" fill="#7dd3e8"/>
+    </symbol>
+    <symbol id="face-hurt" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="42" fill="#f2b79d"/>
+      <path d="M14 44C16 18 32 8 50 8s34 10 36 36l-8-12-5 10-8-12-9 11-8-11-7 11-6-10z" fill="#6b4423"/>
+      <path d="M28 56l12-10M40 46l-12 10M60 56l12-10M72 46l-12 10" stroke="#26221e" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M38 76q12 8 24 0" stroke="#7a3b22" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M20 34l5-6M80 34l-5-6" stroke="#ffd23f" stroke-width="4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="face-fallen" viewBox="0 0 100 100">
+      <circle cx="50" cy="54" r="40" fill="#eec39e"/>
+      <path d="M16 48C18 24 33 14 50 14s32 10 34 34l-8-11-5 10-8-12-9 11-8-11-7 10-6-9z" fill="#6b4423"/>
+      <path d="M28 58l13-9M41 49l-13 9M59 58l13-9M72 49l-13 9" stroke="#26221e" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="50" cy="76" r="6" fill="#7a3b22"/>
+      <text x="74" y="30" font-size="17" font-weight="800" fill="#9fd8e8" font-family="Segoe UI,sans-serif">z</text>
+      <text x="83" y="20" font-size="13" font-weight="800" fill="#9fd8e8" font-family="Segoe UI,sans-serif">z</text>
+    </symbol>
+  </defs>
+</svg>
+
+<header>
+  <h1>Estilo juego móvil: personaje que actúa según lo que pasa</h1>
+  <p>La misma pantalla de tu imagen de referencia, recreada de dos maneras posibles en Compose. A la izquierda, personaje <b>vectorial animado por capas</b> (este sí puede respirar, parpadear, saltar, poner caras y cambiar de ropa). A la derecha, personaje ilustrado <b>tipo render</b> como el de tu imagen. Debajo, la tira de estados que tendría el personaje animado.</p>
+</header>
+
+<div class="grid">
+
+  <section class="concept">
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>11:45</span><span>5G ▂▄▆</span></div>
+        <div class="content">
+          <div class="row">
+            <span class="pill"><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg></span>
+            <span class="spacer"></span>
+            <span class="pill"><svg style="color:#ff8a3d"><use href="#i-flame"/></svg>9 d</span>
+            <span class="pill"><svg><use href="#i-coin"/></svg>128</span>
+          </div>
+          <div class="xpRow"><span>NIVEL 4</span><div class="xpBar"><i></i></div><span>320 / 500 XP</span></div>
+
+          <div class="stage"><div class="glow"></div><svg class="chibi" viewBox="0 0 200 225"><use href="#chibi-idle"/></svg></div>
+
+          <div class="kicker">Diario del pueblo</div>
+          <div class="sectTitle"><b>Tus misiones</b><button>+ Nueva misión</button></div>
+
+          <div class="card">
+            <svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7dd3e8" d="M5 3h11l3 4v14H5z" opacity=".9"/><path fill="#bfe9f5" d="M16 3l3 4h-3z"/><path stroke="#2b6a7a" stroke-width="1.4" d="M8 9h8M8 13h8M8 17h5"/></svg>
+            <h3>TODAVÍA NO TIENES MISIONES</h3>
+            <p>Crea tu primera misión y empieza a ganar monedas para el pueblo.</p>
+            <button class="cta">+ Crear mi primera misión</button>
+          </div>
+        </div>
+        <nav class="nav">
+          <div class="navItem active"><svg><use href="#i-home"/></svg>Inicio</div>
+          <div class="navItem"><svg><use href="#i-store"/></svg>Mercado</div>
+          <div class="navItem"><svg><use href="#i-bag"/></svg>Mercado negro</div>
+        </nav>
+      </div>
+    </div>
+    <h2>A · Vectorial animado (estilo de tu imagen, dibujado por capas)</h2>
+    <div class="tag">El personaje se construye en Compose por capas (pelo, cara, ropa, accesorios) y se anima el código: respiración, parpadeo, saltos, caras y poses por evento. La ropa y el pelo se pueden recolorear al comprarlos.</div>
+  </section>
+
+  <section class="concept">
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>11:45</span><span>5G ▂▄▆</span></div>
+        <div class="content">
+          <div class="row">
+            <span class="pill"><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg></span>
+            <span class="spacer"></span>
+            <span class="pill"><svg style="color:#ff8a3d"><use href="#i-flame"/></svg>9 d</span>
+            <span class="pill"><svg><use href="#i-coin"/></svg>138</span>
+          </div>
+          <div class="xpRow"><span>NIVEL 4</span><div class="xpBar"><i style="width:72%"></i></div><span>360 / 500 XP</span></div>
+
+          <div class="stage">
+            <div class="glow"></div>
+            <svg class="chibi" viewBox="0 0 200 225" style="transform: translateY(-8px) rotate(-2deg)"><use href="#chibi-celebrate"/></svg>
+            <div class="plus10">+10<small>Monedas</small></div>
+          </div>
+
+          <div class="kicker">Diario del pueblo</div>
+          <div class="sectTitle"><b>Tus misiones</b><button>+ Nueva misión</button></div>
+
+          <div class="mission">
+            <div class="top">
+              <div class="micon"><svg width="26" height="26" viewBox="0 0 24 24"><path fill="#7dd3e8" d="M12 3c3 4.5 6 8 6 11a6 6 0 1 1-12 0c0-3 3-6.5 6-11z"/></svg></div>
+              <div><div class="name">Prueba beber agua</div><div class="meta">Completada: 1 de 1</div></div>
+              <span class="chipOk">✓ HECHA</span>
+            </div>
+            <div class="bar"><i></i></div>
+            <div class="okBox">✓ Ya has cobrado la recompensa de este periodo.</div>
+            <div class="mActions"><button class="goldBtn">◎ +1</button><button class="offBtn">Completar</button></div>
+          </div>
+        </div>
+        <nav class="nav">
+          <div class="navItem active"><svg><use href="#i-home"/></svg>Inicio</div>
+          <div class="navItem"><svg><use href="#i-store"/></svg>Mercado</div>
+          <div class="navItem"><svg><use href="#i-bag"/></svg>Mercado negro</div>
+        </nav>
+      </div>
+    </div>
+    <h2>A · El mismo personaje celebrando (completar una misión)</h2>
+    <div class="tag">Al cobrar: salto con los brazos arriba, ojos felices cerrados, moneda brillando en la mano y lluvia de destellos hacia el contador. Todo con animaciones de Compose (springs), sin vídeos.</div>
+  </section>
+
+  <section class="concept">
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>11:45</span><span>5G ▂▄▆</span></div>
+        <div class="content">
+          <div class="row">
+            <span class="pill"><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg><svg style="color:#ff5a4e"><use href="#i-heart"/></svg></span>
+            <span class="spacer"></span>
+            <span class="pill"><svg style="color:#ff8a3d"><use href="#i-flame"/></svg>9 d</span>
+            <span class="pill"><svg><use href="#i-coin"/></svg>128</span>
+          </div>
+          <div class="xpRow"><span>NIVEL 4</span><div class="xpBar"><i></i></div><span>320 / 500 XP</span></div>
+
+          <div class="stage">
+            <div class="glow"></div>
+            <img class="render" src="C:\Users\mdavi\.t3\userdata\attachments\6fd146f5-dd68-48b5-83b6-fba20d918385-41ad1ce9-38cd-46d3-9fbd-191c1b39fb92.png" alt="Referencia visual del usuario: personaje chibi tipo render 3D en UI oscura de juego">
+          </div>
+
+          <div class="kicker">Diario del pueblo</div>
+          <div class="sectTitle"><b>Tus misiones</b><button>+ Nueva misión</button></div>
+
+          <div class="card">
+            <svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7dd3e8" d="M5 3h11l3 4v14H5z" opacity=".9"/><path fill="#bfe9f5" d="M16 3l3 4h-3z"/><path stroke="#2b6a7a" stroke-width="1.4" d="M8 9h8M8 13h8M8 17h5"/></svg>
+            <h3>TODAVÍA NO TIENES MISIONES</h3>
+            <p>Crea tu primera misión y empieza a ganar monedas para el pueblo.</p>
+            <button class="cta">+ Crear mi primera misión</button>
+          </div>
+        </div>
+        <nav class="nav">
+          <div class="navItem active"><svg><use href="#i-home"/></svg>Inicio</div>
+          <div class="navItem"><svg><use href="#i-store"/></svg>Mercado</div>
+          <div class="navItem"><svg><use href="#i-bag"/></svg>Mercado negro</div>
+        </nav>
+      </div>
+    </div>
+    <h2>B · Ilustración tipo render (como tu imagen de referencia)</h2>
+    <div class="tag">Personaje dibujado/renderizado en imágenes por pose. Queda precioso en reposo, pero cada gesto necesita una imagen nueva y no puede cambiar de ropa ni de pelo por capas.</div>
+  </section>
+</div>
+
+<section class="states">
+  <h2>Qué haría el personaje animado (opción A) según lo que pase en el juego</h2>
+  <p>Con el personaje por capas, cada estado del juego dispara una animación y una cara, sin motor de juego: solo Compose (Canvas + springs). Sería el corazón visual de la pantalla de Inicio.</p>
+  <div class="stateGrid">
+    <div class="stateCard"><svg viewBox="0 0 100 100"><use href="#face-happy"/></svg><b>Respirando y parpadeando</b><span>Reposo: sube y baja suave, parpadea y de vez en cuando mira a los lados.</span></div>
+    <div class="stateCard"><svg viewBox="0 0 100 100"><use href="#face-happy"/></svg><b>Completas una misión</b><span>Salto con brazos arriba, ojos felices y moneda en la mano hacia el contador.</span></div>
+    <div class="stateCard"><svg viewBox="0 0 100 100"><use href="#face-worried"/></svg><b>Progreso parcial / castigo cerca</b><span>Cejas preocupadas, boca recta y gota de sudor si el plazo está por vencer.</span></div>
+    <div class="stateCard"><svg viewBox="0 0 100 100"><use href="#face-hurt"/></svg><b>Recibes daño (−1 vida)</b><span>Sacudida, cara de golpe con estrellitas y los corazones caen uno a uno.</span></div>
+    <div class="stateCard"><svg viewBox="0 0 100 100"><use href="#face-fallen"/></svg><b>Te quedas a 0 vidas</b><span>Caído con ojos X y «z z z»; los mercados se ven cerrados en el escenario.</span></div>
+    <div class="stateCard"><svg viewBox="0 0 100 100"><use href="#face-happy"/></svg><b>Resucitas / compras un capricho</b><span>Salto con giro y brillo al revivir; ojos enamorados al disfrutar el capricho.</span></div>
+  </div>
+</section>
+
+<section class="verdict">
+  <div class="vcard vgood"><b>Recomendado: A · Vectorial animado + UI oscura de juego</b>Se implementa en Compose sin assets externos, pesa poco, se ve nítido en cualquier densidad y la personalización (pelo, ropa, accesorios) son capas recoloreables. Es el estilo de los juegos móviles modernos dibujados, con la UI oscura premium de tu referencia.</div>
+  <div class="vcard vbad"><b>B · Render por pose: bonito pero rígido</b>Cada gesto (celebrar, caer, comer…) sería una imagen distinta que habría que generar manteniendo la coherencia del mismo personaje; al cambiar de ropa ya no encaja. Vale para splash/marketing, no como personaje vivo del juego.</div>
+</section>
+
+</body>
+</html>

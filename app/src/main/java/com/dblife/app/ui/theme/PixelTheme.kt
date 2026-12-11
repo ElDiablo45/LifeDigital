@@ -1,19 +1,26 @@
 package com.dblife.app.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dblife.app.R
 
-/** Paleta cálida de pueblo/granja (original, creada para dbLife). */
+/**
+ * Paleta cálida de pueblo/granja y de tienda móvil (arte original para dbLife).
+ *
+ * Los nombres `Pixel*` se conservan como compatibilidad de imports: la UI ya
+ * no dibuja píxeles ni usa la fuente pixel; el acabado es el de una tienda de
+ * juego móvil (morado vibrante, dorado, verde y tarjetas claras).
+ */
 object PixelColors {
     val SkyTop = Color(0xFF7EC8E3)
     val SkyMid = Color(0xFFA8DCF0)
@@ -44,7 +51,7 @@ object PixelColors {
     val Ink = Color(0xFF3E2723)
     val HeartRed = Color(0xFFE63946)
     val HeartDark = Color(0xFFB91E2E)
-    val HeartEmpty = Color(0xFF9C7A63)
+    val HeartEmpty = Color(0xFFD8C7C0)
     val CoinGold = Color(0xFFFFC93C)
     val CoinLight = Color(0xFFFFEC8B)
     val CoinDark = Color(0xFFB8860B)
@@ -63,26 +70,114 @@ object PixelColors {
     val ErrorRed = Color(0xFFB91E2E)
     val DisabledBg = Color(0xFFCFC4B0)
     val DisabledInk = Color(0xFF7A6A58)
+
+    // Lenguaje de tienda móvil (fondo morado, píldoras, dorado y verde).
+    val ShopPurpleTop = Color(0xFF6C2BD9)
+    val ShopPurpleBottom = Color(0xFF4C1D95)
+    val ShopPurpleDark = Color(0xFF2A0E5C)
+    val ShopPurpleDeep = Color(0xFF1B0738)
+    val ShopGold = Color(0xFFF6C445)
+    val ShopGoldDark = Color(0xFFB8860B)
+    val ShopGreenTop = Color(0xFF7ED957)
+    val ShopGreenBottom = Color(0xFF3FA34D)
+    val SoftLavenderBg = Color(0xFFF2EFFF)
+    val CardWhite = Color(0xFFFFFFFF)
+    val InkSoft = Color(0xFF4A3560)
+    val TextMuted = Color(0xFF7A6A8A)
 }
 
-/** Fuente pixel verificada con á é í ó ú ü ñ ¡ ¿ (res/font/silkscreen*). */
-val PixelFontFamily: FontFamily = FontFamily(
-    Font(R.font.silkscreen_regular, FontWeight.Normal),
-    Font(R.font.silkscreen_bold, FontWeight.Bold),
-)
+/**
+ * Sistema único de espaciado de la app (pasada de alineación Task 4).
+ *
+ * Todas las pantallas usan el mismo margen lateral de pantalla
+ * ([ScreenMargin] = 16 dp): a cualquier ancho, títulos, tarjetas, campos y
+ * botones empiezan en x = 16 dp y terminan en ancho − 16 dp. Los pasos
+ * verticales/horizontales salen de [StepSmall]/[StepMedium]/[StepLarge]
+ * (8/12/16 dp) y las alturas de controles son constantes
+ * ([ButtonHeight] = 48 dp, [FieldHeight] = 56 dp, píldoras del HUD y barra
+ * inferior) para que nada baile entre pantallas ni entre pestañas.
+ */
+object PixelSpacing {
+    /** Margen lateral de pantalla en TODAS las pantallas (16 dp). */
+    val ScreenMargin = 16.dp
+
+    /** Paso pequeño: huecos entre etiqueta y campo, entre chips, etc. (8 dp). */
+    val StepSmall = 8.dp
+
+    /** Paso medio: separación entre tarjetas/filas (12 dp). */
+    val StepMedium = 12.dp
+
+    /** Paso grande: rellenos de tarjeta y huecos de sección (16 dp). */
+    val StepLarge = 16.dp
+
+    /** Altura única de los botones de acción (48 dp). */
+    val ButtonHeight = 48.dp
+
+    /** Altura única de los campos de texto (56 dp). */
+    val FieldHeight = 56.dp
+
+    /** Altura de las píldoras del HUD (corazones/monedas), fila 1 (36 dp). */
+    val HudPillHeight = 36.dp
+
+    /** Altura de los chips de la fila 2 del HUD y del contenedor de XP (32 dp). */
+    val HudChipHeight = 32.dp
+
+    /**
+     * Ritmo de los títulos de sección en Configuración: hueco total superior
+     * de 24 dp e inferior de 10 dp. El [androidx.compose.foundation.lazy.LazyColumn]
+     * ya aporta 10 dp (`SectionGapBottom`) entre elementos, así que el título
+     * solo añade la diferencia arriba ([SectionTitleTopExtra] = 24 − 10 = 14 dp)
+     * e inferior queda en los 10 dp del arreglo vertical.
+     */
+    val SectionGapBottom = 10.dp
+    val SectionTitleTopExtra = 14.dp
+
+    /** Hueco final de scroll para que el último elemento no pegue a la barra inferior. */
+    val ScrollEndPadding = 24.dp
+
+    /** Altura total fija de la barra inferior (88 dp, sin saltos entre pestañas). */
+    val BottomBarHeight = 88.dp
+
+    /** Contenedor del icono de la barra inferior: misma medida en los 3 items. */
+    val BottomIconWidth = 58.dp
+    val BottomIconHeight = 36.dp
+
+    /**
+     * Zona de etiqueta de la barra inferior: dos líneas SIEMPRE (2 × 17 sp de
+     * `lineHeight` + respiro). «Inicio»/«Mercado» (1 línea, arriba del todo de
+     * la zona) y «Mercado negro» (2 líneas) comparten la primera línea de base.
+     */
+    val BottomLabelHeight = 38.dp
+}
 
 /**
- * Activa/desactiva las animaciones pixel infinitas (respirar). Por defecto
- * activadas; los tests Robolectric las apagan para poder sincronizar la UI
- * y servirá para un futuro modo de reducir movimiento.
+ * Alias histórico: ya no es una fuente pixel. Todo el texto usa la tipografía
+ * del sistema (`FontFamily.Default`, Roboto), que incluye á é í ó ú ü ñ ¡ ¿.
+ */
+val PixelFontFamily: FontFamily = FontFamily.Default
+
+/**
+ * Activa/desactiva las animaciones infinitas antiguas (respirar). Se conserva
+ * por compatibilidad con los tests Robolectric, que la apagan.
  */
 val LocalPixelBreathing = staticCompositionLocalOf { true }
 
 /**
- * Tipografía pixel: ningún texto por debajo de 14sp (la fuente pixel
- * pierde legibilidad en tamaños pequeños).
+ * Activa el personaje 3D principal (SceneView/Filament). El componente 3D
+ * sigue apartado y sin montar en ninguna pantalla; los tests lo apagan.
  */
-private val PixelTypography = Typography(
+val LocalUse3DCharacter = staticCompositionLocalOf { true }
+
+/** Esquinas generosas de tienda móvil para los componentes Material. */
+private val SoftShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
+private val SoftTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = PixelFontFamily, fontWeight = FontWeight.Bold,
         fontSize = 28.sp, lineHeight = 34.sp,
@@ -145,8 +240,8 @@ private val PixelTypography = Typography(
     ),
 )
 
-private val PixelColorScheme = lightColorScheme(
-    primary = PixelColors.WoodMid,
+private val SoftColorScheme = lightColorScheme(
+    primary = PixelColors.ShopPurpleTop,
     onPrimary = PixelColors.Cream,
     primaryContainer = PixelColors.GoldAction,
     onPrimaryContainer = PixelColors.Ink,
@@ -154,11 +249,11 @@ private val PixelColorScheme = lightColorScheme(
     onSecondary = PixelColors.Cream,
     background = PixelColors.Parchment,
     onBackground = PixelColors.Ink,
-    surface = PixelColors.CardBg,
+    surface = PixelColors.CardWhite,
     onSurface = PixelColors.Ink,
-    surfaceVariant = PixelColors.WoodPale,
-    onSurfaceVariant = PixelColors.WoodDark,
-    outline = PixelColors.WoodDark,
+    surfaceVariant = PixelColors.SoftLavenderBg,
+    onSurfaceVariant = PixelColors.InkSoft,
+    outline = PixelColors.ShopGoldDark,
     error = PixelColors.ErrorRed,
     onError = PixelColors.Cream,
 )
@@ -166,8 +261,9 @@ private val PixelColorScheme = lightColorScheme(
 @Composable
 fun PixelTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = PixelColorScheme,
-        typography = PixelTypography,
+        colorScheme = SoftColorScheme,
+        typography = SoftTypography,
+        shapes = SoftShapes,
         content = content,
     )
 }

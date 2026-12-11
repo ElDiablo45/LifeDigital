@@ -51,6 +51,24 @@ interface PunishmentDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPendingPunishment(punishment: PendingPunishmentEntity): Long
 
+    /** Dado del destino: sustituye reto/plazo conservando el resto de campos. */
+    @Query(
+        "UPDATE pending_punishments SET punishmentId = :punishmentId, " +
+            "punishmentName = :punishmentName WHERE id = :id AND status = 'PENDING'",
+    )
+    suspend fun updatePunishmentReroll(id: Long, punishmentId: Long?, punishmentName: String): Int
+
+    /** Reloj de arena: suma un día al plazo de un castigo pendiente. */
+    @Query(
+        "UPDATE pending_punishments SET deadlineEndExclusiveEpochDay = " +
+            "deadlineEndExclusiveEpochDay + 1 WHERE id = :id AND status = 'PENDING'",
+    )
+    suspend fun extendPunishmentDeadline(id: Long): Int
+
+    /** Botas ligeras: marca un castigo pendiente como reducido. */
+    @Query("UPDATE pending_punishments SET reduced = 1 WHERE id = :id AND status = 'PENDING'")
+    suspend fun markPunishmentReduced(id: Long): Int
+
     /** Cambia el estado de un castigo (DONE/ANNULLED/EXPIRED) con su resolución. */
     @Query(
         "UPDATE pending_punishments SET status = :status, resolvedAtEpochMs = :resolvedAtEpochMs " +

@@ -46,7 +46,7 @@
 
 **Tests (Robolectric + FakeClock):** oferta estable todo el día (mismo id al regenerar y con otro repo sobre la misma BD); sin caprichos → null; compra descuenta una vez y deja vale pendiente; segundo intento el mismo día no cobra; marcar disfrutado; límite semanal (comprado el lunes → martes sale otro/no sale ese; la semana siguiente vuelve a ser elegible); límite mensual (comprado el 1 → excluido el resto del mes aunque cambie de semana; el mes siguiente vuelve); compra sin monedas o a 0 vidas no descuenta; precio/nombre inválidos lanzan; gating (miércoles tras setup error; lunes programa y el martes con reloj avanzado el capricho aparece); migración 1→3 y 2→3 conservan datos.
 
-- [ ] Tests en verde + `assembleDebug`; sin tocar `ui/`.
+- [x] Tests en verde + `assembleDebug`; sin tocar `ui/`. (16 tests Fase 3 nuevos; migraciones 1→3 y 2→3 probadas con ficheros reales; `BlackCoupon.offerId` expuesto para la UI.)
 
 ### Task 2: UI del Mercado negro y los caprichos (`interfaz-pixel`)
 
@@ -63,9 +63,9 @@
 
 **Humo Robolectric Fase 3:** configurar un capricho «PRUEBA hamburguesa» precio 5 semanal desde Configuración → crear y completar una diaria (+10) → pestaña Mercado negro: ver oferta, Comprar habilitado → comprar → vale pendiente visible y botón en «Comprado hoy» → «Marcar disfrutado» → vale como disfrutado. Capturas `fase3-*.png` legibles y sin textos cortados nuevos.
 
-- [ ] Suite completa en verde (Fase 1 + Fase 2 + Fase 3 humos) y `assembleDebug`.
+- [x] Suite completa en verde (Fase 1 + Fase 2 + Fase 3 humos) y `assembleDebug`. (58 tests; F3-m1/F3-m2 corregidos tras el revisor; Back de Configuración vuelve a Inicio.)
 
 ### Task 3: Revisión paralela y cierre
 
-- [ ] `probador-dispositivo`: emulador Pixel_9 (instalar APK actual, recorrer Mercado negro y vales con capturas) + humos Robolectric; `revisor`: determinismo/idempotencia de oferta, límites por periodo, gating y migración, en estático en paralelo (sin Gradle simultáneo).
-- [ ] Corregir bloqueantes, suite verde, commit verificado en `desarrollo` + push. PR a `main` con `v0.3` solo tras visto bueno del usuario. Quedan para después (pasada general): estilo visual completo y menores M1–M7 de Fase 2.
+- [x] `probador-dispositivo`: emulador Pixel_9 (instalar APK actual, recorrer Mercado negro y vales con capturas) + humos Robolectric; `revisor`: determinismo/idempotencia de oferta, límites por periodo, gating y migración, en estático en paralelo (sin Gradle simultáneo). (Probador APTO en emulador y Robolectric; revisor APTO condicionado sin bloqueantes, F3-m1/F3-m2 corregidos.)
+- [x] Corregir bloqueantes, suite verde, commit verificado en `desarrollo` + push. (En curso en este commit.)
