@@ -16,4 +16,8 @@ data class TimerSessionEntity(
     val startedAtEpochMs: Long,
     val endsAtEpochMs: Long,
     val status: String,
+    /** Fin en reloj monótono al iniciar (0 en sesiones antiguas/sin dato). */
+    val endsAtElapsedRealtimeMs: Long = 0,
+    /** Contador de arranques del dispositivo al iniciar la sesión. */
+    val bootCount: Int = 0,
 )

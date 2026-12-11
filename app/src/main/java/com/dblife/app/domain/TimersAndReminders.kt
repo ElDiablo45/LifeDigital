@@ -24,6 +24,15 @@ data class TimerSession(
     val startedAtEpochMs: Long,
     val endsAtEpochMs: Long,
     val status: TimerStatus,
+    /**
+     * Fin en reloj monótono (`Clock.elapsedRealtimeMs` al iniciar + duración)
+     * y contador de arranque de ese momento. Con el mismo `bootCount`, la
+     * sesión solo completa cuando AMBOS relojes llegan a su fin: adelantar la
+     * hora del sistema no basta. Si el dispositivo se reinició (bootCount
+     * distinto), manda solo el reloj de pared (límite físico documentado).
+     */
+    val endsAtElapsedRealtimeMs: Long = 0,
+    val bootCount: Int = 0,
 )
 
 /**

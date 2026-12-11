@@ -221,6 +221,22 @@ class RoomGameRepository(
             pendingChangeDao.deleteChange(change.id)
         }
 
+        // (a2) B2: sesiones RUNNING huérfanas (misión borrada o ya no
+        // temporizador tras aplicar borradores): se cancelan para que
+        // ningún servicio/alarma quede en bucle sobre ellas.
+        for (session in timerSessionDao.getRunningSessions()) {
+            val mission = missionDao.getMission(session.missionId)?.toDomain()
+            if (mission == null || mission.verifyType != VerifyType.TIMER) {
+                if (timerSessionDao.updateStatusIfRunning(
+                        session.id,
+                        TimerStatus.CANCELLED.name,
+                    ) == 1
+                ) {
+                    reminderScheduler.cancelTimerFinish(session.id)
+                }
+            }
+        }
+
         // (b) Castigos pendientes con el plazo finiquitado: −1 vida, una vez
         // (al cambiar a EXPIRED dejan de ser pendientes y no se repiten).
         for (pending in punishmentDao.getPendingPunishments()) {
@@ -494,7 +510,10 @@ class RoomGameRepository(
         }
         requireTimerMinutes(verifyType, timerMinutes)
         settleElapsedPeriods()
-        return database.withTransaction {
+        val runningBefore = timerSessionDao.getRunningSessions()
+            .filter { it.missionId == id }
+            .map { it.id }
+        val resultado = database.withTransaction {
             ensurePlayer()
             val player = playerDao.getPlayer() ?: defaultPlayerEntity()
             when (schedulingFor(player)) {
@@ -513,6 +532,10 @@ class RoomGameRepository(
                             healthKind = healthKind.name,
                         ),
                     )
+                    // B2: si deja de ser temporizador, sus sesiones mueren.
+                    if (verifyType != VerifyType.TIMER) {
+                        timerSessionDao.cancelRunningForMission(id)
+                    }
                     ChangeScheduling.APPLIED_IMMEDIATELY
                 }
                 ChangeScheduling.SCHEDULED_TUESDAY -> {
@@ -532,11 +555,18 @@ class RoomGameRepository(
                 }
             }
         }
+        if (resultado == ChangeScheduling.APPLIED_IMMEDIATELY && verifyType != VerifyType.TIMER) {
+            runningBefore.forEach { reminderScheduler.cancelTimerFinish(it) }
+        }
+        return resultado
     }
 
     override suspend fun deleteMission(id: Long): ChangeScheduling {
         settleElapsedPeriods()
-        return database.withTransaction {
+        val runningBefore = timerSessionDao.getRunningSessions()
+            .filter { it.missionId == id }
+            .map { it.id }
+        val resultado = database.withTransaction {
             ensurePlayer()
             val player = playerDao.getPlayer() ?: defaultPlayerEntity()
             when (schedulingFor(player)) {
@@ -545,6 +575,8 @@ class RoomGameRepository(
                         throw IllegalArgumentException("No existe una misión con id $id.")
                     }
                     missionDao.deleteMission(id)
+                    // B2: ninguna sesión en curso sobrevive a su misión.
+                    timerSessionDao.cancelRunningForMission(id)
                     ChangeScheduling.APPLIED_IMMEDIATELY
                 }
                 ChangeScheduling.SCHEDULED_TUESDAY -> {
@@ -556,6 +588,10 @@ class RoomGameRepository(
                 }
             }
         }
+        if (resultado == ChangeScheduling.APPLIED_IMMEDIATELY) {
+            runningBefore.forEach { reminderScheduler.cancelTimerFinish(it) }
+        }
+        return resultado
     }
 
     override suspend fun addProgress(missionId: Long, delta: Int): CompletionOutcome {
@@ -738,12 +774,16 @@ class RoomGameRepository(
             }
             val nowMs = clock.now().toEpochMilli()
             val endsAtMs = nowMs + mission.timerMinutes * MILLIS_PER_MINUTE
+            val endsAtElapsedMs = clock.elapsedRealtimeMs() + mission.timerMinutes * MILLIS_PER_MINUTE
+            val bootCount = clock.bootCount()
             val sessionId = timerSessionDao.insertSession(
                 TimerSessionEntity(
                     missionId = missionId,
                     startedAtEpochMs = nowMs,
                     endsAtEpochMs = endsAtMs,
                     status = TimerStatus.RUNNING.name,
+                    endsAtElapsedRealtimeMs = endsAtElapsedMs,
+                    bootCount = bootCount,
                 ),
             )
             TimerSession(
@@ -752,6 +792,8 @@ class RoomGameRepository(
                 startedAtEpochMs = nowMs,
                 endsAtEpochMs = endsAtMs,
                 status = TimerStatus.RUNNING,
+                endsAtElapsedRealtimeMs = endsAtElapsedMs,
+                bootCount = bootCount,
             )
         }
         // Fuera de la transacción: si esta revierte no queda alarma huérfana.
@@ -772,20 +814,35 @@ class RoomGameRepository(
 
     override suspend fun completeTimerSession(sessionId: Long): Boolean {
         settleElapsedPeriods()
+        var huerfanaCancelada = false
         val completada = database.withTransaction {
             val session = timerSessionDao.getSession(sessionId)
                 ?: return@withTransaction false
             if (session.status != TimerStatus.RUNNING.name) {
                 return@withTransaction false
             }
-            // Antitrampas: antes del fin persistido no hay compleción posible.
-            if (clock.now().toEpochMilli() < session.endsAtEpochMs) {
+            val missionEntity = missionDao.getMission(session.missionId)
+            val mission = missionEntity?.toDomain()
+            if (mission == null || mission.verifyType != VerifyType.TIMER) {
+                // Huérfana (misión borrada o ya no temporizador): se cancela
+                // la sesión en la misma guarda atómica para que ningún
+                // servicio/alarma entre en bucle reintentando completar.
+                huerfanaCancelada = timerSessionDao.updateStatusIfRunning(
+                    sessionId,
+                    TimerStatus.CANCELLED.name,
+                ) == 1
                 return@withTransaction false
             }
-            val missionEntity = missionDao.getMission(session.missionId)
-                ?: return@withTransaction false
-            val mission = missionEntity.toDomain()
-            if (mission.verifyType != VerifyType.TIMER) {
+            // Antitrampas B1: en el mismo arranque, adelantar la hora de
+            // pared no basta (la alarma de respaldo también pasa por aquí).
+            if (session.bootCount == clock.bootCount() &&
+                session.endsAtElapsedRealtimeMs > 0 &&
+                clock.elapsedRealtimeMs() < session.endsAtElapsedRealtimeMs
+            ) {
+                return@withTransaction false
+            }
+            // Antitrampas: antes del fin persistido no hay compleción posible.
+            if (clock.now().toEpochMilli() < session.endsAtEpochMs) {
                 return@withTransaction false
             }
             // Transición atómica primero: solo quien la gana suma el +1 y
@@ -801,7 +858,7 @@ class RoomGameRepository(
             persistProgressDelta(mission, periodKey, delta = 1)
             true
         }
-        if (completada) {
+        if (completada || huerfanaCancelada) {
             reminderScheduler.cancelTimerFinish(sessionId)
         }
         return completada
@@ -1796,10 +1853,14 @@ class RoomGameRepository(
                         healthKind = change.healthKind ?: existing.healthKind,
                     ),
                 )
+                if ((change.verifyType ?: existing.verifyType) != VerifyType.TIMER.name) {
+                    timerSessionDao.cancelRunningForMission(missionId)
+                }
             }
             PendingConfigChangeEntity.KIND_DELETE_MISSION -> {
                 val missionId = change.missionId ?: return
                 missionDao.deleteMission(missionId)
+                timerSessionDao.cancelRunningForMission(missionId)
             }
             PendingConfigChangeEntity.KIND_ADD_PUNISHMENT -> {
                 val name = change.name ?: return

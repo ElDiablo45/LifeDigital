@@ -184,6 +184,55 @@ class RoomGameRepositoryFase4Test {
     }
 
     @Test
+    fun adelantarLaHoraSinAvanzarElRelojMonotonoNoCompleta() = runBlocking {
+        // Regresión B1: con el mismo arranque, saltar la hora de pared no
+        // basta; manda también el fin monótono persistido al iniciar.
+        val misionId = crearTemporizador(minutos = 25)
+        val sesion = repository.startTimer(misionId)
+        clock.elapsedRealtimeMsOverride = sesion.endsAtElapsedRealtimeMs - 60_000L
+
+        irA(lunes, 10, 0) // la pared ya pasó el fin hace rato…
+        assertFalse(repository.completeTimerSession(sesion.id))
+        assertEquals(TimerStatus.RUNNING, repository.timerSessions.first().single().status)
+        assertEquals(0, progresoDe(misionId).currentQty)
+        assertEquals(0, repository.player.first().coins)
+
+        // …pero cuando el monótono también llega, completa y paga una vez.
+        clock.elapsedRealtimeMsOverride = sesion.endsAtElapsedRealtimeMs
+        assertTrue(repository.completeTimerSession(sesion.id))
+        assertEquals(10, repository.player.first().coins)
+    }
+
+    @Test
+    fun trasUnReinicioMandaElFinDePared() = runBlocking {
+        val misionId = crearTemporizador(minutos = 25)
+        val sesion = repository.startTimer(misionId)
+        irA(lunes, 9, 0)
+        clock.bootCountValue = 7 // arranque distinto al de la sesión (0)
+        clock.elapsedRealtimeMsOverride = 1_000L // monótono recién reiniciado
+        assertTrue(repository.completeTimerSession(sesion.id))
+        assertEquals(10, repository.player.first().coins)
+    }
+
+    @Test
+    fun borrarLaMisionCancelaSuTemporizadorEnCurso() = runBlocking {
+        // Regresión B2: ninguna sesión RUNNING sobrevive a su misión.
+        val misionId = crearTemporizador(minutos = 25)
+        val sesion = repository.startTimer(misionId)
+
+        repository.deleteMission(misionId)
+
+        assertEquals(
+            TimerStatus.CANCELLED,
+            repository.timerSessions.first().single().status,
+        )
+        assertEquals(listOf(sesion.id), scheduler.timerFinishCancelled)
+        irA(lunes, 9, 0)
+        assertFalse(repository.completeTimerSession(sesion.id))
+        assertEquals(0, repository.player.first().coins)
+    }
+
+    @Test
     fun temporizadorDosSesionesSumanUnoCadaUnaYLaEnCursoVaPrimera() = runBlocking {
         val misionId = crearTemporizador(minutos = 25, objetivo = 2)
 

@@ -68,5 +68,5 @@
 
 ### Task 4: Revisión paralela y cierre
 
-- [ ] `probador-dispositivo` en emulador: temporizador 1 min con pantalla bloqueada completa y paga una vez; HC sin permiso muestra el estado correcto y denegar no crashea; recordatorio a +1 min notifica; Robolectric humos. `revisor`: antitrampas (addProgress bloqueado, completeTimer antes de hora rechazado, manuales excluidos), permisos mínimos y migración v5.
-- [ ] Bloqueantes corregidos, suite verde, commit en `desarrollo` + push. PR a `main` (`v0.5`) tras visto bueno del usuario. La verificación con pasos reales de Health Connect queda para su Pixel.
+- [x] `probador-dispositivo` en emulador: temporizador 1 min con pantalla bloqueada completa y paga una vez; HC sin permiso muestra el estado correcto y denegar no crashea; recordatorio a +1 min notifica; Robolectric humos. `revisor`: antitrampas (addProgress bloqueado, completeTimer antes de hora rechazado, manuales excluidos), permisos mínimos y migración v5. (Probador APTO en emulador —temporizador completado con pantalla bloqueada, HC concedido/denegado sin crash, recordatorio real disparado— y revisor APTO tras corregir B1/B2 con regresiones; temporizador re-verificado en emulador con la build corregida.)
+- [x] Bloqueantes corregidos, suite verde, commit en `desarrollo` + push. (En curso en este commit.) PR a `main` (`v0.5`) tras visto bueno del usuario. La verificación con pasos reales de Health Connect queda para su Pixel.

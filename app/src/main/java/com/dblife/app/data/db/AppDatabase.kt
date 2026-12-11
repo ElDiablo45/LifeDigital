@@ -229,7 +229,8 @@ val MIGRATION_4_5: Migration = object : Migration(4, 5) {
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `timer_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                 "`missionId` INTEGER NOT NULL, `startedAtEpochMs` INTEGER NOT NULL, " +
-                "`endsAtEpochMs` INTEGER NOT NULL, `status` TEXT NOT NULL)",
+                "`endsAtEpochMs` INTEGER NOT NULL, `status` TEXT NOT NULL, " +
+                "`endsAtElapsedRealtimeMs` INTEGER NOT NULL, `bootCount` INTEGER NOT NULL)",
         )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `reminders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +

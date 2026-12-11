@@ -41,4 +41,15 @@ interface TimerSessionDao {
         "UPDATE timer_sessions SET status = :status WHERE id = :sessionId AND status = 'RUNNING'",
     )
     suspend fun updateStatusIfRunning(sessionId: Long, status: String): Int
+
+    /** Todas las sesiones en curso (para barridos de huérfanas y reprogramación). */
+    @Query("SELECT * FROM timer_sessions WHERE status = 'RUNNING'")
+    suspend fun getRunningSessions(): List<TimerSessionEntity>
+
+    /** Cancela en bloque las sesiones en curso de una misión (borrado/tipo). */
+    @Query(
+        "UPDATE timer_sessions SET status = 'CANCELLED' " +
+            "WHERE missionId = :missionId AND status = 'RUNNING'",
+    )
+    suspend fun cancelRunningForMission(missionId: Long): Int
 }

@@ -35,7 +35,7 @@ class AppContainer private constructor(
     companion object {
         fun create(
             context: Context,
-            clock: Clock = SystemClock(),
+            clock: Clock = SystemClock(context),
             healthDataSource: HealthDataSource = NoOpHealthDataSource,
             reminderScheduler: ReminderScheduler = NoOpReminderScheduler,
         ): AppContainer {

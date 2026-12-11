@@ -140,6 +140,8 @@ internal fun TimerSessionEntity.toDomain(): TimerSession = TimerSession(
     startedAtEpochMs = startedAtEpochMs,
     endsAtEpochMs = endsAtEpochMs,
     status = TimerStatus.valueOf(status),
+    endsAtElapsedRealtimeMs = endsAtElapsedRealtimeMs,
+    bootCount = bootCount,
 )
 
 /** Mapping entidad Room → dominio (recordatorio, Fase 4; el nombre se resuelve en vivo). */

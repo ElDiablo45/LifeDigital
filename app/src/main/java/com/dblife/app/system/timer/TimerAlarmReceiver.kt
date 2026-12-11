@@ -74,6 +74,25 @@ class TimerAlarmReceiver : BroadcastReceiver() {
         val completedHere = repository.completeTimerSession(sessionId)
         if (completedHere) {
             Notifications.publishTimerFinished(context, sessionId, missionName)
+            return
+        }
+
+        // B1: si la alarma saltó por adelantar la hora de pared pero el reloj
+        // monótono del mismo arranque aún no llegó al fin, no se completa:
+        // se reprograma la alarma para el resto monótono real.
+        val after = repository.timerSessions.first()
+            .firstOrNull { it.id == sessionId }
+        if (after != null && after.status == TimerStatus.RUNNING) {
+            val elapsedNow = android.os.SystemClock.elapsedRealtime()
+            if (after.bootCount == bootCountNow(context) &&
+                after.endsAtElapsedRealtimeMs > elapsedNow
+            ) {
+                AndroidReminderScheduler(context).scheduleTimerFinish(
+                    sessionId,
+                    System.currentTimeMillis() + (after.endsAtElapsedRealtimeMs - elapsedNow),
+                )
+                return
+            }
         }
 
         val stillRunning = repository.timerSessions.first()
@@ -82,6 +101,14 @@ class TimerAlarmReceiver : BroadcastReceiver() {
             TimerService.stop(context)
         }
     }
+
+    private fun bootCountNow(context: Context): Int = runCatching {
+        android.provider.Settings.Global.getInt(
+            context.contentResolver,
+            android.provider.Settings.Global.BOOT_COUNT,
+            0,
+        )
+    }.getOrDefault(0)
 
     private fun repositoryOrNull(context: Context): GameRepository? = try {
         (context as LifeDigitalApp).container.repository
