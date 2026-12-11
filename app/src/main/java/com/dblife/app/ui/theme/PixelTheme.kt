@@ -87,6 +87,70 @@ object PixelColors {
 }
 
 /**
+ * Sistema único de espaciado de la app (pasada de alineación Task 4).
+ *
+ * Todas las pantallas usan el mismo margen lateral de pantalla
+ * ([ScreenMargin] = 16 dp): a cualquier ancho, títulos, tarjetas, campos y
+ * botones empiezan en x = 16 dp y terminan en ancho − 16 dp. Los pasos
+ * verticales/horizontales salen de [StepSmall]/[StepMedium]/[StepLarge]
+ * (8/12/16 dp) y las alturas de controles son constantes
+ * ([ButtonHeight] = 48 dp, [FieldHeight] = 56 dp, píldoras del HUD y barra
+ * inferior) para que nada baile entre pantallas ni entre pestañas.
+ */
+object PixelSpacing {
+    /** Margen lateral de pantalla en TODAS las pantallas (16 dp). */
+    val ScreenMargin = 16.dp
+
+    /** Paso pequeño: huecos entre etiqueta y campo, entre chips, etc. (8 dp). */
+    val StepSmall = 8.dp
+
+    /** Paso medio: separación entre tarjetas/filas (12 dp). */
+    val StepMedium = 12.dp
+
+    /** Paso grande: rellenos de tarjeta y huecos de sección (16 dp). */
+    val StepLarge = 16.dp
+
+    /** Altura única de los botones de acción (48 dp). */
+    val ButtonHeight = 48.dp
+
+    /** Altura única de los campos de texto (56 dp). */
+    val FieldHeight = 56.dp
+
+    /** Altura de las píldoras del HUD (corazones/monedas), fila 1 (36 dp). */
+    val HudPillHeight = 36.dp
+
+    /** Altura de los chips de la fila 2 del HUD y del contenedor de XP (32 dp). */
+    val HudChipHeight = 32.dp
+
+    /**
+     * Ritmo de los títulos de sección en Configuración: hueco total superior
+     * de 24 dp e inferior de 10 dp. El [androidx.compose.foundation.lazy.LazyColumn]
+     * ya aporta 10 dp (`SectionGapBottom`) entre elementos, así que el título
+     * solo añade la diferencia arriba ([SectionTitleTopExtra] = 24 − 10 = 14 dp)
+     * e inferior queda en los 10 dp del arreglo vertical.
+     */
+    val SectionGapBottom = 10.dp
+    val SectionTitleTopExtra = 14.dp
+
+    /** Hueco final de scroll para que el último elemento no pegue a la barra inferior. */
+    val ScrollEndPadding = 24.dp
+
+    /** Altura total fija de la barra inferior (88 dp, sin saltos entre pestañas). */
+    val BottomBarHeight = 88.dp
+
+    /** Contenedor del icono de la barra inferior: misma medida en los 3 items. */
+    val BottomIconWidth = 58.dp
+    val BottomIconHeight = 36.dp
+
+    /**
+     * Zona de etiqueta de la barra inferior: dos líneas SIEMPRE (2 × 17 sp de
+     * `lineHeight` + respiro). «Inicio»/«Mercado» (1 línea, arriba del todo de
+     * la zona) y «Mercado negro» (2 líneas) comparten la primera línea de base.
+     */
+    val BottomLabelHeight = 38.dp
+}
+
+/**
  * Alias histórico: ya no es una fuente pixel. Todo el texto usa la tipografía
  * del sistema (`FontFamily.Default`, Roboto), que incluye á é í ó ú ü ñ ¡ ¿.
  */

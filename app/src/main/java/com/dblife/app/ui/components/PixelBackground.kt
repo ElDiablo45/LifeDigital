@@ -10,12 +10,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import com.dblife.app.ui.theme.PixelColors
+import com.dblife.app.ui.theme.PixelSpacing
 
 /**
  * Fondo suave de pueblo/granja pintado con Canvas (sin rejillas pixel):
@@ -41,90 +41,109 @@ fun PixelBackground(
             listOf(Color(0xFF6EC3E8), PixelColors.SkyMid, PixelColors.SkyLow)
         }
         drawRect(
-            brush = Brush.verticalGradient(colors = skyColors, startY = 0f, endY = h * 0.68f),
+            brush = Brush.verticalGradient(colors = skyColors, startY = 0f, endY = h * 0.78f),
             topLeft = Offset(0f, 0f),
-            size = Size(w, h * 0.68f),
+            size = Size(w, h * 0.78f),
         )
 
         drawSunOrMoon(dark)
-        drawSoftCloud(w * 0.16f, h * 0.14f, w * 0.028f, if (dark) Color(0xFF5A4A7A).copy(alpha = 0.7f) else PixelColors.Cloud)
-        drawSoftCloud(w * 0.54f, h * 0.24f, w * 0.021f, if (dark) Color(0xFF5A4A7A).copy(alpha = 0.55f) else PixelColors.Cloud.copy(alpha = 0.92f))
-        drawSoftCloud(w * 0.78f, h * 0.34f, w * 0.016f, if (dark) Color(0xFF5A4A7A).copy(alpha = 0.45f) else PixelColors.Cloud.copy(alpha = 0.8f))
+        // Nubes despejadas de las esquinas superiores: nunca quedan tras las
+        // píldoras del HUD (Inicio) ni tras el título (Mercado negro). Van en
+        // la franja de cielo libre, entre el HUD y los tejados.
+        drawSoftCloud(w * 0.32f, h * 0.40f, w * 0.024f, if (dark) Color(0xFF5A4A7A).copy(alpha = 0.7f) else PixelColors.Cloud)
+        drawSoftCloud(w * 0.72f, h * 0.44f, w * 0.018f, if (dark) Color(0xFF5A4A7A).copy(alpha = 0.55f) else PixelColors.Cloud.copy(alpha = 0.92f))
 
         if (dark) {
             listOf(
                 0.14f to 0.10f, 0.30f to 0.22f, 0.58f to 0.08f,
-                0.70f to 0.26f, 0.42f to 0.32f, 0.08f to 0.30f, 0.86f to 0.16f,
+                0.70f to 0.26f, 0.42f to 0.32f, 0.08f to 0.30f, 0.94f to 0.44f,
             ).forEach { (fx, fy) ->
                 drawCircle(Color.White.copy(alpha = 0.85f), radius = w * 0.007f, center = Offset(w * fx, h * fy))
             }
         }
 
-        // Colinas con curvas Bézier (fondo y primer plano).
+        // Colinas con curvas Bézier (fondo y primer plano), bajadas para
+        // dejar sitio al HUD y a la decoración del cielo despejada.
         val farHill = if (dark) Color(0xFF2F4A3A) else PixelColors.GrassPalette
         val nearHill = if (dark) PixelColors.GrassDark else PixelColors.Grass
         val farPath = Path().apply {
-            moveTo(0f, h * 0.68f)
-            cubicTo(w * 0.22f, h * 0.52f, w * 0.38f, h * 0.52f, w * 0.55f, h * 0.64f)
-            cubicTo(w * 0.72f, h * 0.52f, w * 0.86f, h * 0.54f, w, h * 0.62f)
+            moveTo(0f, h * 0.74f)
+            cubicTo(w * 0.22f, h * 0.58f, w * 0.38f, h * 0.58f, w * 0.55f, h * 0.70f)
+            cubicTo(w * 0.72f, h * 0.66f, w * 0.86f, h * 0.68f, w, h * 0.70f)
             lineTo(w, h)
             lineTo(0f, h)
             close()
         }
         drawPath(farPath, farHill)
         val nearPath = Path().apply {
-            moveTo(0f, h * 0.74f)
-            cubicTo(w * 0.30f, h * 0.64f, w * 0.55f, h * 0.66f, w * 0.78f, h * 0.74f)
-            cubicTo(w * 0.90f, h * 0.78f, w * 0.97f, h * 0.78f, w, h * 0.77f)
+            moveTo(0f, h * 0.82f)
+            cubicTo(w * 0.30f, h * 0.72f, w * 0.55f, h * 0.74f, w * 0.78f, h * 0.82f)
+            cubicTo(w * 0.90f, h * 0.86f, w * 0.97f, h * 0.86f, w, h * 0.85f)
             lineTo(w, h)
             lineTo(0f, h)
             close()
         }
         drawPath(nearPath, nearHill)
 
-        // Casitas a ambos lados.
-        drawSoftHouse(left = w * 0.05f, top = h * 0.48f, houseW = w * 0.25f, houseH = h * 0.23f, dark = dark)
-        drawSoftHouse(left = w * 0.69f, top = h * 0.45f, houseW = w * 0.29f, houseH = h * 0.26f, dark = dark)
+        // Casitas a ambos lados, ENTERAS dentro del margen de pantalla
+        // (16 dp): la izquierda empieza en el margen y la derecha termina
+        // exactamente en ancho − margen, sin cortarse en los bordes.
+        val marginPx = PixelSpacing.ScreenMargin.toPx()
+        val leftHouseW = w * 0.24f
+        val rightHouseW = w * 0.26f
+        drawSoftHouse(
+            left = marginPx, top = h * 0.56f,
+            houseW = leftHouseW, houseH = h * 0.20f, dark = dark,
+        )
+        drawSoftHouse(
+            left = w - marginPx - rightHouseW, top = h * 0.54f,
+            houseW = rightHouseW, houseH = h * 0.22f, dark = dark,
+        )
 
         // Franja de tierra ondulada en la base.
         val soilPath = Path().apply {
-            moveTo(0f, h * 0.90f)
-            cubicTo(w * 0.30f, h * 0.86f, w * 0.60f, h * 0.86f, w, h * 0.90f)
+            moveTo(0f, h * 0.93f)
+            cubicTo(w * 0.30f, h * 0.90f, w * 0.60f, h * 0.90f, w, h * 0.93f)
             lineTo(w, h)
             lineTo(0f, h)
             close()
         }
         drawPath(soilPath, if (dark) Color(0xFF4A3421) else PixelColors.Soil)
 
-        // Valla de postes redondeados y dos travesaños.
-        val fenceY = h * 0.68f
+        // Valla sobre el límite hierba/tierra (travesaños en la hierba, postes
+        // plantados hasta la tierra), entre los márgenes laterales y muy por
+        // debajo de las casitas: ya no cruza ventanas ni puertas.
+        val fenceY = h * 0.845f
+        val fenceLeft = marginPx
+        val fenceRight = w - marginPx
+        val fenceWidth = fenceRight - fenceLeft
         val postW = w * 0.018f
         for (i in 0..9) {
-            val x = w * (0.03f + i * 0.105f)
+            val x = fenceLeft + fenceWidth * (i * 0.105f)
             drawRoundRect(
                 PixelColors.WoodMid,
                 topLeft = Offset(x, fenceY),
-                size = Size(postW, h * 0.085f),
+                size = Size(postW, h * 0.075f),
                 cornerRadius = CornerRadius(postW / 2f, postW / 2f),
             )
         }
         drawRoundRect(
             PixelColors.WoodMid,
-            topLeft = Offset(w * 0.02f, fenceY + h * 0.022f),
-            size = Size(w * 0.96f, h * 0.016f),
+            topLeft = Offset(fenceLeft, fenceY + h * 0.022f),
+            size = Size(fenceWidth, h * 0.016f),
             cornerRadius = CornerRadius(h * 0.008f, h * 0.008f),
         )
         drawRoundRect(
             PixelColors.WoodLight,
-            topLeft = Offset(w * 0.02f, fenceY + h * 0.052f),
-            size = Size(w * 0.96f, h * 0.014f),
+            topLeft = Offset(fenceLeft, fenceY + h * 0.052f),
+            size = Size(fenceWidth, h * 0.014f),
             cornerRadius = CornerRadius(h * 0.007f, h * 0.007f),
         )
 
         // Brotes del huerto: tallo curvo y hojitas elípticas.
         listOf(0.08f, 0.20f, 0.34f, 0.50f, 0.66f, 0.82f, 0.92f).forEach { fx ->
             val x = w * fx
-            val y = h * 0.925f
+            val y = h * 0.96f
             val stem = Path().apply {
                 moveTo(x, y)
                 cubicTo(x - w * 0.006f, y - h * 0.016f, x + w * 0.006f, y - h * 0.024f, x, y - h * 0.034f)
@@ -155,46 +174,51 @@ fun PixelBackground(
 private fun DrawScope.drawSunOrMoon(dark: Boolean) {
     val w = size.width
     val h = size.height
-    val cx = w * 0.84f
-    val cy = h * 0.16f
     if (!dark) {
+        // Sol hacia el centro-derecha y más abajo que antes, en la franja de
+        // cielo libre bajo el HUD: la píldora de monedas ya no lo tapa y
+        // ningún chip queda delante del disco.
+        val cx = w * 0.60f
+        val cy = h * 0.52f
         // Halo suave y sol circular con rayos redondeados.
-        drawCircle(PixelColors.Sun.copy(alpha = 0.20f), radius = w * 0.085f, center = Offset(cx, cy))
-        drawCircle(PixelColors.Sun.copy(alpha = 0.32f), radius = w * 0.065f, center = Offset(cx, cy))
+        drawCircle(PixelColors.Sun.copy(alpha = 0.20f), radius = w * 0.062f, center = Offset(cx, cy))
+        drawCircle(PixelColors.Sun.copy(alpha = 0.32f), radius = w * 0.052f, center = Offset(cx, cy))
         for (i in 0 until 8) {
             val a = (Math.PI * i / 4.0).toFloat()
             val cos = kotlin.math.cos(a)
             val sin = kotlin.math.sin(a)
             drawLine(
                 color = PixelColors.Sun,
-                start = Offset(cx + cos * w * 0.052f, cy + sin * w * 0.052f),
-                end = Offset(cx + cos * w * 0.072f, cy + sin * w * 0.072f),
-                strokeWidth = w * 0.010f,
+                start = Offset(cx + cos * w * 0.048f, cy + sin * w * 0.048f),
+                end = Offset(cx + cos * w * 0.064f, cy + sin * w * 0.064f),
+                strokeWidth = w * 0.009f,
                 cap = StrokeCap.Round,
             )
         }
-        drawCircle(PixelColors.Sun, radius = w * 0.045f, center = Offset(cx, cy))
-        drawCircle(PixelColors.SunLight, radius = w * 0.030f, center = Offset(cx - w * 0.008f, cy - w * 0.008f))
+        drawCircle(PixelColors.Sun, radius = w * 0.042f, center = Offset(cx, cy))
+        drawCircle(PixelColors.SunLight, radius = w * 0.028f, center = Offset(cx - w * 0.007f, cy - w * 0.007f))
     } else {
-        // Luna creciente suave (dos círculos, regla par-impar) y un destello.
-        // Radios basados en la dimensión menor: el lienzo es panorámico.
+        // Luna creciente con UN solo path (arco exterior + arco interior de
+        // corte), arriba a la derecha sin tocar el título. Radios basados en
+        // la dimensión menor: el lienzo es panorámico.
         val unit = minOf(w, h)
-        val moonCy = h * 0.24f
-        val r = unit * 0.14f
-        val moon = Path().apply {
-            fillType = PathFillType.EvenOdd
-            addOval(Rect(cx - r, moonCy - r, cx + r, moonCy + r))
-            addOval(
-                Rect(
-                    cx + r * 0.62f - r * 0.80f, moonCy - r * 0.12f - r * 0.80f,
-                    cx + r * 0.62f + r * 0.80f, moonCy - r * 0.12f + r * 0.80f,
-                ),
-            )
-        }
-        drawPath(moon, PixelColors.Moon)
+        val cx = w * 0.86f
+        val moonCy = h * 0.22f
+        val r = unit * 0.15f
+        drawPath(
+            crescentPathPx(
+                centerX = cx,
+                centerY = moonCy,
+                radius = r,
+                cutDx = r * 0.48f,
+                cutDy = -r * 0.18f,
+                cutRadius = r * 0.80f,
+            ),
+            PixelColors.Moon,
+        )
         val sparkle = Path().apply {
-            val sx = w * 0.68f
-            val sy = h * 0.30f
+            val sx = w * 0.74f
+            val sy = h * 0.34f
             val r = w * 0.014f
             moveTo(sx, sy - r)
             cubicTo(sx + r * 0.18f, sy - r * 0.18f, sx + r * 0.18f, sy - r * 0.18f, sx + r, sy)

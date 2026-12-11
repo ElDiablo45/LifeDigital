@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +48,7 @@ import com.dblife.app.domain.PunishmentDef
 import com.dblife.app.ui.components.MissionIconCatalog
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.theme.PixelColors
+import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -155,7 +157,8 @@ fun NewMissionDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                // Etiquetas con el mismo gap (8 dp) sobre su control.
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
             ) {
                 OutlinedTextField(
                     value = name,
@@ -172,7 +175,9 @@ fun NewMissionDialog(
                         unfocusedContainerColor = PixelColors.CardWhite,
                         cursorColor = PixelColors.ShopPurpleTop,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PixelSpacing.FieldHeight),
                 )
 
                 Text(
@@ -225,15 +230,21 @@ fun NewMissionDialog(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
                 ) {
+                    // «Objetivo» en UNA sola línea: ancho fijo para la
+                    // etiqueta (ya no parte en dos) y el stepper
+                    // (− valor +) alineado a la derecha en la misma fila.
                     Text(
                         text = "Objetivo",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = PixelColors.Ink,
-                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.width(96.dp),
                     )
+                    Spacer(modifier = Modifier.weight(1f))
                     StepperButton(
                         text = "-",
                         enabled = !saving && targetQty > 1,
@@ -368,6 +379,7 @@ fun NewMissionDialog(
                     disabledContentColor = PixelColors.DisabledInk,
                 ),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
             ) {
                 Text(
                     text = if (saving) "Guardando..." else "Guardar",
@@ -380,6 +392,7 @@ fun NewMissionDialog(
             TextButton(
                 onClick = { if (!saving) onDismiss() },
                 enabled = !saving,
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
             ) {
                 Text(
                     text = "Cancelar",
@@ -447,7 +460,10 @@ internal fun StepperButton(
             disabledContentColor = PixelColors.DisabledInk,
         ),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-        modifier = Modifier.size(width = 46.dp, height = 44.dp),
+        modifier = Modifier.size(
+            width = PixelSpacing.ButtonHeight,
+            height = PixelSpacing.ButtonHeight,
+        ),
     ) {
         Text(text = text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
     }

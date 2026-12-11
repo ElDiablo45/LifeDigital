@@ -9,7 +9,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -78,18 +77,90 @@ private fun DrawScope.line(
     )
 }
 
-/** Media luna (unión de dos círculos con regla par-impar). */
-private fun DrawScope.crescent(cx: Float, cy: Float, r: Float, color: Color, cutDx: Float, cutDy: Float, cutR: Float) {
-    val path = Path().apply {
-        fillType = PathFillType.EvenOdd
-        addOval(Rect(size.width * (cx - r), size.height * (cy - r), size.width * (cx + r), size.height * (cy + r)))
-        addOval(
-            Rect(
-                size.width * (cx + cutDx - cutR), size.height * (cy + cutDy - cutR),
-                size.width * (cx + cutDx + cutR), size.height * (cy + cutDy + cutR),
-            ),
-        )
+/**
+ * Media luna creciente como UN único path: el arco exterior del círculo
+ * principal entre las dos intersecciones con el círculo de corte, y de vuelta
+ * por el arco interior del círculo de corte. Nada de dos círculos solapados
+ * con regla par-impar (eso dibujaba la parte del círculo de corte que queda
+ * fuera del principal y parecía un eclipse).
+ *
+ * @param centerX/@param centerY centro del círculo principal, en píxeles.
+ * @param radius radio del círculo principal, en píxeles.
+ * @param cutDx/@param cutDy desplazamiento del centro del círculo de corte
+ *        respecto al principal, en píxeles.
+ * @param cutRadius radio del círculo de corte, en píxeles.
+ */
+internal fun crescentPathPx(
+    centerX: Float,
+    centerY: Float,
+    radius: Float,
+    cutDx: Float,
+    cutDy: Float,
+    cutRadius: Float,
+): Path {
+    val cutCx = centerX + cutDx
+    val cutCy = centerY + cutDy
+    val dist = kotlin.math.sqrt(cutDx * cutDx + cutDy * cutDy).coerceAtLeast(0.001f)
+    // Punto de la línea de centros a distancia a del centro principal y
+    // semidistancia h entre las dos intersecciones de ambos círculos.
+    val a = (radius * radius - cutRadius * cutRadius + dist * dist) / (2f * dist)
+    val h = kotlin.math.sqrt((radius * radius - a * a).coerceAtLeast(0f))
+    val ux = cutDx / dist
+    val uy = cutDy / dist
+    val baseX = centerX + a * ux
+    val baseY = centerY + a * uy
+    // Perpendicular a la línea de centros: las dos intersecciones.
+    val upperX = baseX - h * uy
+    val upperY = baseY + h * ux
+    val lowerX = baseX + h * uy
+    val lowerY = baseY - h * ux
+    // La primera debe ser la intersección superior (menor y).
+    val topX = if (upperY <= lowerY) upperX else lowerX
+    val topY = if (upperY <= lowerY) upperY else lowerY
+    val bottomX = if (upperY <= lowerY) lowerX else upperX
+    val bottomY = if (upperY <= lowerY) lowerY else upperY
+
+    fun angleDeg(px: Float, py: Float, cx: Float, cy: Float): Float =
+        (kotlin.math.atan2(py - cy, px - cx) * 180f / Math.PI.toFloat())
+    fun clockwiseDelta(from: Float, to: Float): Float {
+        var delta = (to - from) % 360f
+        if (delta < 0f) delta += 360f
+        return delta
     }
+
+    val outerStart = angleDeg(topX, topY, centerX, centerY)
+    val outerEnd = angleDeg(bottomX, bottomY, centerX, centerY)
+    // Arco exterior por la izquierda (el largo, en sentido antihorario).
+    val outerSweep = clockwiseDelta(outerStart, outerEnd) - 360f
+    val innerStart = angleDeg(bottomX, bottomY, cutCx, cutCy)
+    val innerEnd = angleDeg(topX, topY, cutCx, cutCy)
+    // Arco interior de vuelta por la izquierda del círculo de corte.
+    val innerSweep = clockwiseDelta(innerStart, innerEnd)
+
+    return Path().apply {
+        moveTo(topX, topY)
+        arcTo(
+            Rect(centerX - radius, centerY - radius, centerX + radius, centerY + radius),
+            outerStart, outerSweep, false,
+        )
+        arcTo(
+            Rect(cutCx - cutRadius, cutCy - cutRadius, cutCx + cutRadius, cutCy + cutRadius),
+            innerStart, innerSweep, false,
+        )
+        close()
+    }
+}
+
+/** Media luna creciente (un único path, sin solapes tipo eclipse). */
+private fun DrawScope.crescent(cx: Float, cy: Float, r: Float, color: Color, cutDx: Float, cutDy: Float, cutR: Float) {
+    val path = crescentPathPx(
+        centerX = size.width * cx,
+        centerY = size.height * cy,
+        radius = size.width * r,
+        cutDx = size.width * cutDx,
+        cutDy = size.height * cutDy,
+        cutRadius = size.width * cutR,
+    )
     drawPath(path, color)
 }
 

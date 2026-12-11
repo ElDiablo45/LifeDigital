@@ -51,6 +51,7 @@ import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.components.PixelShopkeeper
 import com.dblife.app.ui.theme.PixelColors
+import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -193,8 +194,8 @@ fun BlackMarketScreen(
                     colors = listOf(PixelColors.ShopPurpleDeep, PixelColors.NightPurpleDark),
                 ),
             ),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = PixelSpacing.ScrollEndPadding),
+        verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
     ) {
         // Tendero oscuro sobre el puesto nocturno (reutiliza el placeholder).
         item(key = "tendero") {
@@ -204,12 +205,14 @@ fun BlackMarketScreen(
                     .height(196.dp),
             ) {
                 PixelBackground(modifier = Modifier.fillMaxSize(), dark = true)
+                // Tendero a escala reducida: queda aire entre la píldora del
+                // título (arriba) y su cabeza, ya no se tocan.
                 PixelShopkeeper(
                     dark = true,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .width(100.dp)
-                        .height(150.dp)
+                        .width(84.dp)
+                        .height(126.dp)
                         .graphicsLayer {
                             translationY = shopkeeperJump.value * 10.dp.toPx()
                         },
@@ -220,7 +223,7 @@ fun BlackMarketScreen(
                     shadowElevation = 4.dp,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 18.dp),
+                        .padding(top = PixelSpacing.StepLarge),
                 ) {
                     Text(
                         text = if (closed) "Cerrado hasta resucitar" else "Mercado negro",
@@ -235,7 +238,7 @@ fun BlackMarketScreen(
 
         item(key = "cabecera") {
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
@@ -320,7 +323,7 @@ fun BlackMarketScreen(
                     shadowElevation = 4.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = PixelSpacing.ScreenMargin),
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -354,7 +357,7 @@ fun BlackMarketScreen(
                     canBuy = !pending && !closed && !boughtToday &&
                         player.coins >= currentOffer.priceCoins,
                     onBuy = { buyCurrentOffer() },
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
                 )
             }
         }
@@ -365,7 +368,7 @@ fun BlackMarketScreen(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = PixelColors.Cream,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
             )
         }
 
@@ -375,7 +378,7 @@ fun BlackMarketScreen(
                     text = "Todavía no tienes vales",
                     fontSize = 15.sp,
                     color = PixelColors.WoodPale,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
                 )
             }
         } else {
@@ -387,7 +390,7 @@ fun BlackMarketScreen(
                     coupon = coupon,
                     pendingOperation = pending,
                     onMarkEnjoyed = { markEnjoyed(coupon) },
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
                 )
             }
             items(
@@ -398,7 +401,7 @@ fun BlackMarketScreen(
                     coupon = coupon,
                     pendingOperation = pending,
                     onMarkEnjoyed = { markEnjoyed(coupon) },
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
                 )
             }
         }
@@ -407,7 +410,7 @@ fun BlackMarketScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = PixelSpacing.ScreenMargin)
                     .background(
                         PixelColors.ShopPurpleDark.copy(alpha = 0.85f),
                         RoundedCornerShape(16.dp),
@@ -507,7 +510,7 @@ private fun OfferCard(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(PixelSpacing.ButtonHeight),
             ) {
                 Text(
                     text = if (boughtToday) "Comprado hoy" else "Comprar",
@@ -597,7 +600,7 @@ private fun CouponCard(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(PixelSpacing.ButtonHeight),
                 ) {
                     Text(
                         text = "Marcar disfrutado",

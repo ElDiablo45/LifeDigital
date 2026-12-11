@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ import com.dblife.app.ui.screens.ConfigScreen
 import com.dblife.app.ui.screens.HomeScreen
 import com.dblife.app.ui.screens.MarketScreen
 import com.dblife.app.ui.theme.PixelColors
+import com.dblife.app.ui.theme.PixelSpacing
 
 /**
  * Shell principal: barra inferior pixel con 3 destinos en español
@@ -123,7 +125,7 @@ private fun PixelBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(88.dp),
+                .height(PixelSpacing.BottomBarHeight),
         ) {
             BottomDestination.entries.forEach { dest ->
                 val selected = dest == current
@@ -139,10 +141,14 @@ private fun PixelBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    // Píldora dorada activa alrededor del icono suave.
+                    // Píldora dorada activa alrededor del icono suave: el
+                    // contenedor mide lo mismo en los 3 items.
                     Box(
                         modifier = Modifier
-                            .size(width = 58.dp, height = 36.dp)
+                            .size(
+                                width = PixelSpacing.BottomIconWidth,
+                                height = PixelSpacing.BottomIconHeight,
+                            )
                             .background(
                                 brush = if (selected) {
                                     Brush.horizontalGradient(
@@ -176,16 +182,29 @@ private fun PixelBottomBar(
                     } else {
                         dest.label
                     }
-                    Text(
-                        text = labelText,
-                        fontSize = 14.sp,
-                        lineHeight = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (selected) PixelColors.Cream else Color(0xFFB9A8D9),
-                        textAlign = TextAlign.Center,
-                        maxLines = if (dest == BottomDestination.BLACK_MARKET) 2 else 1,
-                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
-                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    // Zona de etiqueta de DOS líneas CONSTANTE en los 3 items:
+                    // la altura total del contenido (icono + hueco + zona) es
+                    // idéntica siempre, sin saltos entre pestañas. El texto va
+                    // pegado arriba de la zona, así «Inicio»/«Mercado» (1 línea)
+                    // comparten la primera línea de base con «Mercado negro».
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(PixelSpacing.BottomLabelHeight)
+                            .padding(horizontal = 2.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Text(
+                            text = labelText,
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) PixelColors.Cream else Color(0xFFB9A8D9),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                        )
+                    }
                 }
             }
         }

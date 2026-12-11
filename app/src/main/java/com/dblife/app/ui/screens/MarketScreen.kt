@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +54,7 @@ import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelShopIcon
 import com.dblife.app.ui.theme.PixelColors
+import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -234,8 +236,13 @@ fun MarketScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(
+                    start = PixelSpacing.ScreenMargin,
+                    end = PixelSpacing.ScreenMargin,
+                    top = PixelSpacing.StepLarge,
+                    bottom = PixelSpacing.StepLarge,
+                ),
+            verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
         ) {
             // Píldoras oscuras: vidas y monedas en una fila; la racha debajo
             // a todo ancho para que el texto nunca se corte a 411 dp.
@@ -248,11 +255,18 @@ fun MarketScreen(
                     color = ShopPillDark,
                     border = BorderStroke(2.dp, ShopGoldDark),
                     shape = RoundedCornerShape(percent = 50),
-                    modifier = Modifier.semantics {
-                        contentDescription = "Vidas: ${player.lives} de ${GameConfig.maxLives}"
-                    },
+                    modifier = Modifier
+                        .height(PixelSpacing.HudPillHeight)
+                        .semantics {
+                            contentDescription = "Vidas: ${player.lives} de ${GameConfig.maxLives}"
+                        },
                 ) {
-                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         PixelHearts(lives = player.lives, heartSize = 18.dp)
                     }
                 }
@@ -260,12 +274,16 @@ fun MarketScreen(
                     color = ShopPillDark,
                     border = BorderStroke(2.dp, ShopGoldDark),
                     shape = RoundedCornerShape(percent = 50),
-                    modifier = Modifier.semantics {
-                        contentDescription = "Monedas: ${player.coins}"
-                    },
+                    modifier = Modifier
+                        .height(PixelSpacing.HudPillHeight)
+                        .semantics {
+                            contentDescription = "Monedas: ${player.coins}"
+                        },
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = PixelSpacing.StepMedium),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -283,20 +301,27 @@ fun MarketScreen(
                 color = ShopPillDark,
                 border = BorderStroke(2.dp, ShopGoldDark),
                 shape = RoundedCornerShape(percent = 50),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(PixelSpacing.HudPillHeight),
             ) {
-                Text(
-                    text = if (player.streakDays == 1) {
-                        "Racha: 1 día"
-                    } else {
-                        "Racha: ${player.streakDays} días"
-                    },
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PixelColors.Cream,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (player.streakDays == 1) {
+                            "Racha: 1 día"
+                        } else {
+                            "Racha: ${player.streakDays} días"
+                        },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelColors.Cream,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
             }
 
             // Cinta dorada de título con extremos en pico.
@@ -422,12 +447,12 @@ fun MarketScreen(
                     drawPath(shine, Color.White.copy(alpha = 0.14f))
                 }
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(PixelSpacing.StepLarge),
+                    verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
                     ) {
                         Box(
                             modifier = Modifier
@@ -485,7 +510,7 @@ fun MarketScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .width(132.dp)
-                                .height(46.dp),
+                                .height(PixelSpacing.ButtonHeight),
                         ) {
                             Text(text = "Comprar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
@@ -524,7 +549,7 @@ fun MarketScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
                 ) {
                     rowItems.forEach { item ->
                         ShopGridCard(
@@ -711,7 +736,9 @@ fun MarketScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            // Espaciador final de scroll: el último elemento nunca queda
+            // pegado a la barra inferior.
+            Spacer(modifier = Modifier.height(PixelSpacing.ScrollEndPadding))
         }
     }
 }
@@ -789,13 +816,13 @@ private fun ShopGridCard(
             Column(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                    .padding(PixelSpacing.StepMedium),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
             ) {
-                // Hueco para la cinta de esquina: el título nunca queda debajo.
-                if (isNew) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
+                // Reserva superior uniforme para la cinta «¡NUEVO!» en TODAS
+                // las tarjetas de la fila: los iconos quedan alineados entre
+                // sí y la cinta (con 8 dp de inset) nunca pisa la loseta.
+                Spacer(modifier = Modifier.height(26.dp))
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
@@ -806,23 +833,34 @@ private fun ShopGridCard(
                 ) {
                     PixelShopIcon(iconKey = item.iconKey, modifier = Modifier.fillMaxSize())
                 }
+                // Título con reserva de 2 líneas (mínimo, no fijo): el ritmo
+                // vertical no baila entre tarjetas de 1 y 2 líneas.
                 Text(
                     text = item.title,
                     fontSize = 16.sp,
+                    lineHeight = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = PixelColors.Ink,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 2,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp),
                 )
+                // Descripción con altura mínima de 3 líneas: si una descripción
+                // necesita 4 (p. ej. la acampada), la tarjeta crece y el
+                // Spacer antes de la insignia sigue alineando la fila.
                 Text(
                     text = item.description,
                     fontSize = 14.sp,
                     lineHeight = 19.sp,
                     color = PixelColors.WoodDark,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 57.dp),
                 )
-                WeeklyBadge(weeklyLimit = item.weeklyLimit)
                 Spacer(modifier = Modifier.weight(1f))
+                WeeklyBadge(weeklyLimit = item.weeklyLimit)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -848,7 +886,7 @@ private fun ShopGridCard(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp),
+                        .height(PixelSpacing.ButtonHeight),
                 ) {
                     Text(text = "Comprar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
@@ -860,7 +898,10 @@ private fun ShopGridCard(
                     shadowElevation = 2.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 6.dp, end = 6.dp),
+                        .padding(
+                            top = PixelSpacing.StepSmall,
+                            end = PixelSpacing.StepSmall,
+                        ),
                 ) {
                     Text(
                         text = "¡NUEVO!",
@@ -957,7 +998,7 @@ private fun MarketActionButton(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp),
+            .height(PixelSpacing.ButtonHeight),
     ) {
         Text(
             text = text,

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -61,6 +62,7 @@ import com.dblife.app.domain.VerifyType
 import com.dblife.app.ui.components.MissionIconCatalog
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.theme.PixelColors
+import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -332,8 +334,15 @@ fun ConfigScreen(
         modifier = modifier
             .fillMaxSize()
             .background(PixelColors.SoftLavenderBg),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(
+            start = PixelSpacing.ScreenMargin,
+            end = PixelSpacing.ScreenMargin,
+            top = PixelSpacing.StepLarge,
+            bottom = PixelSpacing.ScrollEndPadding,
+        ),
+        // El hueco entre elementos es el inferior de sección (10 dp); el
+        // superior de cada título (24 dp en total) lo añade SectionTitle.
+        verticalArrangement = Arrangement.spacedBy(PixelSpacing.SectionGapBottom),
     ) {
         item(key = "header") {
             Row(
@@ -356,6 +365,7 @@ fun ConfigScreen(
                         contentColor = PixelColors.Cream,
                     ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.height(PixelSpacing.ButtonHeight),
                 ) {
                     Text(text = "Volver", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
@@ -494,7 +504,7 @@ fun ConfigScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp),
+                                    .height(PixelSpacing.ButtonHeight),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             ) {
                                 Text(text = "Editar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -511,7 +521,7 @@ fun ConfigScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp),
+                                    .height(PixelSpacing.ButtonHeight),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             ) {
                                 Text(text = "Borrar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -527,7 +537,7 @@ fun ConfigScreen(
             SectionTitle(text = "Retos castigo")
         }
         item(key = "retos-form") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall)) {
                 OutlinedTextField(
                     value = newPunishmentName,
                     onValueChange = {
@@ -545,7 +555,9 @@ fun ConfigScreen(
                         unfocusedContainerColor = PixelColors.CardWhite,
                         cursorColor = PixelColors.ShopPurpleTop,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PixelSpacing.FieldHeight),
                 )
                 ConfigActionButton(
                     text = "Añadir reto",
@@ -599,7 +611,7 @@ fun ConfigScreen(
                                 disabledContentColor = PixelColors.DisabledInk,
                             ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier.height(46.dp),
+                            modifier = Modifier.height(PixelSpacing.ButtonHeight),
                         ) {
                             Text(text = "Borrar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
@@ -622,7 +634,8 @@ fun ConfigScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    // Etiquetas con el mismo gap (8 dp) sobre su campo.
+                    verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
                 ) {
                     // Títulos fijos sobre los campos (como en la misión de
                     // resurrección): la etiqueta precede siempre a su campo
@@ -650,7 +663,9 @@ fun ConfigScreen(
                             disabledContainerColor = PixelColors.DisabledBg,
                             cursorColor = PixelColors.ShopPurpleTop,
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(PixelSpacing.FieldHeight),
                     )
                     Text(
                         text = "Precio en monedas",
@@ -676,7 +691,9 @@ fun ConfigScreen(
                             disabledContainerColor = PixelColors.DisabledBg,
                             cursorColor = PixelColors.ShopPurpleTop,
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(PixelSpacing.FieldHeight),
                     )
                     Text(
                         text = "Límite",
@@ -786,7 +803,7 @@ fun ConfigScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp),
+                                    .height(PixelSpacing.ButtonHeight),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             ) {
                                 Text(text = "Editar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -803,7 +820,7 @@ fun ConfigScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp),
+                                    .height(PixelSpacing.ButtonHeight),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             ) {
                                 Text(text = "Borrar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -828,7 +845,8 @@ fun ConfigScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    // Etiquetas con el mismo gap (8 dp) sobre su campo.
+                    verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
                 ) {
                     // Título fijo sobre el campo (sin etiqueta flotante: al
                     // sincronizar el valor desde el flujo, la etiqueta
@@ -857,22 +875,27 @@ fun ConfigScreen(
                             unfocusedContainerColor = PixelColors.CardWhite,
                             cursorColor = PixelColors.ShopPurpleTop,
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(PixelSpacing.FieldHeight),
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
+                        // Etiqueta en una sola línea con ancho fijo; el
+                        // stepper queda alineado a la derecha en la misma fila.
                         Text(
                             text = "Objetivo",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = PixelColors.Ink,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.width(96.dp),
                         )
+                        Spacer(modifier = Modifier.weight(1f))
                         StepperButton(
                             text = "-",
                             enabled = !pending && resurrectionTarget > 1,
@@ -888,6 +911,7 @@ fun ConfigScreen(
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = PixelColors.Ink,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.size(width = 52.dp, height = 28.dp),
                         )
                         StepperButton(
@@ -993,7 +1017,12 @@ private fun SectionTitle(text: String) {
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
         color = PixelColors.ShopPurpleDark,
-        modifier = Modifier.fillMaxWidth(),
+        // Ritmo uniforme en todas las secciones: 24 dp sobre el título
+        // (10 del arreglo vertical de la lista + 14 aquí) y 10 dp debajo
+        // (los del arreglo vertical hasta el siguiente elemento).
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = PixelSpacing.SectionTitleTopExtra),
     )
 }
 
@@ -1041,7 +1070,7 @@ private fun ConfigActionButton(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .height(PixelSpacing.ButtonHeight),
     ) {
         Text(text = text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
@@ -1230,7 +1259,8 @@ private fun EditBlackItemDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                // Etiquetas con el mismo gap (8 dp) sobre su campo.
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
             ) {
                 Text(
                     text = "Nombre del capricho",
@@ -1253,7 +1283,9 @@ private fun EditBlackItemDialog(
                         disabledContainerColor = PixelColors.DisabledBg,
                         cursorColor = PixelColors.ShopPurpleTop,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PixelSpacing.FieldHeight),
                 )
                 Text(
                     text = "Precio en monedas",
@@ -1277,7 +1309,9 @@ private fun EditBlackItemDialog(
                         disabledContainerColor = PixelColors.DisabledBg,
                         cursorColor = PixelColors.ShopPurpleTop,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PixelSpacing.FieldHeight),
                 )
                 Text(
                     text = "Límite",
@@ -1322,6 +1356,7 @@ private fun EditBlackItemDialog(
                     disabledContentColor = PixelColors.DisabledInk,
                 ),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
             ) {
                 Text(
                     text = "Guardar capricho",
@@ -1334,6 +1369,7 @@ private fun EditBlackItemDialog(
             TextButton(
                 onClick = { if (!saving) onDismiss() },
                 enabled = !saving,
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
             ) {
                 Text(
                     text = "Cancelar",

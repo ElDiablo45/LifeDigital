@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,9 +62,12 @@ import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.components.PixelProgressBar
 import com.dblife.app.ui.theme.PixelColors
+import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -239,13 +243,18 @@ fun HomeScreen(
             onRewardAnimationFinished = { rewardCoins = null },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp),
+                .height(248.dp),
         )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(
+                    start = PixelSpacing.ScreenMargin,
+                    end = PixelSpacing.ScreenMargin,
+                    top = PixelSpacing.StepMedium,
+                    bottom = PixelSpacing.StepSmall,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -263,6 +272,7 @@ fun HomeScreen(
                     contentColor = PixelColors.Cream,
                 ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
             ) {
                 Text(text = "+ Nueva misión", fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
@@ -279,8 +289,8 @@ fun HomeScreen(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp)
-                .height(48.dp),
+                .padding(horizontal = PixelSpacing.ScreenMargin)
+                .height(PixelSpacing.ButtonHeight),
         ) {
             Text(text = "Configuración", fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
@@ -292,7 +302,12 @@ fun HomeScreen(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(
+                        start = PixelSpacing.ScreenMargin,
+                        end = PixelSpacing.ScreenMargin,
+                        top = PixelSpacing.StepSmall,
+                        bottom = PixelSpacing.StepSmall,
+                    ),
             ) {
                 Text(
                     text = errorMessage.orEmpty(),
@@ -310,7 +325,12 @@ fun HomeScreen(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(
+                        start = PixelSpacing.ScreenMargin,
+                        end = PixelSpacing.ScreenMargin,
+                        top = PixelSpacing.StepSmall,
+                        bottom = PixelSpacing.StepSmall,
+                    ),
             ) {
                 Text(
                     text = infoMessage.orEmpty(),
@@ -340,11 +360,12 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    bottom = 16.dp,
+                    start = PixelSpacing.ScreenMargin,
+                    end = PixelSpacing.ScreenMargin,
+                    top = PixelSpacing.StepMedium,
+                    bottom = PixelSpacing.ScrollEndPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
             ) {
                 // Resurrección: solo con 0 vidas (los mercados están cerrados).
                 if (player.lives == 0) {
@@ -535,7 +556,7 @@ private fun PunishmentCard(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp),
+                        .height(PixelSpacing.ButtonHeight),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     Text(text = "Cumplido", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -553,7 +574,7 @@ private fun PunishmentCard(
                         ),
                         modifier = Modifier
                             .weight(1.3f)
-                            .height(46.dp),
+                            .height(PixelSpacing.ButtonHeight),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     ) {
                         Text(
@@ -623,7 +644,7 @@ private fun ResurrectionCard(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp),
+                        .height(PixelSpacing.ButtonHeight),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     Text(text = "+1", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -640,7 +661,7 @@ private fun ResurrectionCard(
                     ),
                     modifier = Modifier
                         .weight(1.3f)
-                        .height(46.dp),
+                        .height(PixelSpacing.ButtonHeight),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     Text(text = "Completar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -671,8 +692,11 @@ private fun HomeScene(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp),
+                .padding(PixelSpacing.ScreenMargin),
         ) {
+            // Fila 1 del HUD a todo ancho: corazones izquierda y monedas
+            // derecha, ambas píldoras con la misma altura (36 dp) y por tanto
+            // la misma línea base.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -682,20 +706,36 @@ private fun HomeScene(
                     color = PixelColors.ShopPurpleDark.copy(alpha = 0.78f),
                     shape = RoundedCornerShape(percent = 50),
                     shadowElevation = 4.dp,
-                    modifier = Modifier.semantics {
-                        contentDescription = "Vidas: ${player.lives} de ${GameConfig.maxLives}"
-                    },
+                    modifier = Modifier
+                        .height(PixelSpacing.HudPillHeight)
+                        .semantics {
+                            contentDescription = "Vidas: ${player.lives} de ${GameConfig.maxLives}"
+                        },
                 ) {
-                    PixelHearts(
-                        lives = player.lives,
-                        maxLives = GameConfig.maxLives,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = PixelSpacing.StepSmall),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PixelHearts(
+                            lives = player.lives,
+                            maxLives = GameConfig.maxLives,
+                            heartSize = 20.dp,
+                        )
+                    }
                 }
                 CoinCounter(coins = player.coins)
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(modifier = Modifier.height(PixelSpacing.StepSmall))
+            // Fila 2 del HUD a todo ancho: Nivel + Racha + barra de XP que
+            // ocupa el resto hasta el margen derecho (sin hueco vacío).
+            val (xpInLevel, xpNeeded) = xpProgressInLevel(player)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+            ) {
                 StatChip(text = "Nivel ${player.level}")
                 StatChip(
                     text = if (player.streakDays == 1) {
@@ -704,6 +744,33 @@ private fun HomeScene(
                         "Racha: ${player.streakDays} días"
                     },
                 )
+                Surface(
+                    color = PixelColors.ShopPurpleDark.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(percent = 50),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(PixelSpacing.HudChipHeight)
+                        .semantics {
+                            contentDescription = "Experiencia: $xpInLevel de $xpNeeded"
+                        },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(
+                                horizontal = PixelSpacing.StepSmall,
+                                vertical = PixelSpacing.StepSmall,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PixelProgressBar(
+                            currentQty = xpInLevel,
+                            targetQty = xpNeeded,
+                            completed = false,
+                        )
+                    }
+                }
             }
         }
 
@@ -720,8 +787,8 @@ private fun HomeScene(
             val t = progress.value
             val startX = sceneWidth * 0.50f - 11.dp
             val startY = sceneHeight * 0.62f
-            val endX = sceneWidth - 74.dp
-            val endY = 14.dp
+            val endX = sceneWidth - 64.dp
+            val endY = PixelSpacing.ScreenMargin + 7.dp
             repeat(5) { index ->
                 val localT = (t * 1.35f - index * 0.09f).coerceIn(0f, 1f)
                 val x = startX + (endX - startX) * localT
@@ -756,12 +823,16 @@ private fun CoinCounter(coins: Int) {
         color = PixelColors.ShopPurpleDark.copy(alpha = 0.78f),
         shape = RoundedCornerShape(percent = 50),
         shadowElevation = 4.dp,
-        modifier = Modifier.semantics {
-            contentDescription = "Monedas: $coins"
-        },
+        modifier = Modifier
+            .height(PixelSpacing.HudPillHeight)
+            .semantics {
+                contentDescription = "Monedas: $coins"
+            },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = PixelSpacing.StepSmall),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -782,15 +853,40 @@ private fun StatChip(text: String) {
         color = PixelColors.ShopPurpleDark.copy(alpha = 0.72f),
         shape = RoundedCornerShape(percent = 50),
         shadowElevation = 3.dp,
+        modifier = Modifier.height(PixelSpacing.HudChipHeight),
     ) {
-        Text(
-            text = text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = PixelColors.Cream,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = PixelColors.Cream,
+                maxLines = 1,
+            )
+        }
     }
+}
+
+/**
+ * XP dentro del nivel actual y XP necesaria para el siguiente, con la misma
+ * curva que `Levels` en dominio (solo lectura, sin tocarlo): el nivel `n`
+ * necesita `100 * n^1,5` XP y los umbrales son acumulados.
+ */
+private fun xpProgressInLevel(player: Player): Pair<Int, Int> {
+    fun neededFor(level: Int): Int = (100 * level.toDouble().pow(1.5)).roundToInt()
+    val level = player.level.coerceAtLeast(1)
+    var startOfLevel = 0
+    for (n in 1 until level) {
+        startOfLevel += neededFor(n)
+    }
+    val needed = neededFor(level)
+    val current = (player.xp - startOfLevel).coerceIn(0, needed)
+    return current to needed
 }
 
 /** Color suave de la loseta del icono de cada misión. */
@@ -940,7 +1036,7 @@ private fun MissionCard(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp),
+                            .height(PixelSpacing.ButtonHeight),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     ) {
                         Text(text = "+1", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -957,7 +1053,7 @@ private fun MissionCard(
                         ),
                         modifier = Modifier
                             .weight(1.3f)
-                            .height(46.dp),
+                            .height(PixelSpacing.ButtonHeight),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     ) {
                         Text(text = "Completar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -1008,6 +1104,7 @@ private fun EmptyMissions(
                 contentColor = PixelColors.Cream,
             ),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.height(PixelSpacing.ButtonHeight),
         ) {
             Text(
                 text = "Crear mi primera misión",
