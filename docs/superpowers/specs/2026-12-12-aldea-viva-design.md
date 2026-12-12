@@ -1,6 +1,6 @@
 # «Aldea viva» — rediseño total de interfaces y eliminación del 3D: especificación
 
-> Estado: **aprobada por el usuario el 2026-12-12** (concepto A sin personaje, doble tema). Pendiente revisión del usuario de este documento antes del plan de implementación.
+> Estado: **aprobada por el usuario el 2026-12-12** (concepto A sin personaje, doble tema). **Actualización 2026-12-12 (segunda)**: a petición del usuario se integra **Material Design 3** y se trabaja con tres skills a la vez — `mobile-android-design` (Material 3 + Compose), `mobile-app-ui-design` (filosofía premium tipo Duolingo/Airbnb) y `ui-ux-pro-max` (datos + checklist) — con acabado y accesibilidad de grado profesional («de empresa») en botones, interfaces y menús (ver §2.1 y §6). Pendiente revisión del usuario de este documento antes del plan de implementación.
 > Fecha: 2026-12-12 · Sustituye visualmente al rediseño oscuro/claro del 2026-12-12 (mismo sistema de tokens Nunito/spacing, composición completamente nueva). La skill `ui-ux-pro-max` se consultó mano a mano: su base para «RPG/cozy game» no devolvió sistema útil (azul corporativo genérico; 0 resultados en dominio producto) y varios CSV faltan en la instalación; la dirección se sintetiza desde las directrices del usuario (oscuro de sus imágenes de referencia, bordes finos, radios grandes, iconos vectoriales, acentos de juego) + la paleta oscura validada por la skill (`#0F0F23`) + `pro-rules.md`. Queda registrado como fallback fundamentado, no como resultado de la base de datos.
 
 ## 1. Decisiones tomadas
@@ -23,6 +23,14 @@
 - **Acentos de juego** (sin cambios de token): violeta marca, dorado monedas/insignias, verde acción, rojo peligro/vidas. El color nunca es único indicador.
 - **Barra inferior flotante**: píldora de cristal despegada (margen lateral 16dp, inferior 12dp + insets del sistema), radio 24dp, item activo con pastilla violeta e icono+etiqueta.
 - **Tipografía**: Nunito existente, escala actual; cifras del HUD en ExtraBold.
+
+### 2.1 Material Design 3 y acabado profesional (actualización con las tres skills)
+
+- **Roles M3 completos en ambos esquemas** (`mobile-android-design`): además de los tokens actuales, se definen y usan los pares contenedor/sobre-contenedor de M3 — `primary/primaryContainer`, `secondary/secondaryContainer`, `tertiary/tertiaryContainer` (el dorado de juego vive como terciario), `error/errorContainer` (castigos y avisos de peligro), `surfaceContainerLow/High` (niveles tonales de los paneles de cristal y la lámina) y `surfaceInverse` donde la escena lo exija. Nada de hex en pantallas: todo el color pasa por `MaterialTheme.colorScheme` o por los tokens semánticos de §2.
+- **Sin dynamic color** (desviación deliberada de la recomendación por defecto de la skill): la paleta de marca y las escenas ilustradas necesitan valores controlados para el test de contraste y la identidad; el color dinámico del fondo de pantalla rompería ambas. Registrado para que nadie lo «arregle» sin decidirlo.
+- **Navegación M3**: la barra inferior flotante sigue el patrón `NavigationBar` de M3 — indicador activo en pastilla `secondaryContainer`, icono + etiqueta siempre visibles (nunca icono solo), estado seleccionado expuesto a accesibilidad, targets ≥48dp, orden de foco = orden visual. Los menús y diálogos usan componentes M3 (`AlertDialog`, `ModalBottomSheet` para la lámina de Inicio si el gesto lo permite sin romper los humos; si no, panel fijo equivalente con la misma jerarquía).
+- **Principios `mobile-app-ui-design` aplicados**: jerarquía clara por pantalla (un elemento manda: en Inicio, la lámina de encargos; la escena adorna); acciones primarias en la **zona del pulgar** (abajo, sobre la lámina); regla de color 60/30/10 (60 % neutral/escena, 30 % superficies y texto, 10 % acentos de acción); espaciado en rejilla de 8 (ya es el sistema `PixelSpacing`); **momento pico** = completar una misión (check con spring + vuelo de monedas + saldo ya existente) y **cierre** = la cabecera de la lámina afirma el progreso del día con los datos que ya hay (sin textos nuevos obligatorios: si se añade una afirmación, será solo presentación sobre estado existente y los humos deberán seguir verdes).
+- **Accesibilidad de grado profesional** (checklist `pro-rules.md` de `ui-ux-pro-max` + reglas de la skill Android de la casa): todos los botones con nombre accesible y estado (deshabilitado real con semántica, jamás «parece botón pero no hace nada»); iconos decorativos ocultos del árbol de accesibilidad junto a texto visible; menú/diálogos con orden de foco correcto y sin trampas de foco; contraste ≥4.5:1 texto y ≥3:1 iconos/bordes **incluidos los pares contenedor M3 y el cristal sobre la escena** (test ampliado); targets ≥48dp; tamaños de texto del sistema sin recortes (verificación 320dp + fuente ×1.3); movimiento reducido respetado.
 
 ## 3. Pantallas (composición nueva, contenido idéntico)
 
@@ -62,7 +70,7 @@
 
 - Suite completa en verde (135 tests; los humos solo regeneran capturas — se releen todas, claro y oscuro).
 - `probador-dispositivo`: emulador en oscuro y claro — Inicio sin personaje (escena + lámina, completar misión y ver check/monedas), Mercado, Mercado negro, Configuración, Calendario, Estadísticas; sin solapes ni textos cortados.
-- `revisor`: estático — sin hex fuera de tema/escenas, sin cambios de lógica/textos, 3D realmente eliminado (grep `SceneView|sceneview|LocalUse3DCharacter|models/` en `app/src/main` vacío salvo dominio), test de contraste cubre cristal sobre escena.
+- `revisor`: estático — sin hex fuera de tema/escenas, sin cambios de lógica/textos, 3D realmente eliminado (grep `SceneView|sceneview|LocalUse3DCharacter|models/` en `app/src/main` vacío salvo dominio), test de contraste cubre cristal sobre escena y pares contenedor M3, semántica de navegación/botones M3 correcta.
 - Commit verificado en `desarrollo` + push. La fusión a `main` (`v0.6`, que ya incluía la revisión de la Fase 5 pendiente del usuario) sigue esperando su visto bueno en el Pixel físico.
 
 ## 8. Fuera de alcance
