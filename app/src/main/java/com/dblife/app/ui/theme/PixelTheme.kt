@@ -219,12 +219,6 @@ val PixelFontFamily: FontFamily = FontFamily(
  */
 val LocalPixelBreathing = staticCompositionLocalOf { true }
 
-/**
- * Activa el personaje 3D principal (SceneView/Filament) de Inicio. Los
- * tests Robolectric lo apagan y ven el muñeco pixel de reserva.
- */
-val LocalUse3DCharacter = staticCompositionLocalOf { true }
-
 /** Esquinas generosas de tienda móvil para los componentes Material. */
 private val SoftShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),

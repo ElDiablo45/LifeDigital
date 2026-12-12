@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- La app es 100 % local: se retiran los permisos que SceneView declararía. -->
+    <!-- La app es 100 % local: se retiran permisos que alguna librería declararía. -->
     <uses-permission
         android:name="android.permission.INTERNET"
         tools:node="remove" />

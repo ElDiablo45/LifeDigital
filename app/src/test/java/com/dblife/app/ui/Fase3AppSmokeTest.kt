@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.dblife.app.ui.theme.LocalPixelBreathing
-import com.dblife.app.ui.theme.LocalUse3DCharacter
 import com.dblife.app.ui.theme.PixelTheme
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -50,7 +49,6 @@ class Fase3AppSmokeTest {
             PixelTheme {
                 CompositionLocalProvider(
                     LocalPixelBreathing provides false,
-                    LocalUse3DCharacter provides false,
                 ) {
                     LifeDigitalShell()
                 }

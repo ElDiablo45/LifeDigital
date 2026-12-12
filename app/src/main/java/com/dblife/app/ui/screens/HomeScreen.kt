@@ -53,8 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.core.GameConfig
-import com.dblife.app.domain.CosmeticCatalog
-import com.dblife.app.domain.CosmeticState
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.HealthKind
 import com.dblife.app.domain.Levels
@@ -77,8 +75,6 @@ import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.components.PixelProgressBar
-import com.dblife.app.ui.components.PixelShopIcon
-import com.dblife.app.ui.components.Scene3DCharacter
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
@@ -111,9 +107,7 @@ import com.dblife.app.ui.components.PixelTonalButton
 /**
  * Pantalla de Inicio (Fase 1): escena de pueblo/granja con la cabecera HUD
  * (corazones, monedas, nivel y racha) y las misiones del periodo agrupadas
- * por frecuencia. El avatar 3D sencillo vuelve a la escena (Fase 5) con el
- * atuendo equipado y animación por eventos (Idle/Jump_Idle/Hit_A/Death_A/
- * Lie_Idle); las monedas siguen volando al contador al cobrar una
+ * por frecuencia; las monedas siguen volando al contador al cobrar una
  * recompensa. Calendario y Estadísticas se abren desde aquí, junto a
  * Configuración.
  */
@@ -152,14 +146,6 @@ fun HomeScreen(
     val timerSessions by repository.timerSessions.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
-    val cosmetics by repository.cosmetics.collectAsStateWithLifecycle(
-        initialValue = CosmeticState(),
-    )
-    val equippedClothesDef = CosmeticCatalog.item(cosmetics.equippedClothes)
-        ?: CosmeticCatalog.item(CosmeticCatalog.ROGUE)
-    val equippedAccessoryDef = cosmetics.equippedAccessory?.let { accessoryKey ->
-        CosmeticCatalog.equippableDef(accessoryKey)
-    }
     val shieldQty = inventory.firstOrNull { it.itemKey == ShopCatalog.SHIELD }?.quantity ?: 0
 
     // Estado de Health Connect leído desde la UI (Fase 4): se refresca al
@@ -193,45 +179,6 @@ fun HomeScreen(
     var busyTimerMissionId by remember { mutableStateOf<Long?>(null) }
     var busyHealth by remember { mutableStateOf(false) }
 
-    // Personaje 3D: gesto transitorio por evento de juego (sin bucle).
-    // Mientras hay uno activo manda sobre el estado base; al cabo de su
-    // duración se vuelve al estado base según las vidas actuales. Cada
-    // evento nuevo incrementa la clave y cancela el retraso anterior, así
-    // que ningún gesto queda pegado si llega otro a mitad.
-    var transientAnimationName by remember { mutableStateOf<String?>(null) }
-    var transientDurationMs by remember { mutableIntStateOf(0) }
-    var transientKey by remember { mutableIntStateOf(0) }
-    var lastSeenLives by remember { mutableStateOf<Int?>(null) }
-
-    fun showTransientAnimation(name: String, durationMs: Int) {
-        transientAnimationName = name
-        transientDurationMs = durationMs
-        transientKey++
-    }
-
-    LaunchedEffect(transientKey) {
-        if (transientAnimationName != null && transientDurationMs > 0) {
-            delay(transientDurationMs.toLong())
-            transientAnimationName = null
-        }
-    }
-
-    // Perder una vida: gesto de daño y, si las vidas llegan a 0, caída. Se
-    // detecta comparando con el último valor visto, así que también salta
-    // cuando la liquidación al abrir Inicio resta la vida. La primera
-    // lectura solo fija la referencia, sin gesto.
-    LaunchedEffect(player.lives) {
-        val previousLives = lastSeenLives
-        if (previousLives != null && player.lives < previousLives) {
-            if (player.lives == 0) {
-                showTransientAnimation("Death_A", 1800)
-            } else {
-                showTransientAnimation("Hit_A", 1200)
-            }
-        }
-        lastSeenLives = player.lives
-    }
-
     // Al abrir Inicio se liquidan los periodos vencidos (idempotente en el
     // repositorio). Los errores se muestran tal cual, sin genérico.
     LaunchedEffect(Unit) {
@@ -256,9 +203,6 @@ fun HomeScreen(
                     // celebrateKey se conserva: marca el momento de cobro que
                     // dispara el vuelo de monedas hacia el contador del HUD.
                     celebrateKey++
-                    // «Jump_Idle» y no «Cheer»: Cheer trae desplazamiento de
-                    // raíz que aleja al personaje de la cámara.
-                    showTransientAnimation("Jump_Idle", 1600)
                 }
                 if (outcome.coinsAwarded > 0) {
                     rewardCoins = outcome.coinsAwarded
@@ -447,7 +391,6 @@ fun HomeScreen(
                 errorMessage = null
                 if (outcome.justCompleted) {
                     celebrateKey++
-                    showTransientAnimation("Jump_Idle", 1800)
                     infoMessage = "¡Has resucitado con ${GameConfig.reviveLives} vidas!"
                 } else {
                     infoMessage = "Progreso de resurrección actualizado: ${outcome.newQty}."
@@ -463,12 +406,6 @@ fun HomeScreen(
         }
     }
 
-    // Estado base del personaje 3D según las vidas; el gesto transitorio por
-    // evento (si hay uno en curso) tiene prioridad y va sin bucle.
-    val baseCharacterAnimation = if (player.lives == 0) "Lie_Idle" else "Idle"
-    val characterAnimationName = transientAnimationName ?: baseCharacterAnimation
-    val characterAnimationLoop = transientAnimationName == null
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -477,11 +414,6 @@ fun HomeScreen(
         HomeScene(
             player = player,
             celebrateKey = celebrateKey,
-            characterAnimationName = characterAnimationName,
-            characterAnimationLoop = characterAnimationLoop,
-            characterModelAsset = equippedClothesDef?.modelAsset ?: "models/Rogue.glb",
-            accessoryIconKey = equippedAccessoryDef?.iconKey,
-            accessoryTitle = equippedAccessoryDef?.title,
             rewardCoins = rewardCoins,
             rewardKey = rewardKey,
             onRewardAnimationFinished = { rewardCoins = null },
@@ -917,11 +849,6 @@ private fun ResurrectionCard(
 private fun HomeScene(
     player: Player,
     celebrateKey: Int,
-    characterAnimationName: String,
-    characterAnimationLoop: Boolean,
-    characterModelAsset: String,
-    accessoryIconKey: String?,
-    accessoryTitle: String?,
     rewardCoins: Int?,
     rewardKey: Int,
     onRewardAnimationFinished: () -> Unit,
@@ -934,57 +861,6 @@ private fun HomeScene(
         // Fondo de pueblo/granja y HUD.
         // celebrateKey marca el cobro que dispara el vuelo de monedas de abajo.
         PixelBackground(modifier = Modifier.fillMaxSize())
-
-        // Personaje principal 3D en el mismo hueco que ocupaba el 3D en la
-        // integración anterior (centrado abajo, 112×168 dp, encuadre ya
-        // validado en reposo). El pixel queda como reserva dentro de
-        // Scene3DCharacter: mientras carga el modelo y en Robolectric, donde
-        // recibe las mismas vidas/celebración de siempre.
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .width(112.dp)
-                .height(168.dp),
-        ) {
-            Scene3DCharacter(
-                animationName = characterAnimationName,
-                animationLoop = characterAnimationLoop,
-                fallbackLives = player.lives,
-                fallbackCelebrateKey = celebrateKey,
-                modelAsset = characterModelAsset,
-                modifier = Modifier.fillMaxSize(),
-            )
-            // Accesorio equipado como insignia con su icono en una esquina
-            // del escenario del personaje (solo si hay accesorio equipado).
-            if (accessoryIconKey != null) {
-                Surface(
-                    color = pixelCardElevatedColor().copy(alpha = 0.92f),
-                    border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(percent = 50),
-                    shadowElevation = pixelCardElevation(),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(40.dp)
-                        .padding(2.dp)
-                        .semantics {
-                            contentDescription =
-                                "Accesorio equipado: ${accessoryTitle ?: accessoryIconKey}"
-                        },
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PixelShopIcon(
-                            iconKey = accessoryIconKey,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-            }
-        }
 
         Column(
             modifier = Modifier

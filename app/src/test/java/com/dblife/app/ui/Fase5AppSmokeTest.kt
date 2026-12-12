@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.dblife.app.ui.theme.LocalPixelBreathing
-import com.dblife.app.ui.theme.LocalUse3DCharacter
 import com.dblife.app.ui.theme.PixelTheme
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -34,8 +33,7 @@ import java.util.Locale
 
 /**
  * Prueba de humo de la Fase 5 sin emulador ni móvil físico (Robolectric,
- * mismo patrón directo por semántica que Fase 1/2/3/4, con
- * `LocalUse3DCharacter=false` para ver el fallback pixel del avatar):
+ * mismo patrón directo por semántica que Fase 1/2/3/4):
  *
  * 1. Crea y completa una diaria «PRUEBA-5» (Inicio muestra «Monedas: 10»).
  * 2. Abre Calendario: cabecera del mes actual en español, el número de hoy
@@ -60,7 +58,6 @@ class Fase5AppSmokeTest {
             PixelTheme {
                 CompositionLocalProvider(
                     LocalPixelBreathing provides false,
-                    LocalUse3DCharacter provides false,
                 ) {
                     LifeDigitalShell()
                 }

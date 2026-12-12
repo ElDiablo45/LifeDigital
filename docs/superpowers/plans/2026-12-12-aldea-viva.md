@@ -34,7 +34,7 @@
 - [ ] **Step 1: Grep previo** de `Scene3DCharacter|LocalUse3DCharacter|rememberModelInstance|sceneview` en `app/src` y anota cada uso (informe).
 - [ ] **Step 2:** Borra ficheros/modelos, quita la dependencia y el CompositionLocal, limpia HomeScreen y el harness de tests.
 - [ ] **Step 3:** Suite completa verde con JDK 21: `.\gradlew.bat testDebugUnitTest assembleDebug --console=plain` (135 tests; si el conteo cambia por quitar el test nocturno del 3D, dilo). Anota el tamaño de la APK (`app/build/outputs/apk/debug/app-debug.apk`, bytes) para comparar al cierre.
-- [ ] **Step 4: Informe** (sin commit): usos encontrados, qué se borró, tamaño de APK antes (51.050.462 bytes en la build de la Fase 5 fix2) / después, desviaciones.
+- [x] **Step 4: Informe** (sin commit): usos encontrados, qué se borró, tamaño de APK antes (51.050.462 bytes en la build de la Fase 5 fix2) / después, desviaciones. **Hecha**: grep 3D a cero en `app/src`, APK 15.112.663 bytes (−35,9 MB), jvmTarget vueltos a 17 (solo SceneView exigía 21), `PixelCharacter` borrado conservando `PixelShopkeeper` (usado en Mercado negro).
 
 ### Task 2: Roles Material 3 completos + cristal + test ampliado (interfaz-pixel)
 
