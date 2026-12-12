@@ -1,8 +1,10 @@
 package com.dblife.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,12 +53,8 @@ import com.dblife.app.ui.screens.MarketScreen
 import com.dblife.app.ui.screens.StatsScreen
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
-import com.dblife.app.ui.components.pixelAccentText
-import com.dblife.app.ui.components.pixelBorderColor
-import com.dblife.app.ui.components.pixelPrimaryColor
 import com.dblife.app.ui.components.pixelScreenColor
 import com.dblife.app.ui.components.pixelSecondaryText
-import com.dblife.app.ui.components.pixelSurfaceColor
 import com.dblife.app.ui.components.pixelCardElevation
 
 /**
@@ -140,32 +139,42 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Barra inferior flotante «Aldea viva» (Task 3): píldora de cristal despegada
+ * del borde — margen lateral [PixelSpacing.ScreenMargin], 12 dp sobre el inset
+ * de navegación del sistema (`navigationBarsPadding`), radio 24 dp, fondo
+ * [PixelColors.GlassDark]/[PixelColors.GlassLight] según tema y borde 1 dp
+ * `outline`. Al vivir en el `bottomBar` del [Scaffold], su alto total
+ * (barra + respiro inferior + inset) ya entra en el padding del contenido:
+ * nada queda oculto tras la píldora. Las alturas de [PixelSpacing] de los
+ * items no cambian; destinos, textos y semántica M3 (rol Tab + `selected`,
+ * icono y etiqueta siempre visibles) se conservan.
+ */
 @Composable
 private fun PixelBottomBar(
     current: BottomDestination,
     onSelect: (BottomDestination) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
-        color = pixelSurfaceColor(),
+        color = if (isSystemInDarkTheme()) PixelColors.GlassDark else PixelColors.GlassLight,
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, scheme.outline),
         shadowElevation = pixelCardElevation(),
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(
+                start = PixelSpacing.ScreenMargin,
+                end = PixelSpacing.ScreenMargin,
+                bottom = 12.dp,
+            ),
     ) {
-        Column {
-            // Borde superior de la barra con el token del tema; las alturas
-            // tokenizadas de PixelSpacing no cambian entre temas ni pestañas.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(pixelBorderColor()),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(PixelSpacing.BottomBarHeight),
-            ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(PixelSpacing.BottomBarHeight),
+        ) {
             BottomDestination.entries.forEach { dest ->
                 val selected = dest == current
                 Column(
@@ -180,8 +189,8 @@ private fun PixelBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    // Pastilla `primary` activa alrededor del icono suave: el
-                    // contenedor mide lo mismo en los 3 items.
+                    // Pastilla activa M3 `secondaryContainer` alrededor del icono
+                    // suave: el contenedor mide lo mismo en los 3 items.
                     Box(
                         modifier = Modifier
                             .size(
@@ -190,7 +199,7 @@ private fun PixelBottomBar(
                             )
                             .background(
                                 color = if (selected) {
-                                    pixelPrimaryColor()
+                                    scheme.secondaryContainer
                                 } else {
                                     Color.Transparent
                                 },
@@ -198,9 +207,16 @@ private fun PixelBottomBar(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
+                        // El icono se dibuja siempre con su paleta de reposo
+                        // (tinta `onSurface` + dorado del tema): su paleta de
+                        // seleccionado (blanco/dorado, pensada para la antigua
+                        // pastilla `primary`) quedaría casi invisible sobre la
+                        // `secondaryContainer` clara. La selección se lee en la
+                        // pastilla, en la etiqueta `onSecondaryContainer` y en
+                        // la semántica `selected`.
                         PixelBottomIcon(
                             destination = dest,
-                            selected = selected,
+                            selected = false,
                             modifier = Modifier.size(26.dp),
                         )
                     }
@@ -229,13 +245,12 @@ private fun PixelBottomBar(
                             fontSize = 14.sp,
                             lineHeight = 17.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (selected) pixelAccentText() else pixelSecondaryText(),
+                            color = if (selected) scheme.onSecondaryContainer else pixelSecondaryText(),
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                         )
                     }
                 }
-            }
             }
         }
     }

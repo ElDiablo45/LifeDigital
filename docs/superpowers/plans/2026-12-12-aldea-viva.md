@@ -62,7 +62,7 @@
 - [ ] **Step 1:** Implementa variantes de escena y velo (velo = rectángulo `background` con alpha 0.55–0.7 según pantalla, lo aplica cada pantalla o el propio fondo con parámetro `veilAlpha`; si lo aplica la pantalla, que sea un token).
 - [ ] **Step 2:** Barra flotante en `LifeDigitalShell` sin cambiar destinos, textos ni semántica (`Icons`/etiquetas actuales, estado seleccionado expuesto).
 - [ ] **Step 3:** Suite verde + leer capturas regeneradas (Inicio/Mercado ya cambian de fondo): sin textos cortados, barra sin tapar contenido.
-- [ ] **Step 4: Informe** (sin commit).
+- [x] **Step 4: Informe** (sin commit). **Hecha**: enum `PixelScene` (PLAZA intacta, MARKET con puestos y toldos, ALLEY nocturna cerrada siempre, WORKSHOP simplificada) + `veilAlpha`; barra inferior flotante de cristal con pastilla `secondaryContainer`, insets y semántica M3. MARKET/ALLEY/WORKSHOP se consumen en Tasks 4–5.
 
 ### Task 4: Inicio como lámina sobre la plaza (interfaz-pixel)
 
