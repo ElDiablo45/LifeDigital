@@ -133,7 +133,10 @@ object PixelColors {
     val BorderLight = Color(0xFF645C81)
     val TextLightPrimary = Color(0xFF241A38)
     val TextLightSecondary = Color(0xFF5E5480)
-    val GoldTextLight = Color(0xFF9A6B00)
+    // Ajuste B2 del revisor: #9A6B00 sobre GlassLight compuesto sobre
+    // NightLow (Mercado negro en claro) medía ~4.28:1; #8F6200 sube a
+    // ~4.89:1 ahí y ~5.36:1 sobre blanco opaco (ThemeContrastTest).
+    val GoldTextLight = Color(0xFF8F6200)
     val GreenLight = Color(0xFF2E7D46)
 
     // Botón verde de acción en oscuro (spec §2): relleno #57D977 con texto

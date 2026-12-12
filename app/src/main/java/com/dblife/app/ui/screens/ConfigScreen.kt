@@ -594,11 +594,20 @@ fun ConfigScreen(
         }
         if (missions.isEmpty()) {
             item(key = "misiones-vacio") {
-                Text(
-                    text = "Todavía no tienes misiones.",
-                    fontSize = 15.sp,
-                    color = pixelSecondaryText(),
-                )
+                Surface(
+                    color = pixelGlassColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = pixelCardElevation(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Todavía no tienes misiones.",
+                        fontSize = 15.sp,
+                        color = pixelSecondaryText(),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
         } else {
             items(
@@ -717,11 +726,20 @@ fun ConfigScreen(
         }
         if (punishmentDefs.isEmpty()) {
             item(key = "retos-vacio") {
-                Text(
-                    text = "Todavía no tienes retos castigo.",
-                    fontSize = 15.sp,
-                    color = pixelSecondaryText(),
-                )
+                Surface(
+                    color = pixelGlassColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = pixelCardElevation(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Todavía no tienes retos castigo.",
+                        fontSize = 15.sp,
+                        color = pixelSecondaryText(),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
         } else {
             items(
@@ -867,11 +885,20 @@ fun ConfigScreen(
         }
         if (blackItemDefs.isEmpty()) {
             item(key = "caprichos-vacio") {
-                Text(
-                    text = "Todavía no tienes caprichos.",
-                    fontSize = 15.sp,
-                    color = pixelSecondaryText(),
-                )
+                Surface(
+                    color = pixelGlassColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = pixelCardElevation(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Todavía no tienes caprichos.",
+                        fontSize = 15.sp,
+                        color = pixelSecondaryText(),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
         } else {
             items(
@@ -985,11 +1012,20 @@ fun ConfigScreen(
         }
         if (reminders.isEmpty()) {
             item(key = "recordatorios-vacio") {
-                Text(
-                    text = "Todavía no tienes recordatorios.",
-                    fontSize = 15.sp,
-                    color = pixelSecondaryText(),
-                )
+                Surface(
+                    color = pixelGlassColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = pixelCardElevation(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Todavía no tienes recordatorios.",
+                        fontSize = 15.sp,
+                        color = pixelSecondaryText(),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
         } else {
             items(
@@ -1328,10 +1364,13 @@ private fun SectionTitle(text: String) {
         color = pixelAccentText(),
         // Ritmo uniforme en todas las secciones: 24 dp sobre el título
         // (10 del arreglo vertical de la lista + 14 aquí) y 10 dp debajo
-        // (los del arreglo vertical hasta el siguiente elemento).
+        // (los del arreglo vertical hasta el siguiente elemento). La
+        // píldora de cristal (patrón del título de sección del Mercado
+        // negro) separa el acento del velo del taller (B1 del revisor).
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = PixelSpacing.SectionTitleTopExtra),
+            .padding(top = PixelSpacing.SectionTitleTopExtra)
+            .background(pixelGlassColor(), RoundedCornerShape(percent = 50))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
 

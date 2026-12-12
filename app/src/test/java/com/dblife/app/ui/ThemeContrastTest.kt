@@ -233,17 +233,28 @@ class ThemeContrastTest {
             "CardWhite/GreenLight",
             blanco, PixelColors.GreenLight, 4.5,
         )
-        // Dorado oscuro pensado para texto sobre blanco.
+        // Dorado oscuro pensado para texto sobre blanco opaco (con el
+        // valor B2 #8F6200 mide ~5.36:1; ver PixelTheme).
         assertContraste(
             "GoldTextLight/Blanco",
             PixelColors.GoldTextLight, blanco, 4.5,
         )
-        // Sobre BgLight el dorado baja a ~4.24:1, por debajo del 4.5 del
-        // texto normal, pero en MarketScreen solo se usa como titular
-        // grande (15–16sp Bold en «N monedas»), así que basta ≥3.0:1.
+        // Sobre BgLight el dorado quedó en ~4.85:1 con el valor B2, pero
+        // en MarketScreen solo se usa como titular grande (15–16sp Bold
+        // en «N monedas»), así que este par se documenta con ≥3.0:1.
         assertContraste(
             "GoldTextLight/BgLight",
             PixelColors.GoldTextLight, PixelColors.BgLight, 3.0,
+        )
+        // B2 del revisor: dorado claro sobre el cristal claro compuesto
+        // sobre NightLow (fondo de escena real del Mercado negro en
+        // claro, ALLEY siempre nocturno); con #8F6200 mide ~4.89:1.
+        val cristalSobreNightLow = compuesto(
+            PixelColors.GlassLight, PixelColors.NightLow, PixelColors.GlassLight.alpha,
+        )
+        assertContraste(
+            "GoldTextLight/CristalClaroSobreNightLow",
+            PixelColors.GoldTextLight, cristalSobreNightLow, 4.5,
         )
         // Error como texto sobre blanco y onError (blanco) sobre el error.
         assertContraste(
@@ -346,6 +357,32 @@ class ThemeContrastTest {
         assertContraste(
             "BorderLight/CristalClaro",
             PixelColors.BorderLight, cristalClaro, 3.0,
+        )
+        // B1 del revisor (Configuración en claro, sobre el velo): la
+        // escena WORKSHOP baja hasta SoilDark y el velo es BgLight al
+        // 0.65 (`veilAlpha` de ConfigScreen) sobre ese token; encima va
+        // el cristal claro (GlassLight) de los vacíos y de la píldora de
+        // SectionTitle. Sin cristal, secundario/acento medían
+        // ~3.42:1/~3.51:1 sobre ese velo (zona baja del taller); con
+        // cristal miden ~6.6:1/~6.8:1.
+        val veloTallerClaro = compuesto(
+            PixelColors.BgLight, PixelColors.SoilDark, 0.65f,
+        )
+        val cristalConfiguracionClaro = compuesto(
+            PixelColors.GlassLight, veloTallerClaro, PixelColors.GlassLight.alpha,
+        )
+        // Vacíos de 15sp: TextLightSecondary (`pixelSecondaryText()` en
+        // claro) sobre el cristal de su Surface.
+        assertContraste(
+            "TextLightSecondary/CristalConfiguracionSobreVeloSoilDark",
+            PixelColors.TextLightSecondary, cristalConfiguracionClaro, 4.5,
+        )
+        // Título de sección: par documentado del acento en claro
+        // (`pixelAccentText()` = primary = ShopPurpleTop, 20sp Bold)
+        // sobre la píldora de cristal de SectionTitle.
+        assertContraste(
+            "ShopPurpleTop/CristalConfiguracionSobreVeloSoilDark",
+            PixelColors.ShopPurpleTop, cristalConfiguracionClaro, 4.5,
         )
     }
 }

@@ -149,19 +149,6 @@ fun pixelDisabledContainer(): Color =
 fun pixelGlassColor(): Color =
     if (isSystemInDarkTheme()) PixelColors.GlassDark else PixelColors.GlassLight
 
-/**
- * Fondo elevado semitransparente para las píldoras del HUD sobre la escena:
- * oscuro en ambos temas (la escena es cielo, de día o de noche) con el texto
- * crema siempre legible; el borde fino es el token `outline` de cada tema.
- */
-@Composable
-fun pixelHudColor(): Color =
-    if (isSystemInDarkTheme()) {
-        PixelColors.CardDarkElevated.copy(alpha = 0.9f)
-    } else {
-        PixelColors.ShopPurpleDark.copy(alpha = 0.82f)
-    }
-
 private enum class PixelButtonKind { PRIMARY, ACTION, GOLD, TONAL }
 
 /** Botón principal violeta del kit (radio 16 dp, altura 48 dp, presión 0.97). */

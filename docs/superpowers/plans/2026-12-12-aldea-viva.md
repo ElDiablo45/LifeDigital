@@ -91,6 +91,6 @@
 
 ### Task 6: Verificación paralela y cierre
 
-- [ ] `probador-dispositivo`: emulador Pixel_9 oscuro y claro — Inicio (lámina, completar misión con check/monedas), Mercado, ropa, Mercado negro, Configuración, Calendario, Estadísticas; HUD a 411dp; sin 3D en ninguna parte. Mide/anota que la app abre sin SceneView.
-- [ ] `revisor`: estático — grep 3D vacío en `app/src/main` (salvo dominio), cero hex fuera de tema/escenas, cero cambios de lógica/textos, test de contraste cubre contenedores M3 y cristal sobre escena, semántica de navegación flotante.
-- [ ] Correcciones, suite verde, commit verificado en `desarrollo` + push (sin `gradle.properties`). Medir tamaño final de APK frente a 51.050.462 bytes y anotarlo en el mensaje/informe. PR a `main` `v0.6` solo tras visto bueno del usuario en su Pixel.
+- [x] `probador-dispositivo`: emulador Pixel_9 oscuro y claro — Inicio (lámina, completar misión con check/monedas), Mercado, ropa, Mercado negro, Configuración, Calendario, Estadísticas; HUD a 411dp; sin 3D en ninguna parte. **PASA con menores** en la build previa a las correcciones: Inicio sin personaje y HUD a fuente ×1.3 correctos; menores (recorte a ×1.3 del botón Configuración y «Mercado negro», toldos lavados tras el cristal claro, casitas tras la lámina en claro) registrados.
+- [x] `revisor`: estático — grep 3D vacío en `app/src/main` (salvo dominio), cero hex fuera de tema/escenas, cero cambios de lógica/textos, test de contraste cubre contenedores M3 y cristal sobre escena, semántica de navegación flotante. **NO APTO inicial** por B1/B2 de contraste; **APTO en re-revisión** tras corregirlos.
+- [x] Correcciones, suite verde, commit verificado en `desarrollo` + push (sin `gradle.properties`). APK final 15.509.479 bytes (frente a 51.050.462 sin Filament). PR a `main` `v0.6` solo tras visto bueno del usuario en su Pixel.
