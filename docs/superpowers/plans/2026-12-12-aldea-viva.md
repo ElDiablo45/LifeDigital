@@ -75,7 +75,7 @@
 
 - [ ] **Step 1:** Recompone HomeScene: fondo PLAZA a sangre, HUD flotante, lámina anclada con el contenido scrolleable existente dentro (mismo orden de foco visual→lectura).
 - [ ] **Step 2:** Suite verde; leer capturas claro/oscuro de Inicio: HUD sin solape a 411dp, lámina con radio y borde, sin textos cortados. Verificar la captura 320dp/fuente ×1.3 del HUD si el harness temporal sigue disponible; si no, dilo.
-- [ ] **Step 3: Informe** (sin commit).
+- [x] **Step 3: Informe** (sin commit). **Hecha**: plaza a sangre + HUD de cristal con cotas B1 intactas, lámina al 56 % con accesos a caballo del borde (`PixelGlassButton`) y entrada única de 280ms con `rememberSaveable`; en claro la franja visible es sobre todo cielo (las casitas quedan tras la lámina, se transparentan como siluetas). Queda para la pasada visual de Task 6/probador: captura 320dp/fuente ×1.3 del HUD no regenerada (cotas intactas en código).
 
 ### Task 5: Mercado, Mercado negro, Configuración, Calendario y Estadísticas (interfaz-pixel)
 

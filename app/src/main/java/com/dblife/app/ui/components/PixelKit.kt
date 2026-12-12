@@ -140,6 +140,16 @@ fun pixelDisabledContainer(): Color =
     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
 
 /**
+ * Cristal «Aldea viva» (Task 2): superficie del tema con alpha sobre la
+ * escena (`GlassDark` 0.92 en oscuro / `GlassLight` 0.94 en claro). El texto
+ * que va encima es siempre `onSurface` (ThemeContrastTest verifica ≥4.5:1
+ * del cristal compuesto sobre el color de escena más desfavorable).
+ */
+@Composable
+fun pixelGlassColor(): Color =
+    if (isSystemInDarkTheme()) PixelColors.GlassDark else PixelColors.GlassLight
+
+/**
  * Fondo elevado semitransparente para las píldoras del HUD sobre la escena:
  * oscuro en ambos temas (la escena es cielo, de día o de noche) con el texto
  * crema siempre legible; el borde fino es el token `outline` de cada tema.
@@ -204,6 +214,40 @@ fun PixelTonalButton(
     fontSize: TextUnit = 15.sp,
 ) {
     PixelKitButton(PixelButtonKind.TONAL, text, onClick, modifier, enabled, maxLines, fontSize)
+}
+
+/**
+ * Botón de cristal del kit (Task 4 de Aldea viva): contenedor
+ * [pixelGlassColor] con borde fino `outline` y texto `onSurface`, para
+ * flotar sobre la escena o sobre el borde de la lámina de Inicio. Misma
+ * presión 0.97, radio 16 dp y altura 48 dp que el resto; el relleno
+ * horizontal es menor (6 dp) porque comparte fila a tercios con etiquetas
+ * largas («Configuración», «Estadísticas»).
+ */
+@Composable
+fun PixelGlassButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    maxLines: Int = 1,
+    fontSize: TextUnit = 15.sp,
+) {
+    val scheme = MaterialTheme.colorScheme
+    PixelKitButtonImpl(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        containerColor = pixelGlassColor(),
+        contentColor = scheme.onSurface,
+        border = pixelSubtleBorder(),
+        maxLines = maxLines,
+        fontSize = fontSize,
+        disabledContainerColor = scheme.onSurface.copy(alpha = 0.12f),
+        disabledContentColor = scheme.onSurface.copy(alpha = 0.38f),
+        contentHorizontalPadding = 6.dp,
+    )
 }
 
 /**
@@ -289,6 +333,7 @@ private fun PixelKitButtonImpl(
     fontSize: TextUnit,
     disabledContainerColor: Color,
     disabledContentColor: Color,
+    contentHorizontalPadding: Dp = 12.dp,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -312,7 +357,7 @@ private fun PixelKitButtonImpl(
             disabledContentColor = disabledContentColor,
         ),
         interactionSource = interactionSource,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = contentHorizontalPadding, vertical = 8.dp),
         modifier = modifier
             .height(PixelSpacing.ButtonHeight)
             .graphicsLayer {
