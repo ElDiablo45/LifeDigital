@@ -1,18 +1,27 @@
 package com.dblife.app.ui.theme
 
+import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import com.dblife.app.R
 
 /**
  * Paleta cálida de pueblo/granja y de tienda móvil (arte original para dbLife).
@@ -84,6 +93,33 @@ object PixelColors {
     val CardWhite = Color(0xFFFFFFFF)
     val InkSoft = Color(0xFF4A3560)
     val TextMuted = Color(0xFF7A6A8A)
+
+    // Rediseño oscuro/claro (spec §2): tokens semánticos por tema. Los de
+    // juego existentes arriba se conservan; las pantallas pasan a leer
+    // estos tokens y/o MaterialTheme.colorScheme.
+    val BgDark = Color(0xFF0D0D17)
+    val SurfaceDark = Color(0xFF14121F)
+    val CardDark = Color(0xFF1C1A2B)
+    val CardDarkElevated = Color(0xFF262238)
+
+    // Desviación del valor de la tabla del spec §2 (#322E4D medía 1.50:1
+    // sobre BgDark): aclarado en la misma familia para superar el mínimo
+    // 3.0:1 de bordes con significado (ThemeContrastTest lo verifica).
+    val BorderDark = Color(0xFF6E6A8F)
+    val TextDarkPrimary = Color(0xFFF2F1F8)
+    val TextDarkSecondary = Color(0xFFA7A3BC)
+    val TextDarkDisabled = Color(0xFF6E6A82)
+
+    val BgLight = Color(0xFFF4F2FF)
+
+    // Desviación del valor de la tabla del spec §2 (#DDD6F3 medía 1.40:1
+    // sobre blanco): oscurecido en la misma familia lavanda para superar
+    // el mínimo 3.0:1 de bordes con significado (ThemeContrastTest).
+    val BorderLight = Color(0xFF8F84B8)
+    val TextLightPrimary = Color(0xFF241A38)
+    val TextLightSecondary = Color(0xFF5E5480)
+    val GoldTextLight = Color(0xFF9A6B00)
+    val GreenLight = Color(0xFF2E7D46)
 }
 
 /**
@@ -151,10 +187,16 @@ object PixelSpacing {
 }
 
 /**
- * Alias histórico: ya no es una fuente pixel. Todo el texto usa la tipografía
- * del sistema (`FontFamily.Default`, Roboto), que incluye á é í ó ú ü ñ ¡ ¿.
+ * Nunito completa (400/600/700/800/900) en res/font, latin-ext verificada:
+ * incluye á é í ó ú ü ñ ¡ ¿. Alias histórico: ya no es una fuente pixel.
  */
-val PixelFontFamily: FontFamily = FontFamily.Default
+val PixelFontFamily: FontFamily = FontFamily(
+    Font(R.font.nunito_regular, FontWeight.Normal),
+    Font(R.font.nunito_semibold, FontWeight.SemiBold),
+    Font(R.font.nunito_bold, FontWeight.Bold),
+    Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
+    Font(R.font.nunito_black, FontWeight.Black),
+)
 
 /**
  * Activa/desactiva las animaciones infinitas antiguas (respirar). Se conserva
@@ -240,28 +282,67 @@ private val SoftTypography = Typography(
     ),
 )
 
-private val SoftColorScheme = lightColorScheme(
+/**
+ * Esquema claro: evolución de la tienda lavanda, refinado con los tokens
+ * claros del spec §2 (mismo esqueleto que el esquema anterior).
+ */
+private val SoftLightColorScheme = lightColorScheme(
     primary = PixelColors.ShopPurpleTop,
     onPrimary = PixelColors.Cream,
     primaryContainer = PixelColors.GoldAction,
     onPrimaryContainer = PixelColors.Ink,
-    secondary = PixelColors.GreenAction,
-    onSecondary = PixelColors.Cream,
-    background = PixelColors.Parchment,
-    onBackground = PixelColors.Ink,
+    secondary = PixelColors.GreenLight,
+    onSecondary = PixelColors.CardWhite,
+    background = PixelColors.BgLight,
+    onBackground = PixelColors.TextLightPrimary,
     surface = PixelColors.CardWhite,
-    onSurface = PixelColors.Ink,
-    surfaceVariant = PixelColors.SoftLavenderBg,
-    onSurfaceVariant = PixelColors.InkSoft,
-    outline = PixelColors.ShopGoldDark,
-    error = PixelColors.ErrorRed,
-    onError = PixelColors.Cream,
+    onSurface = PixelColors.TextLightPrimary,
+    surfaceVariant = PixelColors.BgLight,
+    onSurfaceVariant = PixelColors.TextLightSecondary,
+    outline = PixelColors.BorderLight,
+    outlineVariant = PixelColors.BorderLight,
+    error = Color(0xFFC62636),
+    onError = PixelColors.CardWhite,
+)
+
+/**
+ * Esquema oscuro sobrio con acentos de juego (spec §2): base casi negra
+ * azulada, tarjetas un paso más claras y violeta de marca como acento.
+ */
+private val SoftDarkColorScheme = darkColorScheme(
+    primary = Color(0xFF7C3AED),
+    onPrimary = PixelColors.CardWhite,
+    primaryContainer = PixelColors.CardDarkElevated,
+    onPrimaryContainer = PixelColors.TextDarkPrimary,
+    secondary = Color(0xFFA78BFA),
+    onSecondary = PixelColors.BgDark,
+    background = PixelColors.BgDark,
+    onBackground = PixelColors.TextDarkPrimary,
+    surface = PixelColors.SurfaceDark,
+    onSurface = PixelColors.TextDarkPrimary,
+    surfaceVariant = PixelColors.CardDark,
+    onSurfaceVariant = PixelColors.TextDarkSecondary,
+    outline = PixelColors.BorderDark,
+    outlineVariant = PixelColors.BorderDark,
+    error = Color(0xFFF2555A),
+    onError = PixelColors.BgDark,
 )
 
 @Composable
 fun PixelTheme(content: @Composable () -> Unit) {
+    val darkTheme = isSystemInDarkTheme()
+    val view = LocalView.current
+    val activity = LocalContext.current as? Activity
+    if (!view.isInEditMode && activity != null) {
+        SideEffect {
+            val window = activity.window
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            WindowCompat.getInsetsController(window, view)
+                .isAppearanceLightStatusBars = !darkTheme
+        }
+    }
     MaterialTheme(
-        colorScheme = SoftColorScheme,
+        colorScheme = if (darkTheme) SoftDarkColorScheme else SoftLightColorScheme,
         typography = SoftTypography,
         shapes = SoftShapes,
         content = content,

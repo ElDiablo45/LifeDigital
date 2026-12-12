@@ -35,7 +35,7 @@
 - [ ] **Step 2: Ejecutar y ver fallar** (los tokens nuevos no existen): `.\gradlew.bat testDebugUnitTest --tests "com.dblife.app.ui.ThemeContrastTest"`.
 - [ ] **Step 3: Implementar tema dual + Nunito** en `PixelTheme.kt` con los valores del spec §2. `SoftColorScheme` pasa a dos esquemas; `PixelTheme` elige por `isSystemInDarkTheme()`. Shapes y `PixelSpacing` intactos. Apariencia de system bars acorde al tema mediante `SideEffect` en `PixelTheme` sobre la `Activity` (guardando null-safe: solo si hay activity).
 - [ ] **Step 4: Suite completa** con JDK 21 (`JAVA_HOME=C:\Users\mdavi\.jdks\jbr-21.0.11`): `testDebugUnitTest assembleDebug` en verde, 133 tests (132 + contraste). Los humos pueden regenerar capturas: leerlas y confirmar que el claro se ve como antes (sin cambios de pantalla en esta tarea salvo fuente).
-- [ ] **Step 5: Informe** (sin commit): tokens creados, ratios reales medidos por el test, capturas.
+- [x] **Step 5: Informe** (sin commit): tokens creados, ratios reales medidos por el test, capturas. **Hecha** (134 tests): desviación aprobada — bordes `#6E6A8F` (oscuro, 3.79:1) y `#8F84B8` (claro, 3.41:1) en vez de los hex del spec, porque a 1.4–1.5:1 no cumplían el mínimo 3:1 de accesibilidad. Pendiente para Task 2: la píldora «Racha: 0 días» queda solapada por la barra XP con Nunito más ancha (ver captura del humo).
 
 ### Task 2: Kit de componentes y pantallas (interfaz-pixel)
 
