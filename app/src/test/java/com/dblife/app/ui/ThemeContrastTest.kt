@@ -153,6 +153,59 @@ class ThemeContrastTest {
             "BorderDark/BgDark",
             PixelColors.BorderDark, PixelColors.BgDark, 3.0,
         )
+        // Roles contenedor M3 (Aldea viva Task 2): par sobre-contenedor de
+        // cada esquema, con los tokens exactos que asigna PixelTheme.
+        assertContraste(
+            "onPrimaryContainerDark/primaryContainerDark",
+            PixelColors.TextDarkPrimary, PixelColors.CardDarkElevated, 4.5,
+        )
+        assertContraste(
+            "onSecondaryContainerDark/secondaryContainerDark",
+            PixelColors.TextDarkPrimary, PixelColors.SecondaryContainerDark, 4.5,
+        )
+        assertContraste(
+            "onTertiaryContainerDark/tertiaryContainerDark",
+            PixelColors.Ink, PixelColors.ShopGold, 4.5,
+        )
+        // Terciario dorado de juego con su tinta oscura (mismo par que las
+        // insignias, aquí como rol M3 explícito).
+        assertContraste(
+            "onTertiaryDark/tertiaryDark",
+            PixelColors.Ink, PixelColors.GoldAction, 4.5,
+        )
+        assertContraste(
+            "onErrorContainerDark/errorContainerDark",
+            PixelColors.OnErrorContainerDark, PixelColors.ErrorContainerDark, 4.5,
+        )
+        // onSecondary oscuro por diseño del esquema (BgDark sobre el lila
+        // claro; blanco sobre ese lila no llegaría a 4.5:1, ver PixelKit).
+        assertContraste(
+            "onSecondaryDark/secondaryDark",
+            PixelColors.BgDark, PixelColors.SecondaryDark, 4.5,
+        )
+        // Cristal oscuro (GlassDark = SurfaceDark al 0.92) compuesto sobre
+        // la escena nocturna (NightMid, token real del tema).
+        val cristalOscuro = compuesto(
+            PixelColors.GlassDark, PixelColors.NightMid, PixelColors.GlassDark.alpha,
+        )
+        assertContraste(
+            "TextDarkPrimary/CristalOscuroSobreNightMid",
+            PixelColors.TextDarkPrimary, cristalOscuro, 4.5,
+        )
+        assertContraste(
+            "TextDarkSecondary/CristalOscuroSobreNightMid",
+            PixelColors.TextDarkSecondary, cristalOscuro, 4.5,
+        )
+        // Borde del cristal contra la escena detrás y contra su propio
+        // cristal (los dos adyacentes del borde de 1 dp).
+        assertContraste(
+            "BorderDark/NightMidEscena",
+            PixelColors.BorderDark, PixelColors.NightMid, 3.0,
+        )
+        assertContraste(
+            "BorderDark/CristalOscuro",
+            PixelColors.BorderDark, cristalOscuro, 3.0,
+        )
     }
 
     @Test
@@ -246,6 +299,53 @@ class ThemeContrastTest {
         assertContraste(
             "BorderLight/Blanco",
             PixelColors.BorderLight, blanco, 3.0,
+        )
+        // Roles contenedor M3 (Aldea viva Task 2): par sobre-contenedor de
+        // cada esquema, con los tokens exactos que asigna PixelTheme.
+        assertContraste(
+            "onPrimaryContainerLight/primaryContainerLight",
+            PixelColors.TextLightPrimary, PixelColors.PrimaryContainerLight, 4.5,
+        )
+        assertContraste(
+            "onSecondaryContainerLight/secondaryContainerLight",
+            PixelColors.OnSecondaryContainerLight, PixelColors.SecondaryContainerLight, 4.5,
+        )
+        assertContraste(
+            "onTertiaryContainerLight/tertiaryContainerLight",
+            PixelColors.Ink, PixelColors.ShopGold, 4.5,
+        )
+        // Terciario dorado de juego con su tinta oscura (mismo par que las
+        // insignias, aquí como rol M3 explícito).
+        assertContraste(
+            "onTertiaryLight/tertiaryLight",
+            PixelColors.Ink, PixelColors.GoldAction, 4.5,
+        )
+        assertContraste(
+            "onErrorContainerLight/errorContainerLight",
+            PixelColors.OnErrorContainerLight, PixelColors.ErrorContainerLight, 4.5,
+        )
+        // Cristal claro (GlassLight = blanco al 0.94) compuesto sobre el
+        // cielo diurno (SkyTop, token de escena ya existente).
+        val cristalClaro = compuesto(
+            PixelColors.GlassLight, PixelColors.SkyTop, PixelColors.GlassLight.alpha,
+        )
+        assertContraste(
+            "TextLightPrimary/CristalClaroSobreSkyTop",
+            PixelColors.TextLightPrimary, cristalClaro, 4.5,
+        )
+        assertContraste(
+            "TextLightSecondary/CristalClaroSobreSkyTop",
+            PixelColors.TextLightSecondary, cristalClaro, 4.5,
+        )
+        // Borde del cristal contra la escena detrás y contra su propio
+        // cristal (los dos adyacentes del borde de 1 dp).
+        assertContraste(
+            "BorderLight/SkyTopEscena",
+            PixelColors.BorderLight, PixelColors.SkyTop, 3.0,
+        )
+        assertContraste(
+            "BorderLight/CristalClaro",
+            PixelColors.BorderLight, cristalClaro, 3.0,
         )
     }
 }

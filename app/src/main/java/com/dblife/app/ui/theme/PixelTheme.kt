@@ -105,7 +105,10 @@ object PixelColors {
     // Desviación del valor de la tabla del spec §2 (#322E4D medía 1.50:1
     // sobre BgDark): aclarado en la misma familia para superar el mínimo
     // 3.0:1 de bordes con significado (ThemeContrastTest lo verifica).
-    val BorderDark = Color(0xFF6E6A8F)
+    // Segundo ajuste (Aldea viva Task 2): #6E6A8F medía 2.38:1 contra la
+    // escena nocturna NightMid detrás del cristal; aclarado a #8480A0
+    // (3.22:1 contra NightMid, 5.13:1 contra BgDark, ratios del test).
+    val BorderDark = Color(0xFF8480A0)
     val TextDarkPrimary = Color(0xFFF2F1F8)
     val TextDarkSecondary = Color(0xFFA7A3BC)
     val TextDarkDisabled = Color(0xFF6E6A82)
@@ -124,7 +127,10 @@ object PixelColors {
     // Desviación del valor de la tabla del spec §2 (#DDD6F3 medía 1.40:1
     // sobre blanco): oscurecido en la misma familia lavanda para superar
     // el mínimo 3.0:1 de bordes con significado (ThemeContrastTest).
-    val BorderLight = Color(0xFF8F84B8)
+    // Segundo ajuste (Aldea viva Task 2): #8F84B8 medía 1.83:1 contra el
+    // cielo SkyTop detrás del cristal; oscurecido a #645C81 (3.32:1 contra
+    // SkyTop, 6.20:1 contra blanco, ratios del test).
+    val BorderLight = Color(0xFF645C81)
     val TextLightPrimary = Color(0xFF241A38)
     val TextLightSecondary = Color(0xFF5E5480)
     val GoldTextLight = Color(0xFF9A6B00)
@@ -135,6 +141,31 @@ object PixelColors {
     // usa GreenLight con blanco (5.07:1). Tokens de tema, no hex por pantalla.
     val GreenActionDark = Color(0xFF57D977)
     val GreenActionDarkText = Color(0xFF06130B)
+
+    // Cristal de los paneles «Aldea viva» (Task 2): superficie del tema con
+    // el alpha del spec §2 (0.92 oscuro / 0.94 claro), para componer sobre
+    // la escena. Tokens de tema, no hex ni alphas sueltos en pantallas.
+    val GlassDark = SurfaceDark.copy(alpha = 0.92f)
+    val GlassLight = CardWhite.copy(alpha = 0.94f)
+
+    // Roles contenedor M3 claros (Task 2): tintes pálidos de la familia de
+    // cada acento (violeta de marca, verde de acción, rojo de peligro); el
+    // dorado de juego vive como terciario en ambos temas (GoldAction de
+    // base, ShopGold como contenedor, tinta Ink encima en ambos: ver test).
+    val PrimaryContainerLight = Color(0xFFEADDFF)
+    val SecondaryContainerLight = Color(0xFFD9EEDB)
+    val OnSecondaryContainerLight = Color(0xFF1B3A24)
+    val ErrorContainerLight = Color(0xFFF9DEDC)
+    val OnErrorContainerLight = Color(0xFF410E0B)
+    val SurfaceContainerHighLight = Color(0xFFE7E1FF)
+
+    // Roles contenedor M3 oscuros (Task 2): SecondaryDark es el lila claro
+    // que ya era `secondary` en el esquema oscuro (onSecondary = BgDark);
+    // su contenedor es un violeta apagado de la misma familia.
+    val SecondaryDark = Color(0xFFA78BFA)
+    val SecondaryContainerDark = Color(0xFF352E5B)
+    val ErrorContainerDark = Color(0xFF601410)
+    val OnErrorContainerDark = Color(0xFFF9DEDC)
 }
 
 /**
@@ -298,20 +329,31 @@ private val SoftTypography = Typography(
 private val SoftLightColorScheme = lightColorScheme(
     primary = PixelColors.ShopPurpleTop,
     onPrimary = PixelColors.Cream,
-    primaryContainer = PixelColors.GoldAction,
-    onPrimaryContainer = PixelColors.Ink,
+    primaryContainer = PixelColors.PrimaryContainerLight,
+    onPrimaryContainer = PixelColors.TextLightPrimary,
     secondary = PixelColors.GreenLight,
     onSecondary = PixelColors.CardWhite,
+    secondaryContainer = PixelColors.SecondaryContainerLight,
+    onSecondaryContainer = PixelColors.OnSecondaryContainerLight,
+    tertiary = PixelColors.GoldAction,
+    onTertiary = PixelColors.Ink,
+    tertiaryContainer = PixelColors.ShopGold,
+    onTertiaryContainer = PixelColors.Ink,
     background = PixelColors.BgLight,
     onBackground = PixelColors.TextLightPrimary,
     surface = PixelColors.CardWhite,
     onSurface = PixelColors.TextLightPrimary,
     surfaceVariant = PixelColors.BgLight,
     onSurfaceVariant = PixelColors.TextLightSecondary,
+    surfaceContainerLow = PixelColors.BgLight,
+    surfaceContainer = PixelColors.SoftLavenderBg,
+    surfaceContainerHigh = PixelColors.SurfaceContainerHighLight,
     outline = PixelColors.BorderLight,
     outlineVariant = PixelColors.BorderLight,
     error = PixelColors.ErrorLight,
     onError = PixelColors.CardWhite,
+    errorContainer = PixelColors.ErrorContainerLight,
+    onErrorContainer = PixelColors.OnErrorContainerLight,
 )
 
 /**
@@ -323,18 +365,29 @@ private val SoftDarkColorScheme = darkColorScheme(
     onPrimary = PixelColors.CardWhite,
     primaryContainer = PixelColors.CardDarkElevated,
     onPrimaryContainer = PixelColors.TextDarkPrimary,
-    secondary = Color(0xFFA78BFA),
+    secondary = PixelColors.SecondaryDark,
     onSecondary = PixelColors.BgDark,
+    secondaryContainer = PixelColors.SecondaryContainerDark,
+    onSecondaryContainer = PixelColors.TextDarkPrimary,
+    tertiary = PixelColors.GoldAction,
+    onTertiary = PixelColors.Ink,
+    tertiaryContainer = PixelColors.ShopGold,
+    onTertiaryContainer = PixelColors.Ink,
     background = PixelColors.BgDark,
     onBackground = PixelColors.TextDarkPrimary,
     surface = PixelColors.SurfaceDark,
     onSurface = PixelColors.TextDarkPrimary,
     surfaceVariant = PixelColors.CardDark,
     onSurfaceVariant = PixelColors.TextDarkSecondary,
+    surfaceContainerLow = PixelColors.SurfaceDark,
+    surfaceContainer = PixelColors.CardDark,
+    surfaceContainerHigh = PixelColors.CardDarkElevated,
     outline = PixelColors.BorderDark,
     outlineVariant = PixelColors.BorderDark,
     error = PixelColors.ErrorDark,
     onError = PixelColors.BgDark,
+    errorContainer = PixelColors.ErrorContainerDark,
+    onErrorContainer = PixelColors.OnErrorContainerDark,
 )
 
 @Composable

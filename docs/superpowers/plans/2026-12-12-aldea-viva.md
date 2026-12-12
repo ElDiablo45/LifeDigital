@@ -48,7 +48,7 @@
 - [ ] **Step 1:** Amplía el test (rojo): pares contenedor M3 de ambos temas y cristal compuesto sobre el color de escena más desfavorable (claro: `SkyTop #7EC8E3`; oscuro: `NightMid #2E7D46`→ usar el valor real de `NightMid` del tema) con helper `compuesto()` existente, ratios ≥4.5 texto / ≥3.0 bordes e iconos.
 - [ ] **Step 2:** Ejecuta el test y confirma el rojo por tokens ausentes.
 - [ ] **Step 3:** Implementa roles y tokens de cristal en `PixelTheme.kt` (sin dynamic color). Las pantallas aún no los consumen salvo lo que compile por esquema.
-- [ ] **Step 4:** Suite verde; informe con ratios nuevos (sin commit).
+- [x] **Step 4:** Suite verde; informe con ratios nuevos (sin commit). **Hecha**: roles contenedor M3 en ambos temas (`surfaceContainer*` sí compila en el BOM fijado), terciario dorado, `GlassDark/GlassLight` listos; bordes ajustados por contraste contra escena (`#8480A0`/`#645C81`, misma familia, precedente §2).
 
 ### Task 3: Escenas por pantalla y barra flotante (interfaz-pixel)
 
