@@ -1,12 +1,17 @@
 package com.dblife.app.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -17,6 +22,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import com.dblife.app.core.GameConfig
+import com.dblife.app.ui.theme.LocalPixelBreathing
 import com.dblife.app.ui.theme.PixelColors
 import kotlin.math.roundToInt
 
@@ -119,8 +125,10 @@ fun PixelCoin(modifier: Modifier = Modifier) {
 }
 
 /**
- * Barra de progreso suave: pista redondeada clara y relleno degradado
- * (verde en curso, dorado cuando está completa), con extremos redondos.
+ * Barra de progreso suave: pista redondeada con el token `outline` atenuado
+ * del tema y relleno degradado (verde en curso, dorado cuando está completa),
+ * con extremos redondos. El relleno anima solo el valor (tween 350 ms, sin
+ * animar medidas); con el movimiento reducido apagado se muestra el final.
  */
 @Composable
 fun PixelProgressBar(
@@ -129,11 +137,20 @@ fun PixelProgressBar(
     completed: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val fraction = if (targetQty <= 0) {
+    val targetFraction = if (targetQty <= 0) {
         0f
     } else {
         (currentQty.toFloat() / targetQty.toFloat()).coerceIn(0f, 1f)
     }
+    val breathing = LocalPixelBreathing.current
+    val animatedFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (breathing) tween(durationMillis = 350) else snap(),
+        label = "pixelProgressFill",
+    )
+    // Movimiento reducido (tests): valor final directo, sin esperar frames.
+    val fraction = if (breathing) animatedFraction else targetFraction
+    val trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -141,7 +158,7 @@ fun PixelProgressBar(
     ) {
         val corner = CornerRadius(size.height / 2f, size.height / 2f)
         drawRoundRect(
-            color = Color(0xFFEFE6DA),
+            color = trackColor,
             topLeft = Offset(0f, 0f),
             size = size,
             cornerRadius = corner,

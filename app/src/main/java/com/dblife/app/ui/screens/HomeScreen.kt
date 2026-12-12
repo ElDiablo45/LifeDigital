@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -46,6 +47,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +72,7 @@ import com.dblife.app.system.timer.TimerService
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.dblife.app.ui.components.PixelBackground
+import com.dblife.app.ui.components.PixelCheckIcon
 import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelMissionIcon
@@ -84,6 +88,25 @@ import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.dblife.app.ui.components.pixelScreenColor
+import com.dblife.app.ui.components.pixelBorderColor
+import com.dblife.app.ui.components.pixelCardColor
+import com.dblife.app.ui.components.pixelGreenActionColor
+import com.dblife.app.ui.components.pixelOnGreenActionColor
+import com.dblife.app.ui.components.pixelCardElevatedColor
+import com.dblife.app.ui.components.pixelPrimaryColor
+import com.dblife.app.ui.components.pixelPrimaryText
+import com.dblife.app.ui.components.pixelSecondaryText
+import com.dblife.app.ui.components.pixelGreenText
+import com.dblife.app.ui.components.pixelGoldText
+import com.dblife.app.ui.components.pixelErrorText
+import com.dblife.app.ui.components.pixelSubtleBorder
+import com.dblife.app.ui.components.pixelCardElevation
+import com.dblife.app.ui.components.pixelHudColor
+import com.dblife.app.ui.components.PixelPrimaryButton
+import com.dblife.app.ui.components.PixelActionButton
+import com.dblife.app.ui.components.PixelGoldButton
+import com.dblife.app.ui.components.PixelTonalButton
 
 /**
  * Pantalla de Inicio (Fase 1): escena de pueblo/granja con la cabecera HUD
@@ -449,7 +472,7 @@ fun HomeScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(PixelColors.Parchment),
+            .background(pixelScreenColor()),
     ) {
         HomeScene(
             player = player,
@@ -482,39 +505,25 @@ fun HomeScreen(
                 text = "Tus misiones",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
+                color = pixelPrimaryText(),
                 modifier = Modifier.weight(1f),
             )
-            Button(
+            PixelActionButton(
+                text = "+ Nueva misión",
                 onClick = { showNewMission = true },
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PixelColors.GreenAction,
-                    contentColor = PixelColors.Cream,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier.height(PixelSpacing.ButtonHeight),
-            ) {
-                Text(text = "+ Nueva misión", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
+            )
         }
 
         // Configuración se abre desde Inicio (sin 4ª pestaña) y está siempre visible.
-        Button(
+        PixelPrimaryButton(
+            text = "Configuración",
             onClick = onOpenConfig,
-            shape = RoundedCornerShape(percent = 50),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PixelColors.ShopPurpleTop,
-                contentColor = PixelColors.Cream,
-            ),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PixelSpacing.ScreenMargin)
                 .height(PixelSpacing.ButtonHeight),
-        ) {
-            Text(text = "Configuración", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        }
+        )
 
         // Calendario y Estadísticas (Fase 5): misma altura que Configuración
         // y mismo ritmo de PixelSpacing, en su propia fila.
@@ -528,41 +537,27 @@ fun HomeScreen(
                 ),
             horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
         ) {
-            Button(
+            PixelTonalButton(
+                text = "Calendario",
                 onClick = onOpenCalendar,
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PixelColors.GreenDark,
-                    contentColor = PixelColors.Cream,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .height(PixelSpacing.ButtonHeight),
-            ) {
-                Text(text = "Calendario", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-            Button(
+            )
+            PixelTonalButton(
+                text = "Estadísticas",
                 onClick = onOpenStatistics,
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PixelColors.WoodMid,
-                    contentColor = PixelColors.Cream,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .height(PixelSpacing.ButtonHeight),
-            ) {
-                Text(text = "Estadísticas", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
+            )
         }
 
         if (errorMessage != null) {
             Surface(
-                color = PixelColors.Cream,
-                border = BorderStroke(2.dp, PixelColors.ErrorRed),
-                shape = RoundedCornerShape(24.dp),
+                color = pixelCardElevatedColor(),
+                border = BorderStroke(2.dp, pixelErrorText()),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
@@ -575,7 +570,7 @@ fun HomeScreen(
                 Text(
                     text = errorMessage.orEmpty(),
                     fontSize = 14.sp,
-                    color = PixelColors.ErrorRed,
+                    color = pixelErrorText(),
                     modifier = Modifier.padding(10.dp),
                 )
             }
@@ -583,9 +578,9 @@ fun HomeScreen(
 
         if (infoMessage != null) {
             Surface(
-                color = PixelColors.Cream,
-                border = BorderStroke(2.dp, PixelColors.GreenDark),
-                shape = RoundedCornerShape(24.dp),
+                color = pixelCardElevatedColor(),
+                border = BorderStroke(2.dp, pixelGreenText()),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
@@ -598,7 +593,7 @@ fun HomeScreen(
                 Text(
                     text = infoMessage.orEmpty(),
                     fontSize = 14.sp,
-                    color = PixelColors.GreenDark,
+                    color = pixelGreenText(),
                     modifier = Modifier.padding(10.dp),
                 )
             }
@@ -785,10 +780,10 @@ private fun PunishmentCard(
     onAnnulWithShield: () -> Unit,
 ) {
     Surface(
-        color = PixelColors.CardWhite,
-        border = BorderStroke(2.dp, PixelColors.ErrorRed),
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 3.dp,
+        color = pixelCardColor(),
+        border = BorderStroke(2.dp, pixelErrorText()),
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -799,23 +794,23 @@ private fun PunishmentCard(
                 text = punishment.punishmentName,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
+                color = pixelPrimaryText(),
             )
             Text(
                 text = "Misión: ${punishment.missionName}",
                 fontSize = 14.sp,
-                color = PixelColors.WoodDark,
+                color = pixelSecondaryText(),
             )
             Text(
                 text = "Frecuencia: ${frequencyLabelLower(punishment.sourceFrequency)}",
                 fontSize = 14.sp,
-                color = PixelColors.WoodDark,
+                color = pixelSecondaryText(),
             )
             Text(
                 text = punishmentDeadlineLabel(punishment),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.ErrorRed,
+                color = pixelErrorText(),
             )
             if (punishment.reduced) {
                 Surface(
@@ -832,47 +827,24 @@ private fun PunishmentCard(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                PixelActionButton(
+                    text = "Cumplido",
                     onClick = onComplete,
-                    enabled = !busy,
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PixelColors.GreenAction,
-                        contentColor = PixelColors.Cream,
-                        disabledContainerColor = PixelColors.DisabledBg,
-                        disabledContentColor = PixelColors.DisabledInk,
-                    ),
                     modifier = Modifier
                         .weight(1f)
                         .height(PixelSpacing.ButtonHeight),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                ) {
-                    Text(text = "Cumplido", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
+                    enabled = !busy,
+                )
                 if (showShieldButton) {
-                    Button(
+                    PixelGoldButton(
+                        text = "Anular con escudo",
                         onClick = onAnnulWithShield,
-                        enabled = !busy,
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PixelColors.GoldAction,
-                            contentColor = PixelColors.Ink,
-                            disabledContainerColor = PixelColors.DisabledBg,
-                            disabledContentColor = PixelColors.DisabledInk,
-                        ),
                         modifier = Modifier
                             .weight(1.3f)
                             .height(PixelSpacing.ButtonHeight),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = "Anular con escudo",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                        enabled = !busy,
+                        maxLines = 2,
+                    )
                 }
             }
         }
@@ -887,10 +859,10 @@ private fun ResurrectionCard(
     onComplete: () -> Unit,
 ) {
     Surface(
-        color = PixelColors.CardWhite,
-        border = BorderStroke(2.dp, PixelColors.ShopPurpleTop),
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 3.dp,
+        color = pixelCardColor(),
+        border = BorderStroke(2.dp, pixelPrimaryColor()),
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -901,12 +873,12 @@ private fun ResurrectionCard(
                 text = resurrection.name,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
+                color = pixelPrimaryText(),
             )
             Text(
                 text = "Progreso: ${resurrection.currentQty} de ${resurrection.targetQty}",
                 fontSize = 14.sp,
-                color = PixelColors.WoodDark,
+                color = pixelSecondaryText(),
             )
             PixelProgressBar(
                 currentQty = resurrection.currentQty,
@@ -917,43 +889,25 @@ private fun ResurrectionCard(
                 text = "Los mercados están cerrados hasta que resucites.",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.ErrorRed,
+                color = pixelErrorText(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                PixelTonalButton(
+                    text = "+1",
                     onClick = onAddOne,
-                    enabled = !busy,
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PixelColors.WoodMid,
-                        contentColor = PixelColors.Cream,
-                        disabledContainerColor = PixelColors.DisabledBg,
-                        disabledContentColor = PixelColors.DisabledInk,
-                    ),
                     modifier = Modifier
                         .weight(1f)
                         .height(PixelSpacing.ButtonHeight),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                ) {
-                    Text(text = "+1", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-                Button(
-                    onClick = onComplete,
                     enabled = !busy,
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PixelColors.GoldAction,
-                        contentColor = PixelColors.Ink,
-                        disabledContainerColor = PixelColors.DisabledBg,
-                        disabledContentColor = PixelColors.DisabledInk,
-                    ),
+                )
+                PixelActionButton(
+                    text = "Completar",
+                    onClick = onComplete,
                     modifier = Modifier
                         .weight(1.3f)
                         .height(PixelSpacing.ButtonHeight),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                ) {
-                    Text(text = "Completar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
+                    enabled = !busy,
+                )
             }
         }
     }
@@ -1004,10 +958,10 @@ private fun HomeScene(
             // del escenario del personaje (solo si hay accesorio equipado).
             if (accessoryIconKey != null) {
                 Surface(
-                    color = PixelColors.CardWhite.copy(alpha = 0.92f),
-                    border = BorderStroke(1.5.dp, PixelColors.GoldAction),
+                    color = pixelCardElevatedColor().copy(alpha = 0.92f),
+                    border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
-                    shadowElevation = 3.dp,
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .size(40.dp)
@@ -1046,9 +1000,10 @@ private fun HomeScene(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    color = PixelColors.ShopPurpleDark.copy(alpha = 0.78f),
+                    color = pixelHudColor(),
+                    border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
-                    shadowElevation = 4.dp,
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier
                         .height(PixelSpacing.HudPillHeight)
                         .semantics {
@@ -1073,13 +1028,20 @@ private fun HomeScene(
             Spacer(modifier = Modifier.height(PixelSpacing.StepSmall))
             // Fila 2 del HUD a todo ancho: Nivel + Racha + barra de XP que
             // ocupa el resto hasta el margen derecho (sin hueco vacío).
+            // Cada píldora va acotada (Nivel ≤120 dp, Racha ≤200 dp) con el
+            // texto en una línea y elipsis si no cabe, para que a 320 dp o con
+            // la fuente del sistema ampliada la fila no desborde; el texto
+            // completo queda en la semántica del contenedor. La XP es la única
+            // con weight(1f) y mínimo 32 dp. A 411 dp y fuente ×1.0 ningún
+            // texto llega a su tope y el aspecto se conserva.
+            // El hueco entre elementos es el StepSmall (8 dp) del arreglo.
             val (xpInLevel, xpNeeded) = xpProgressInLevel(player)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
             ) {
-                StatChip(text = "Nivel ${player.level}")
+                StatChip(text = "Nivel ${player.level}", maxWidth = 120.dp)
                 // Bonus de racha (Fase 5): solo se añade «· +X%» si el bonus
                 // es > 0; con racha 0 el texto queda «Racha: 0 días» intacto.
                 val streakBonus = Levels.streakBonusPercent(player.streakDays)
@@ -1094,13 +1056,16 @@ private fun HomeScene(
                     } else {
                         streakText
                     },
+                    maxWidth = 200.dp,
                 )
                 Surface(
-                    color = PixelColors.ShopPurpleDark.copy(alpha = 0.72f),
+                    color = pixelHudColor(),
+                    border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
-                    shadowElevation = 3.dp,
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier
                         .weight(1f)
+                        .widthIn(min = 32.dp)
                         .height(PixelSpacing.HudChipHeight)
                         .semantics {
                             contentDescription = "Experiencia: $xpInLevel de $xpNeeded"
@@ -1156,7 +1121,7 @@ private fun HomeScene(
                 text = "+$flyingCoins",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.CoinDark,
+                color = pixelGoldText(),
                 modifier = Modifier
                     .offset(
                         x = startX + 26.dp,
@@ -1171,9 +1136,10 @@ private fun HomeScene(
 @Composable
 private fun CoinCounter(coins: Int) {
     Surface(
-        color = PixelColors.ShopPurpleDark.copy(alpha = 0.78f),
+        color = pixelHudColor(),
+        border = pixelSubtleBorder(),
         shape = RoundedCornerShape(percent = 50),
-        shadowElevation = 4.dp,
+        shadowElevation = pixelCardElevation(),
         modifier = Modifier
             .height(PixelSpacing.HudPillHeight)
             .semantics {
@@ -1199,12 +1165,20 @@ private fun CoinCounter(coins: Int) {
 }
 
 @Composable
-private fun StatChip(text: String) {
+private fun StatChip(text: String, maxWidth: Dp) {
     Surface(
-        color = PixelColors.ShopPurpleDark.copy(alpha = 0.72f),
+        color = pixelHudColor(),
+        border = pixelSubtleBorder(),
         shape = RoundedCornerShape(percent = 50),
-        shadowElevation = 3.dp,
-        modifier = Modifier.height(PixelSpacing.HudChipHeight),
+        shadowElevation = pixelCardElevation(),
+        // Ancho según contenido pero acotado a [maxWidth]: en pantallas
+        // estrechas o con la fuente ampliada el texto se corta con elipsis
+        // en vez de empujar la fila fuera de pantalla. El texto completo del
+        // chip queda en la descripción del contenedor para accesibilidad.
+        modifier = Modifier
+            .widthIn(max = maxWidth)
+            .height(PixelSpacing.HudChipHeight)
+            .semantics { contentDescription = text },
     ) {
         Box(
             modifier = Modifier
@@ -1218,6 +1192,8 @@ private fun StatChip(text: String) {
                 fontWeight = FontWeight.Bold,
                 color = PixelColors.Cream,
                 maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -1263,7 +1239,7 @@ private fun SectionHeader(label: String) {
             text = label,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
-            color = PixelColors.WoodDark,
+            color = pixelSecondaryText(),
         )
         Box(
             modifier = Modifier
@@ -1292,13 +1268,15 @@ private fun MissionCard(
     val completed = progress.completed
     val remaining = (mission.targetQty - progress.currentQty).coerceAtLeast(0)
     Surface(
-        color = if (completed) Color(0xFFEFF8E4) else PixelColors.CardWhite,
+        // Completada: mismo fondo de tarjeta del tema, borde verde de acción
+        // y check visible en la insignia (el color nunca es el único aviso).
+        color = pixelCardColor(),
         border = BorderStroke(
-            width = 1.5.dp,
-            color = if (completed) PixelColors.GreenDark else Color(0xFFE8DCC8),
+            width = 1.dp,
+            color = if (completed) pixelGreenActionColor() else pixelBorderColor(),
         ),
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 3.dp,
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -1333,25 +1311,34 @@ private fun MissionCard(
                             text = mission.name,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PixelColors.Ink,
+                            color = pixelPrimaryText(),
                             maxLines = 2,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         if (completed) {
                             Surface(
-                                color = PixelColors.GreenAction,
+                                color = pixelGreenActionColor(),
                                 shape = RoundedCornerShape(percent = 50),
                             ) {
-                                Text(
-                                    text = "Hecha",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PixelColors.Cream,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = Modifier.padding(
                                         horizontal = 8.dp,
                                         vertical = 3.dp,
                                     ),
-                                )
+                                ) {
+                                    PixelCheckIcon(
+                                        modifier = Modifier.size(12.dp),
+                                        color = pixelOnGreenActionColor(),
+                                    )
+                                    Text(
+                                        text = "Hecha",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = pixelOnGreenActionColor(),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1363,7 +1350,7 @@ private fun MissionCard(
                                 " · faltan $remaining"
                         },
                         fontSize = 14.sp,
-                        color = PixelColors.WoodDark,
+                        color = pixelSecondaryText(),
                     )
                 }
             }
@@ -1378,46 +1365,28 @@ private fun MissionCard(
                 Text(
                     text = "Ya has cobrado la recompensa de este periodo.",
                     fontSize = 14.sp,
-                    color = PixelColors.GreenDark,
+                    color = pixelGreenText(),
                 )
             }
             when (mission.verifyType) {
                 VerifyType.MANUAL -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        PixelTonalButton(
+                            text = "+1",
                             onClick = onAddOne,
-                            enabled = !busy && !completed,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PixelColors.WoodMid,
-                                contentColor = PixelColors.Cream,
-                                disabledContainerColor = PixelColors.DisabledBg,
-                                disabledContentColor = PixelColors.DisabledInk,
-                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(PixelSpacing.ButtonHeight),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        ) {
-                            Text(text = "+1", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Button(
-                            onClick = onComplete,
                             enabled = !busy && !completed,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PixelColors.GoldAction,
-                                contentColor = PixelColors.Ink,
-                                disabledContainerColor = PixelColors.DisabledBg,
-                                disabledContentColor = PixelColors.DisabledInk,
-                            ),
+                        )
+                        PixelActionButton(
+                            text = "Completar",
+                            onClick = onComplete,
                             modifier = Modifier
                                 .weight(1.3f)
                                 .height(PixelSpacing.ButtonHeight),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        ) {
-                            Text(text = "Completar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        }
+                            enabled = !busy && !completed,
+                        )
                     }
                 }
 
@@ -1425,51 +1394,24 @@ private fun MissionCard(
                     val session = runningSession
                     if (!completed) {
                         if (session == null) {
-                            Button(
+                            PixelActionButton(
+                                text = "Iniciar temporizador (${mission.timerMinutes} min)",
                                 onClick = onStartTimer,
-                                enabled = !busy,
-                                shape = RoundedCornerShape(percent = 50),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PixelColors.GreenAction,
-                                    contentColor = PixelColors.Cream,
-                                    disabledContainerColor = PixelColors.DisabledBg,
-                                    disabledContentColor = PixelColors.DisabledInk,
-                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(PixelSpacing.ButtonHeight),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = "Iniciar temporizador (${mission.timerMinutes} min)",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
+                                enabled = !busy,
+                            )
                         } else {
                             TimerCountdownText(endsAtEpochMs = session.endsAtEpochMs)
-                            Button(
+                            PixelPrimaryButton(
+                                text = "Cancelar temporizador",
                                 onClick = { onCancelTimer(session) },
-                                enabled = !busy,
-                                shape = RoundedCornerShape(percent = 50),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PixelColors.ShopPurpleTop,
-                                    contentColor = PixelColors.Cream,
-                                    disabledContainerColor = PixelColors.DisabledBg,
-                                    disabledContentColor = PixelColors.DisabledInk,
-                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(PixelSpacing.ButtonHeight),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = "Cancelar temporizador",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
+                                enabled = !busy,
+                            )
                         }
                     }
                 }
@@ -1480,7 +1422,7 @@ private fun MissionCard(
                             "no se pueden marcar a mano.",
                         fontSize = 14.sp,
                         lineHeight = 19.sp,
-                        color = PixelColors.WoodDark,
+                        color = pixelSecondaryText(),
                     )
                     if (!healthSdkAvailable) {
                         Text(
@@ -1488,51 +1430,28 @@ private fun MissionCard(
                                 "para verificar esta misión",
                             fontSize = 14.sp,
                             lineHeight = 19.sp,
-                            color = PixelColors.WoodDark,
+                            color = pixelSecondaryText(),
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        PixelTonalButton(
+                            text = "Actualizar",
                             onClick = onRefreshHealth,
-                            enabled = !busy,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PixelColors.WoodMid,
-                                contentColor = PixelColors.Cream,
-                                disabledContainerColor = PixelColors.DisabledBg,
-                                disabledContentColor = PixelColors.DisabledInk,
-                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(PixelSpacing.ButtonHeight),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        ) {
-                            Text(text = "Actualizar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        }
+                            enabled = !busy,
+                        )
                         if (healthSdkAvailable && !healthGranted) {
-                            Button(
+                            PixelGoldButton(
+                                text = "Conceder permiso",
                                 onClick = onRequestHealthPermission,
-                                enabled = !busy,
-                                shape = RoundedCornerShape(percent = 50),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PixelColors.GoldAction,
-                                    contentColor = PixelColors.Ink,
-                                    disabledContainerColor = PixelColors.DisabledBg,
-                                    disabledContentColor = PixelColors.DisabledInk,
-                                ),
                                 modifier = Modifier
                                     .weight(1.3f)
                                     .height(PixelSpacing.ButtonHeight),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = "Conceder permiso",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
+                                enabled = !busy,
+                                maxLines = 2,
+                            )
                         }
                     }
                 }
@@ -1565,7 +1484,7 @@ private fun TimerCountdownText(endsAtEpochMs: Long) {
         text = String.format(Locale.ROOT, "%02d:%02d", minutes, seconds),
         fontSize = 19.sp,
         fontWeight = FontWeight.Bold,
-        color = PixelColors.Ink,
+        color = pixelPrimaryText(),
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -1591,7 +1510,7 @@ private fun EmptyMissions(
             text = "Todavía no tienes misiones",
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
-            color = PixelColors.Ink,
+            color = pixelPrimaryText(),
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -1600,25 +1519,14 @@ private fun EmptyMissions(
                 "y empieza a ganar monedas para el pueblo.",
             fontSize = 15.sp,
             lineHeight = 21.sp,
-            color = PixelColors.WoodDark,
+            color = pixelSecondaryText(),
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(16.dp))
-        Button(
+        PixelActionButton(
+            text = "Crear mi primera misión",
             onClick = onCreateMission,
-            shape = RoundedCornerShape(percent = 50),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PixelColors.GreenAction,
-                contentColor = PixelColors.Cream,
-            ),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             modifier = Modifier.height(PixelSpacing.ButtonHeight),
-        ) {
-            Text(
-                text = "Crear mi primera misión",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        )
     }
 }

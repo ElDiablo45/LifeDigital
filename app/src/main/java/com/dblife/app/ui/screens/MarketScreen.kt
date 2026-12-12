@@ -61,12 +61,22 @@ import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-
-/** Morado de la tienda (patrón propio de tienda de juego, arte original). */
-private val ShopPurpleTop = Color(0xFF6C2BD9)
-private val ShopPurpleBottom = Color(0xFF4C1D95)
-private val ShopPillDark = Color(0xFF2A0E5C)
-private val ShopGoldDark = Color(0xFFB8860B)
+import com.dblife.app.ui.components.pixelCardColor
+import com.dblife.app.ui.components.pixelGreenActionColor
+import com.dblife.app.ui.components.pixelOnErrorColor
+import com.dblife.app.ui.components.pixelOnGreenActionColor
+import com.dblife.app.ui.components.pixelScreenColor
+import com.dblife.app.ui.components.pixelPrimaryText
+import com.dblife.app.ui.components.pixelSecondaryText
+import com.dblife.app.ui.components.pixelGreenText
+import com.dblife.app.ui.components.pixelGoldText
+import com.dblife.app.ui.components.pixelErrorText
+import com.dblife.app.ui.components.pixelSubtleBorder
+import com.dblife.app.ui.components.pixelCardElevation
+import com.dblife.app.ui.components.pixelHudColor
+import com.dblife.app.ui.components.PixelActionButton
+import com.dblife.app.ui.components.PixelGoldButton
+import com.dblife.app.ui.components.PixelTonalButton
 
 /** Acción usable de una fila del inventario. */
 private data class InventoryAction(
@@ -352,7 +362,7 @@ fun MarketScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(ShopPurpleTop, ShopPurpleBottom),
+                    colors = listOf(pixelScreenColor(), pixelCardColor()),
                 ),
             ),
     ) {
@@ -376,8 +386,8 @@ fun MarketScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    color = ShopPillDark,
-                    border = BorderStroke(2.dp, ShopGoldDark),
+                    color = pixelHudColor(),
+                    border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier
                         .height(PixelSpacing.HudPillHeight)
@@ -395,8 +405,8 @@ fun MarketScreen(
                     }
                 }
                 Surface(
-                    color = ShopPillDark,
-                    border = BorderStroke(2.dp, ShopGoldDark),
+                    color = pixelHudColor(),
+                    border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier
                         .height(PixelSpacing.HudPillHeight)
@@ -422,8 +432,8 @@ fun MarketScreen(
                 }
             }
             Surface(
-                color = ShopPillDark,
-                border = BorderStroke(2.dp, ShopGoldDark),
+                color = pixelHudColor(),
+                border = pixelSubtleBorder(),
                 shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -477,10 +487,10 @@ fun MarketScreen(
             // Cartel de cierre a 0 vidas (compras deshabilitadas en toda la pantalla).
             if (closed) {
                 Surface(
-                    color = PixelColors.CardWhite,
-                    border = BorderStroke(2.dp, PixelColors.ErrorRed),
-                    shape = RoundedCornerShape(24.dp),
-                    shadowElevation = 3.dp,
+                    color = pixelCardColor(),
+                    border = BorderStroke(2.dp, pixelErrorText()),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -491,7 +501,7 @@ fun MarketScreen(
                             text = "Cerrado hasta resucitar",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PixelColors.ErrorRed,
+                            color = pixelErrorText(),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -500,7 +510,7 @@ fun MarketScreen(
                                 "con la misión de resurrección.",
                             fontSize = 14.sp,
                             lineHeight = 19.sp,
-                            color = PixelColors.WoodDark,
+                            color = pixelSecondaryText(),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -510,55 +520,55 @@ fun MarketScreen(
 
             if (errorMessage != null) {
                 Surface(
-                    color = PixelColors.CardWhite,
-                    border = BorderStroke(2.dp, PixelColors.ErrorRed),
+                    color = pixelCardColor(),
+                    border = BorderStroke(2.dp, pixelErrorText()),
                     shape = RoundedCornerShape(20.dp),
-                    shadowElevation = 2.dp,
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = errorMessage.orEmpty(),
                         fontSize = 14.sp,
                         lineHeight = 19.sp,
-                        color = PixelColors.ErrorRed,
+                        color = pixelErrorText(),
                         modifier = Modifier.padding(10.dp),
                     )
                 }
             }
             if (message != null) {
                 Surface(
-                    color = PixelColors.CardWhite,
-                    border = BorderStroke(2.dp, PixelColors.GreenDark),
+                    color = pixelCardColor(),
+                    border = BorderStroke(2.dp, pixelGreenText()),
                     shape = RoundedCornerShape(20.dp),
-                    shadowElevation = 2.dp,
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = message.orEmpty(),
                         fontSize = 14.sp,
                         lineHeight = 19.sp,
-                        color = PixelColors.GreenDark,
+                        color = pixelGreenText(),
                         modifier = Modifier.padding(10.dp),
                     )
                 }
             }
 
             // Banner destacado verde del Escudo (no se duplica en la rejilla):
-            // degradado verde con brillo diagonal y esquinas redondeadas.
+            // verde de acción del tema con brillo diagonal; el texto usa el
+            // contraste verificado sobre ese verde en ambos temas.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        brush = Brush.horizontalGradient(
+                        brush = Brush.verticalGradient(
                             colors = listOf(
-                                PixelColors.ShopGreenTop,
-                                PixelColors.GreenAction,
-                                PixelColors.GreenDark,
+                                pixelGreenActionColor(),
+                                pixelGreenActionColor(),
                             ),
                         ),
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(20.dp),
                     )
-                    .border(2.dp, PixelColors.GreenDark, RoundedCornerShape(24.dp)),
+                    .border(1.dp, pixelGreenActionColor(), RoundedCornerShape(20.dp)),
             ) {
                 Canvas(modifier = Modifier.matchParentSize()) {
                     val shine = Path().apply {
@@ -598,13 +608,13 @@ fun MarketScreen(
                                 text = shieldItem.title,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = PixelColors.Cream,
+                                color = pixelOnGreenActionColor(),
                             )
                             Text(
                                 text = shieldItem.description,
                                 fontSize = 14.sp,
                                 lineHeight = 19.sp,
-                                color = PixelColors.Cream,
+                                color = pixelOnGreenActionColor(),
                             )
                             WeeklyBadge(weeklyLimit = shieldItem.weeklyLimit)
                         }
@@ -618,26 +628,17 @@ fun MarketScreen(
                             text = "${shieldItem.priceCoins} monedas",
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PixelColors.Cream,
+                            color = pixelOnGreenActionColor(),
                             modifier = Modifier.weight(1f),
                         )
-                        Button(
+                        PixelGoldButton(
+                            text = "Comprar",
                             onClick = { buy(shieldItem) },
-                            enabled = canBuy(shieldItem),
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PixelColors.GoldAction,
-                                contentColor = PixelColors.Ink,
-                                disabledContainerColor = PixelColors.DisabledBg,
-                                disabledContentColor = PixelColors.DisabledInk,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .width(132.dp)
                                 .height(PixelSpacing.ButtonHeight),
-                        ) {
-                            Text(text = "Comprar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
+                            enabled = canBuy(shieldItem),
+                        )
                     }
                 }
             }
@@ -645,10 +646,10 @@ fun MarketScreen(
             // Tira de efectos activos (solo los que aplican).
             if (activeEffects.isNotEmpty()) {
                 Surface(
-                    color = ShopPillDark.copy(alpha = 0.85f),
-                    border = BorderStroke(1.5.dp, PixelColors.GoldAction),
+                    color = pixelHudColor(),
+                    border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(20.dp),
-                    shadowElevation = 3.dp,
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -703,7 +704,7 @@ fun MarketScreen(
                     text = "Ropa y estilo",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Cream,
+                    color = pixelPrimaryText(),
                 )
                 Box(
                     modifier = Modifier
@@ -734,7 +735,7 @@ fun MarketScreen(
                     text = "Inventario",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Cream,
+                    color = pixelPrimaryText(),
                 )
                 Box(
                     modifier = Modifier
@@ -748,7 +749,7 @@ fun MarketScreen(
                     text = "Todavía no tienes objetos en el inventario.",
                     fontSize = 14.sp,
                     lineHeight = 19.sp,
-                    color = PixelColors.Cream,
+                    color = pixelSecondaryText(),
                 )
             }
             inventoryEntries.forEach { entry ->
@@ -948,7 +949,7 @@ private fun RibbonTip(modifierShape: RibbonTipShape) {
             }
             close()
         }
-        drawPath(path, ShopGoldDark)
+        drawPath(path, PixelColors.ShopGoldDark)
     }
 }
 
@@ -999,10 +1000,10 @@ private fun ShopGridCard(
 ) {
     val isNew = item.key == ShopCatalog.DICE || item.key == ShopCatalog.CAMPING_DAY
     Surface(
-        color = PixelColors.CardWhite,
-        border = BorderStroke(1.5.dp, Color(0xFFEFE3CE)),
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 4.dp,
+        color = pixelCardColor(),
+        border = pixelSubtleBorder(),
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = pixelCardElevation(),
         modifier = modifier.fillMaxHeight(),
     ) {
         Box(modifier = Modifier.fillMaxHeight()) {
@@ -1033,7 +1034,7 @@ private fun ShopGridCard(
                     fontSize = 16.sp,
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Ink,
+                    color = pixelPrimaryText(),
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     modifier = Modifier
@@ -1047,7 +1048,7 @@ private fun ShopGridCard(
                     text = item.description,
                     fontSize = 14.sp,
                     lineHeight = 19.sp,
-                    color = PixelColors.WoodDark,
+                    color = pixelSecondaryText(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 57.dp),
@@ -1063,32 +1064,23 @@ private fun ShopGridCard(
                         text = "${item.priceCoins} monedas",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.CoinDark,
+                        color = pixelGoldText(),
                     )
                 }
-                Button(
+                PixelActionButton(
+                    text = "Comprar",
                     onClick = onBuy,
-                    enabled = canBuy,
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PixelColors.ShopGreenBottom,
-                        contentColor = PixelColors.Cream,
-                        disabledContainerColor = PixelColors.DisabledBg,
-                        disabledContentColor = PixelColors.DisabledInk,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(PixelSpacing.ButtonHeight),
-                ) {
-                    Text(text = "Comprar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
+                    enabled = canBuy,
+                )
             }
             if (isNew) {
                 Surface(
-                    color = PixelColors.HeartRed,
+                    color = pixelErrorText(),
                     shape = RoundedCornerShape(percent = 50),
-                    shadowElevation = 2.dp,
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(
@@ -1100,7 +1092,7 @@ private fun ShopGridCard(
                         text = "¡NUEVO!",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Cream,
+                        color = pixelOnErrorColor(),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                     )
                 }
@@ -1144,10 +1136,10 @@ private fun CosmeticCard(
     onEquip: () -> Unit,
 ) {
     Surface(
-        color = PixelColors.CardWhite,
-        border = BorderStroke(1.5.dp, Color(0xFFEFE3CE)),
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 4.dp,
+        color = pixelCardColor(),
+        border = pixelSubtleBorder(),
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -1175,13 +1167,13 @@ private fun CosmeticCard(
                         text = def.title,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
+                        color = pixelPrimaryText(),
                     )
                     Text(
                         text = def.description,
                         fontSize = 14.sp,
                         lineHeight = 19.sp,
-                        color = PixelColors.WoodDark,
+                        color = pixelSecondaryText(),
                     )
                     LevelBadge(requiredLevel = def.requiredLevel)
                 }
@@ -1195,66 +1187,39 @@ private fun CosmeticCard(
                     text = "${def.priceCoins} monedas",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.CoinDark,
+                    color = pixelGoldText(),
                     modifier = Modifier.weight(1f),
                 )
                 when {
                     !owned -> {
-                        Button(
+                        PixelActionButton(
+                            text = "Comprar",
                             onClick = onBuy,
-                            enabled = canBuy,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PixelColors.ShopGreenBottom,
-                                contentColor = PixelColors.Cream,
-                                disabledContainerColor = PixelColors.DisabledBg,
-                                disabledContentColor = PixelColors.DisabledInk,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .width(132.dp)
                                 .height(PixelSpacing.ButtonHeight),
-                        ) {
-                            Text(text = "Comprar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
+                            enabled = canBuy,
+                        )
                     }
                     equipped -> {
-                        Button(
+                        PixelTonalButton(
+                            text = "Equipado",
                             onClick = {},
-                            enabled = false,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PixelColors.DisabledBg,
-                                contentColor = PixelColors.DisabledInk,
-                                disabledContainerColor = PixelColors.DisabledBg,
-                                disabledContentColor = PixelColors.DisabledInk,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .width(132.dp)
                                 .height(PixelSpacing.ButtonHeight),
-                        ) {
-                            Text(text = "Equipado", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
+                            enabled = false,
+                        )
                     }
                     else -> {
-                        Button(
+                        PixelGoldButton(
+                            text = "Equipar",
                             onClick = onEquip,
-                            enabled = !cosmeticPending,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PixelColors.GoldAction,
-                                contentColor = PixelColors.Ink,
-                                disabledContainerColor = PixelColors.DisabledBg,
-                                disabledContentColor = PixelColors.DisabledInk,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .width(132.dp)
                                 .height(PixelSpacing.ButtonHeight),
-                        ) {
-                            Text(text = "Equipar", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
+                            enabled = !cosmeticPending,
+                        )
                     }
                 }
             }
@@ -1269,10 +1234,10 @@ private fun InventoryRow(
     isAdorn: Boolean,
 ) {
     Surface(
-        color = PixelColors.CardWhite,
-        border = BorderStroke(1.5.dp, Color(0xFFEFE3CE)),
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 3.dp,
+        color = pixelCardColor(),
+        border = pixelSubtleBorder(),
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -1301,7 +1266,7 @@ private fun InventoryRow(
                     },
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Ink,
+                    color = pixelPrimaryText(),
                 )
                 if (isAdorn) {
                     Surface(
@@ -1335,26 +1300,12 @@ private fun MarketActionButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Button(
+    PixelGoldButton(
+        text = text,
         onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(percent = 50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = PixelColors.GoldAction,
-            contentColor = PixelColors.Ink,
-            disabledContainerColor = PixelColors.DisabledBg,
-            disabledContentColor = PixelColors.DisabledInk,
-        ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .height(PixelSpacing.ButtonHeight),
-    ) {
-        Text(
-            text = text,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-    }
+        enabled = enabled,
+    )
 }

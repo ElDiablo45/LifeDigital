@@ -339,4 +339,26 @@ class Fase5AppSmokeTest {
         val fallo = allNodes().flatMap { textosDe(it) }.distinct()
         if (fallo.isEmpty()) fail("La app no muestra ningún texto")
     }
+
+    /**
+     * Captura oscura (rediseño Task 2): con el tema del sistema en noche,
+     * Inicio debe verse legible sin solapes (fila 2 del HUD con Nivel/Racha)
+     * y el Calendario debe mostrar la cabecera del mes; el día perfecto se
+     * distingue también por la marca ✓, no solo por el color. Solo captura:
+     * la navegación y los textos son los mismos que en el test diurno.
+     */
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h891dp-night-xhdpi")
+    fun capturasOscurasInicioYCalendario() {
+        pump()
+        esperar({ existeTexto("Tus misiones") }, "que se abra Inicio en oscuro")
+        captura("fase5-oscuro-0-inicio")
+
+        assertTrue("click en Calendario (oscuro)", clickPorTexto("Calendario"))
+        val mesEsperado = YearMonth.from(LocalDate.now())
+            .format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("es", "ES")))
+        esperar({ existeTexto(mesEsperado) }, "que la cabecera del mes se vea en oscuro («$mesEsperado»)")
+        esperar({ existeTexto("Perfecto") }, "que la leyenda de perfecto se vea en oscuro")
+        captura("fase5-oscuro-1-calendario")
+    }
 }

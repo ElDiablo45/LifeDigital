@@ -1,6 +1,7 @@
 package com.dblife.app.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -751,16 +752,76 @@ enum class BottomDestination(val label: String) {
     BLACK_MARKET("Mercado negro"),
 }
 
-/** Icono suave de la barra inferior (casa, puesto, bolsa nocturna). */
+/**
+ * Marca ✓ mínima del kit (mismo trazo redondeado que el resto de la familia):
+ * «completada» y «día perfecto» se distinguen también por forma, no solo por
+ * color. El llamante decide el color (token del tema).
+ */
+@Composable
+fun PixelCheckIcon(
+    modifier: Modifier = Modifier,
+    color: Color = PixelColors.GreenDark,
+) {
+    Canvas(modifier = modifier) {
+        val check = Path().apply {
+            moveTo(size.width * 0.20f, size.height * 0.54f)
+            lineTo(size.width * 0.40f, size.height * 0.74f)
+            lineTo(size.width * 0.82f, size.height * 0.28f)
+        }
+        drawPath(
+            check,
+            color,
+            style = Stroke(
+                width = size.width * 0.16f,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
+        )
+    }
+}
+
+/**
+ * Marca ✕ mínima del kit (misma familia que [PixelCheckIcon]): «día con
+ * fallos» se distingue también por forma, no solo por color.
+ */
+@Composable
+fun PixelCrossIcon(
+    modifier: Modifier = Modifier,
+    color: Color = PixelColors.ErrorRed,
+) {
+    Canvas(modifier = modifier) {
+        val strokeW = size.width * 0.15f
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.24f, size.height * 0.24f),
+            end = Offset(size.width * 0.76f, size.height * 0.76f),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.76f, size.height * 0.24f),
+            end = Offset(size.width * 0.24f, size.height * 0.76f),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** Icono suave de la barra inferior (casa, puesto, luna nocturna). */
 @Composable
 fun PixelBottomIcon(
     destination: BottomDestination,
     selected: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val primary = if (selected) PixelColors.ShopPurpleDark else PixelColors.Cream
-    val accent = if (selected) PixelColors.Roof else PixelColors.CoinGold
-    val soft = if (selected) PixelColors.CoinGold else PixelColors.WoodPale
+    // Paleta por tema para la pastilla activa violeta: seleccionado = trazo
+    // claro sobre `primary`; sin seleccionar = trazo del tema sobre la barra.
+    val scheme = MaterialTheme.colorScheme
+    val primary = if (selected) PixelColors.CardWhite else scheme.onSurface
+    val accent = if (selected) PixelColors.ShopGold else pixelGoldText()
+    val soft = accent
+    val doorColor = if (selected) scheme.primary else scheme.surface
     Canvas(modifier = modifier) {
         when (destination) {
             BottomDestination.HOME -> {
@@ -772,8 +833,8 @@ fun PixelBottomIcon(
                 }
                 drawPath(roof, accent)
                 rr(0.20f, 0.42f, 0.60f, 0.52f, 0.08f, primary)
-                rr(0.38f, 0.62f, 0.24f, 0.32f, 0.06f, if (selected) PixelColors.CoinGold else PixelColors.ShopPurpleDark)
-                circleAt(0.68f, 0.58f, 0.07f, if (selected) PixelColors.ShopPurpleDark else PixelColors.CoinGold)
+                rr(0.38f, 0.62f, 0.24f, 0.32f, 0.06f, doorColor)
+                circleAt(0.68f, 0.58f, 0.07f, accent)
             }
             BottomDestination.MARKET -> {
                 // Toldo festoneado con franjas.
@@ -803,10 +864,10 @@ fun PixelBottomIcon(
                 // Media luna grande con estrella: lectura nocturna inmediata.
                 crescent(
                     0.44f, 0.52f, 0.36f,
-                    if (selected) PixelColors.ShopPurpleDark else PixelColors.CoinGold,
+                    if (selected) PixelColors.CardWhite else accent,
                     cutDx = 0.17f, cutDy = -0.09f, cutR = 0.29f,
                 )
-                starAt(0.82f, 0.26f, 0.12f, if (selected) PixelColors.ShopPurpleDark else PixelColors.Cream)
+                starAt(0.82f, 0.26f, 0.12f, if (selected) PixelColors.ShopGold else scheme.onSurface)
             }
         }
     }

@@ -50,6 +50,13 @@ import com.dblife.app.ui.screens.MarketScreen
 import com.dblife.app.ui.screens.StatsScreen
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
+import com.dblife.app.ui.components.pixelAccentText
+import com.dblife.app.ui.components.pixelBorderColor
+import com.dblife.app.ui.components.pixelPrimaryColor
+import com.dblife.app.ui.components.pixelScreenColor
+import com.dblife.app.ui.components.pixelSecondaryText
+import com.dblife.app.ui.components.pixelSurfaceColor
+import com.dblife.app.ui.components.pixelCardElevation
 
 /**
  * Shell principal: barra inferior pixel con 3 destinos en español
@@ -87,7 +94,7 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
 
     Scaffold(
         modifier = modifier,
-        containerColor = PixelColors.Parchment,
+        containerColor = pixelScreenColor(),
         bottomBar = {
             if (!showOverlay) {
                 PixelBottomBar(
@@ -139,17 +146,26 @@ private fun PixelBottomBar(
     onSelect: (BottomDestination) -> Unit,
 ) {
     Surface(
-        color = PixelColors.ShopPurpleDark,
-        shadowElevation = 8.dp,
+        color = pixelSurfaceColor(),
+        shadowElevation = pixelCardElevation(),
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(PixelSpacing.BottomBarHeight),
-        ) {
+        Column {
+            // Borde superior de la barra con el token del tema; las alturas
+            // tokenizadas de PixelSpacing no cambian entre temas ni pestañas.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(pixelBorderColor()),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(PixelSpacing.BottomBarHeight),
+            ) {
             BottomDestination.entries.forEach { dest ->
                 val selected = dest == current
                 Column(
@@ -164,7 +180,7 @@ private fun PixelBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    // Píldora dorada activa alrededor del icono suave: el
+                    // Pastilla `primary` activa alrededor del icono suave: el
                     // contenedor mide lo mismo en los 3 items.
                     Box(
                         modifier = Modifier
@@ -173,20 +189,10 @@ private fun PixelBottomBar(
                                 height = PixelSpacing.BottomIconHeight,
                             )
                             .background(
-                                brush = if (selected) {
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            PixelColors.ShopGold,
-                                            PixelColors.GoldAction,
-                                        ),
-                                    )
+                                color = if (selected) {
+                                    pixelPrimaryColor()
                                 } else {
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            PixelColors.ShopPurpleDark,
-                                            PixelColors.ShopPurpleDark,
-                                        ),
-                                    )
+                                    Color.Transparent
                                 },
                                 shape = RoundedCornerShape(percent = 50),
                             ),
@@ -222,13 +228,14 @@ private fun PixelBottomBar(
                             text = labelText,
                             fontSize = 14.sp,
                             lineHeight = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) PixelColors.Cream else Color(0xFFB9A8D9),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (selected) pixelAccentText() else pixelSecondaryText(),
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                         )
                     }
                 }
+            }
             }
         }
     }

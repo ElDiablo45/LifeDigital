@@ -33,6 +33,15 @@ import com.dblife.app.domain.MissionStatistics
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
+import com.dblife.app.ui.components.pixelScreenColor
+import com.dblife.app.ui.components.pixelCardColor
+import com.dblife.app.ui.components.pixelPrimaryText
+import com.dblife.app.ui.components.pixelSecondaryText
+import com.dblife.app.ui.components.pixelGreenText
+import com.dblife.app.ui.components.pixelErrorText
+import com.dblife.app.ui.components.pixelSubtleBorder
+import com.dblife.app.ui.components.pixelCardElevation
+import com.dblife.app.ui.components.PixelPrimaryButton
 
 /**
  * Estadísticas por misión (Fase 5): se abre desde Inicio, junto a
@@ -71,7 +80,7 @@ fun StatsScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(PixelColors.SoftLavenderBg),
+            .background(pixelScreenColor()),
         contentPadding = PaddingValues(
             start = PixelSpacing.ScreenMargin,
             end = PixelSpacing.ScreenMargin,
@@ -90,38 +99,31 @@ fun StatsScreen(
                     text = "Estadísticas",
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Ink,
+                    color = pixelPrimaryText(),
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                PixelPrimaryButton(
+                    text = "Volver",
                     onClick = onBack,
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PixelColors.ShopPurpleTop,
-                        contentColor = PixelColors.Cream,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     modifier = Modifier.height(PixelSpacing.ButtonHeight),
-                ) {
-                    Text(text = "Volver", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
+                )
             }
         }
 
         if (errorMessage != null) {
             item(key = "error") {
                 Surface(
-                    color = PixelColors.CardWhite,
-                    border = BorderStroke(2.dp, PixelColors.ErrorRed),
+                    color = pixelCardColor(),
+                    border = BorderStroke(2.dp, pixelErrorText()),
                     shape = RoundedCornerShape(20.dp),
-                    shadowElevation = 2.dp,
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = errorMessage.orEmpty(),
                         fontSize = 14.sp,
                         lineHeight = 19.sp,
-                        color = PixelColors.ErrorRed,
+                        color = pixelErrorText(),
                         modifier = Modifier.padding(10.dp),
                     )
                 }
@@ -134,7 +136,7 @@ fun StatsScreen(
                     text = "Todavía no tienes misiones.",
                     fontSize = 15.sp,
                     lineHeight = 20.sp,
-                    color = PixelColors.WoodDark,
+                    color = pixelSecondaryText(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -152,10 +154,10 @@ fun StatsScreen(
 @Composable
 private fun MissionStatisticsCard(stat: MissionStatistics) {
     Surface(
-        color = PixelColors.CardWhite,
-        border = BorderStroke(1.5.dp, PixelColors.GoldAction),
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 3.dp,
+        color = pixelCardColor(),
+        border = pixelSubtleBorder(),
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -165,19 +167,19 @@ private fun MissionStatisticsCard(stat: MissionStatistics) {
             Text(
                 text = stat.missionName,
                 fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+                color = pixelPrimaryText(),
             )
             Text(
                 text = "Frecuencia: ${frequencyLabelLower(stat.frequency)}",
                 fontSize = 14.sp,
-                color = PixelColors.WoodDark,
+                color = pixelSecondaryText(),
             )
             Text(
                 text = "Completadas: ${stat.totalCompletions}",
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = PixelColors.GreenDark,
+                fontWeight = FontWeight.ExtraBold,
+                color = pixelGreenText(),
             )
             val streakLabel = if (stat.currentStreakPeriods == 1) {
                 "1 periodo"
@@ -187,13 +189,13 @@ private fun MissionStatisticsCard(stat: MissionStatistics) {
             Text(
                 text = "Racha: $streakLabel (mejor ${stat.bestStreakPeriods})",
                 fontSize = 15.sp,
-                color = PixelColors.InkSoft,
+                color = pixelSecondaryText(),
             )
             if (stat.lastCompletedPeriodKey != null) {
                 Text(
                     text = "Último: ${stat.lastCompletedPeriodKey}",
                     fontSize = 14.sp,
-                    color = PixelColors.TextMuted,
+                    color = pixelSecondaryText(),
                 )
             }
         }

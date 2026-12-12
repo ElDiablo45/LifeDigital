@@ -1,6 +1,7 @@
 package com.dblife.app.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -23,20 +24,25 @@ import com.dblife.app.ui.theme.PixelSpacing
  * curvas Bézier, casitas con paredes redondeadas y tejados trapezoidales,
  * valla de postes redondeados y suelo con brotes.
  *
- * @param dark versión nocturna para el Mercado negro.
+ * @param dark versión nocturna; `null` (defecto) sigue el tema del sistema:
+ * claro = cielo de día actual, oscuro = `NightTop→NightMid→NightLow`. El
+ * Mercado negro pasa `true` explícito porque su escena es siempre nocturna.
+ * Solo cambia el color del cielo: sol/luna, nubes, colinas y casitas quedan
+ * tal cual en ambas variantes.
  */
 @Composable
 fun PixelBackground(
     modifier: Modifier = Modifier,
-    dark: Boolean = false,
+    dark: Boolean? = null,
 ) {
+    val darkTheme = dark ?: isSystemInDarkTheme()
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
 
-        // Cielo en degradado vertical.
-        val skyColors = if (dark) {
-            listOf(Color(0xFF1B0738), PixelColors.NightTop, Color(0xFF3D2C5A))
+        // Cielo en degradado vertical por tema.
+        val skyColors = if (darkTheme) {
+            listOf(PixelColors.NightTop, PixelColors.NightMid, PixelColors.NightLow)
         } else {
             listOf(Color(0xFF6EC3E8), PixelColors.SkyMid, PixelColors.SkyLow)
         }
@@ -46,14 +52,14 @@ fun PixelBackground(
             size = Size(w, h * 0.78f),
         )
 
-        drawSunOrMoon(dark)
+        drawSunOrMoon(darkTheme)
         // Nubes despejadas de las esquinas superiores: nunca quedan tras las
         // píldoras del HUD (Inicio) ni tras el título (Mercado negro). Van en
         // la franja de cielo libre, entre el HUD y los tejados.
-        drawSoftCloud(w * 0.32f, h * 0.40f, w * 0.024f, if (dark) Color(0xFF5A4A7A).copy(alpha = 0.7f) else PixelColors.Cloud)
-        drawSoftCloud(w * 0.72f, h * 0.44f, w * 0.018f, if (dark) Color(0xFF5A4A7A).copy(alpha = 0.55f) else PixelColors.Cloud.copy(alpha = 0.92f))
+        drawSoftCloud(w * 0.32f, h * 0.40f, w * 0.024f, if (darkTheme) Color(0xFF5A4A7A).copy(alpha = 0.7f) else PixelColors.Cloud)
+        drawSoftCloud(w * 0.72f, h * 0.44f, w * 0.018f, if (darkTheme) Color(0xFF5A4A7A).copy(alpha = 0.55f) else PixelColors.Cloud.copy(alpha = 0.92f))
 
-        if (dark) {
+        if (darkTheme) {
             listOf(
                 0.14f to 0.10f, 0.30f to 0.22f, 0.58f to 0.08f,
                 0.70f to 0.26f, 0.42f to 0.32f, 0.08f to 0.30f, 0.94f to 0.44f,
@@ -64,8 +70,8 @@ fun PixelBackground(
 
         // Colinas con curvas Bézier (fondo y primer plano), bajadas para
         // dejar sitio al HUD y a la decoración del cielo despejada.
-        val farHill = if (dark) Color(0xFF2F4A3A) else PixelColors.GrassPalette
-        val nearHill = if (dark) PixelColors.GrassDark else PixelColors.Grass
+        val farHill = if (darkTheme) Color(0xFF2F4A3A) else PixelColors.GrassPalette
+        val nearHill = if (darkTheme) PixelColors.GrassDark else PixelColors.Grass
         val farPath = Path().apply {
             moveTo(0f, h * 0.74f)
             cubicTo(w * 0.22f, h * 0.58f, w * 0.38f, h * 0.58f, w * 0.55f, h * 0.70f)
@@ -93,11 +99,11 @@ fun PixelBackground(
         val rightHouseW = w * 0.26f
         drawSoftHouse(
             left = marginPx, top = h * 0.56f,
-            houseW = leftHouseW, houseH = h * 0.20f, dark = dark,
+            houseW = leftHouseW, houseH = h * 0.20f, dark = darkTheme,
         )
         drawSoftHouse(
             left = w - marginPx - rightHouseW, top = h * 0.54f,
-            houseW = rightHouseW, houseH = h * 0.22f, dark = dark,
+            houseW = rightHouseW, houseH = h * 0.22f, dark = darkTheme,
         )
 
         // Franja de tierra ondulada en la base.
@@ -108,7 +114,7 @@ fun PixelBackground(
             lineTo(0f, h)
             close()
         }
-        drawPath(soilPath, if (dark) Color(0xFF4A3421) else PixelColors.Soil)
+        drawPath(soilPath, if (darkTheme) Color(0xFF4A3421) else PixelColors.Soil)
 
         // Valla sobre el límite hierba/tierra (travesaños en la hierba, postes
         // plantados hasta la tierra), entre los márgenes laterales y muy por
@@ -150,19 +156,19 @@ fun PixelBackground(
             }
             drawPath(
                 stem,
-                if (dark) PixelColors.GrassPalette else PixelColors.GrassDark,
+                if (darkTheme) PixelColors.GrassPalette else PixelColors.GrassDark,
                 style = Stroke(width = w * 0.008f, cap = StrokeCap.Round),
             )
             withTransform({ rotate(-32f, Offset(x - w * 0.016f, y - h * 0.038f)) }) {
                 drawOval(
-                    if (dark) PixelColors.GrassPalette else PixelColors.Grass,
+                    if (darkTheme) PixelColors.GrassPalette else PixelColors.Grass,
                     topLeft = Offset(x - w * 0.034f, y - h * 0.046f),
                     size = Size(w * 0.036f, h * 0.016f),
                 )
             }
             withTransform({ rotate(28f, Offset(x + w * 0.014f, y - h * 0.050f)) }) {
                 drawOval(
-                    if (dark) PixelColors.GrassPalette else PixelColors.Grass,
+                    if (darkTheme) PixelColors.GrassPalette else PixelColors.Grass,
                     topLeft = Offset(x - w * 0.002f, y - h * 0.058f),
                     size = Size(w * 0.032f, h * 0.015f),
                 )

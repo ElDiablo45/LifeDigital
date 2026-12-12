@@ -55,6 +55,16 @@ import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.dblife.app.ui.components.pixelCardColor
+import com.dblife.app.ui.components.pixelCardElevatedColor
+import com.dblife.app.ui.components.pixelPrimaryText
+import com.dblife.app.ui.components.pixelSecondaryText
+import com.dblife.app.ui.components.pixelErrorText
+import com.dblife.app.ui.components.pixelPrimaryColor
+import com.dblife.app.ui.components.pixelBorderColor
+import com.dblife.app.ui.components.pixelDisabledContainer
+import com.dblife.app.ui.components.PixelPrimaryButton
+import com.dblife.app.ui.components.PixelActionButton
 
 /**
  * Formulario de misión, reutilizable para crear y para editar.
@@ -253,14 +263,14 @@ fun NewMissionDialog(
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        containerColor = PixelColors.CardWhite,
-        shape = RoundedCornerShape(28.dp),
+        containerColor = pixelCardElevatedColor(),
+        shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = if (isEditing) "Editar misión" else "Nueva misión",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
+                color = pixelPrimaryText(),
             )
         },
         text = {
@@ -280,11 +290,11 @@ fun NewMissionDialog(
                     enabled = !saving,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PixelColors.ShopPurpleTop,
-                        unfocusedBorderColor = Color(0xFFCBBFE8),
-                        focusedContainerColor = PixelColors.CardWhite,
-                        unfocusedContainerColor = PixelColors.CardWhite,
-                        cursorColor = PixelColors.ShopPurpleTop,
+                        focusedBorderColor = pixelPrimaryColor(),
+                        unfocusedBorderColor = pixelBorderColor(),
+                        focusedContainerColor = pixelCardColor(),
+                        unfocusedContainerColor = pixelCardColor(),
+                        cursorColor = pixelPrimaryColor(),
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -295,7 +305,7 @@ fun NewMissionDialog(
                     text = "Frecuencia",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Ink,
+                    color = pixelPrimaryText(),
                 )
                 // Filas a ancho completo: los chips en fila partían
                 // «Semanal»/«Mensual» a 411 dp.
@@ -324,12 +334,12 @@ fun NewMissionDialog(
                             },
                             shape = RoundedCornerShape(percent = 50),
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = PixelColors.CardWhite,
-                                labelColor = PixelColors.WoodDark,
+                                containerColor = pixelCardColor(),
+                                labelColor = pixelSecondaryText(),
                                 selectedContainerColor = PixelColors.GoldAction,
                                 selectedLabelColor = PixelColors.Ink,
-                                disabledContainerColor = PixelColors.DisabledBg,
-                                disabledSelectedContainerColor = PixelColors.DisabledBg,
+                                disabledContainerColor = pixelDisabledContainer(),
+                                disabledSelectedContainerColor = pixelDisabledContainer(),
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -342,7 +352,7 @@ fun NewMissionDialog(
                     text = "Cómo se comprueba",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Ink,
+                    color = pixelPrimaryText(),
                 )
                 // Filas a ancho completo como el selector de frecuencia:
                 // «Health Connect» cabe en una línea a 411 dp.
@@ -371,12 +381,12 @@ fun NewMissionDialog(
                             },
                             shape = RoundedCornerShape(percent = 50),
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = PixelColors.CardWhite,
-                                labelColor = PixelColors.WoodDark,
+                                containerColor = pixelCardColor(),
+                                labelColor = pixelSecondaryText(),
                                 selectedContainerColor = PixelColors.GoldAction,
                                 selectedLabelColor = PixelColors.Ink,
-                                disabledContainerColor = PixelColors.DisabledBg,
-                                disabledSelectedContainerColor = PixelColors.DisabledBg,
+                                disabledContainerColor = pixelDisabledContainer(),
+                                disabledSelectedContainerColor = pixelDisabledContainer(),
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -390,7 +400,7 @@ fun NewMissionDialog(
                         text = "Duración (minutos)",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
+                        color = pixelPrimaryText(),
                     )
                     OutlinedTextField(
                         value = timerText,
@@ -405,11 +415,11 @@ fun NewMissionDialog(
                         enabled = !saving,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PixelColors.ShopPurpleTop,
-                            unfocusedBorderColor = Color(0xFFCBBFE8),
-                            focusedContainerColor = PixelColors.CardWhite,
-                            unfocusedContainerColor = PixelColors.CardWhite,
-                            cursorColor = PixelColors.ShopPurpleTop,
+                            focusedBorderColor = pixelPrimaryColor(),
+                            unfocusedBorderColor = pixelBorderColor(),
+                            focusedContainerColor = pixelCardColor(),
+                            unfocusedContainerColor = pixelCardColor(),
+                            cursorColor = pixelPrimaryColor(),
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -419,7 +429,7 @@ fun NewMissionDialog(
                         Text(
                             text = "Escribe una duración de al menos 1 minuto.",
                             fontSize = 14.sp,
-                            color = PixelColors.ErrorRed,
+                            color = pixelErrorText(),
                         )
                     }
                 }
@@ -449,12 +459,12 @@ fun NewMissionDialog(
                                 },
                                 shape = RoundedCornerShape(percent = 50),
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = PixelColors.CardWhite,
-                                    labelColor = PixelColors.WoodDark,
+                                    containerColor = pixelCardColor(),
+                                    labelColor = pixelSecondaryText(),
                                     selectedContainerColor = PixelColors.GoldAction,
                                     selectedLabelColor = PixelColors.Ink,
-                                    disabledContainerColor = PixelColors.DisabledBg,
-                                    disabledSelectedContainerColor = PixelColors.DisabledBg,
+                                    disabledContainerColor = pixelDisabledContainer(),
+                                    disabledSelectedContainerColor = pixelDisabledContainer(),
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -470,7 +480,7 @@ fun NewMissionDialog(
                         },
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
+                        color = pixelPrimaryText(),
                     )
                     OutlinedTextField(
                         value = healthTargetText,
@@ -491,11 +501,11 @@ fun NewMissionDialog(
                         enabled = !saving,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PixelColors.ShopPurpleTop,
-                            unfocusedBorderColor = Color(0xFFCBBFE8),
-                            focusedContainerColor = PixelColors.CardWhite,
-                            unfocusedContainerColor = PixelColors.CardWhite,
-                            cursorColor = PixelColors.ShopPurpleTop,
+                            focusedBorderColor = pixelPrimaryColor(),
+                            unfocusedBorderColor = pixelBorderColor(),
+                            focusedContainerColor = pixelCardColor(),
+                            unfocusedContainerColor = pixelCardColor(),
+                            cursorColor = pixelPrimaryColor(),
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -509,7 +519,7 @@ fun NewMissionDialog(
                                 "Escribe un objetivo de minutos de al menos 1."
                             },
                             fontSize = 14.sp,
-                            color = PixelColors.ErrorRed,
+                            color = pixelErrorText(),
                         )
                     }
                 }
@@ -527,7 +537,7 @@ fun NewMissionDialog(
                         text = "Objetivo",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
+                        color = pixelPrimaryText(),
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.width(96.dp),
@@ -542,7 +552,7 @@ fun NewMissionDialog(
                         text = targetQty.toString(),
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
+                        color = pixelPrimaryText(),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.size(width = 52.dp, height = 28.dp),
                     )
@@ -558,7 +568,7 @@ fun NewMissionDialog(
                     text = "Icono",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Ink,
+                    color = pixelPrimaryText(),
                 )
                 // Rejilla de 2 columnas: con 4 se truncaban «Corazón»/«Estrella».
                 MissionIconCatalog.chunked(2).forEach { rowIcons ->
@@ -572,7 +582,7 @@ fun NewMissionDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .background(
-                                        if (selected) Color(0xFFFFE8B3) else PixelColors.CardWhite,
+                                        if (selected) PixelColors.GoldAction.copy(alpha = 0.35f) else pixelCardColor(),
                                         RoundedCornerShape(16.dp),
                                     )
                                     .border(
@@ -580,7 +590,7 @@ fun NewMissionDialog(
                                         color = if (selected) {
                                             PixelColors.CoinDark
                                         } else {
-                                            Color(0xFFE4DCF8)
+                                            pixelBorderColor()
                                         },
                                         shape = RoundedCornerShape(16.dp),
                                     )
@@ -602,7 +612,7 @@ fun NewMissionDialog(
                                     text = icon.label,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = PixelColors.Ink,
+                                    color = pixelPrimaryText(),
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,
                                 )
@@ -618,7 +628,7 @@ fun NewMissionDialog(
                     text = "Reto si falla",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Ink,
+                    color = pixelPrimaryText(),
                 )
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -642,7 +652,7 @@ fun NewMissionDialog(
                         Text(
                             text = "Añade retos en Configuración",
                             fontSize = 14.sp,
-                            color = PixelColors.WoodDark,
+                            color = pixelSecondaryText(),
                         )
                     }
                 }
@@ -651,31 +661,18 @@ fun NewMissionDialog(
                     Text(
                         text = errorMessage.orEmpty(),
                         fontSize = 14.sp,
-                        color = PixelColors.ErrorRed,
+                        color = pixelErrorText(),
                     )
                 }
             }
         },
         confirmButton = {
-            Button(
+            PixelActionButton(
+                text = if (saving) "Guardando..." else "Guardar",
                 onClick = { save() },
-                enabled = name.isNotBlank() && timerValid && healthValid && !saving,
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PixelColors.GreenAction,
-                    contentColor = PixelColors.Cream,
-                    disabledContainerColor = PixelColors.DisabledBg,
-                    disabledContentColor = PixelColors.DisabledInk,
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 modifier = Modifier.height(PixelSpacing.ButtonHeight),
-            ) {
-                Text(
-                    text = if (saving) "Guardando..." else "Guardar",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+                enabled = name.isNotBlank() && timerValid && healthValid && !saving,
+            )
         },
         dismissButton = {
             TextButton(
@@ -687,7 +684,7 @@ fun NewMissionDialog(
                     text = "Cancelar",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.WoodDark,
+                    color = pixelSecondaryText(),
                 )
             }
         },
@@ -712,12 +709,12 @@ private fun PunishmentOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (selected) Color(0xFFFFE8B3) else PixelColors.CardWhite,
+                if (selected) PixelColors.GoldAction.copy(alpha = 0.35f) else pixelCardColor(),
                 RoundedCornerShape(16.dp),
             )
             .border(
                 width = if (selected) 3.dp else 1.5.dp,
-                color = if (selected) PixelColors.CoinDark else Color(0xFFE4DCF8),
+                color = if (selected) PixelColors.CoinDark else pixelBorderColor(),
                 shape = RoundedCornerShape(16.dp),
             )
             .selectable(
@@ -732,7 +729,7 @@ private fun PunishmentOptionRow(
             text = label,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            color = PixelColors.Ink,
+            color = pixelPrimaryText(),
         )
     }
 }
@@ -744,22 +741,14 @@ internal fun StepperButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Button(
+    PixelPrimaryButton(
+        text = text,
         onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(percent = 50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = PixelColors.ShopPurpleTop,
-            contentColor = PixelColors.Cream,
-            disabledContainerColor = PixelColors.DisabledBg,
-            disabledContentColor = PixelColors.DisabledInk,
-        ),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
         modifier = Modifier.size(
             width = PixelSpacing.ButtonHeight,
             height = PixelSpacing.ButtonHeight,
         ),
-    ) {
-        Text(text = text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-    }
+        enabled = enabled,
+        fontSize = 19.sp,
+    )
 }

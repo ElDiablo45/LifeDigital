@@ -46,6 +46,19 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.dblife.app.ui.components.PixelCheckIcon
+import com.dblife.app.ui.components.PixelCrossIcon
+import com.dblife.app.ui.components.pixelBorderColor
+import com.dblife.app.ui.components.pixelGreenActionColor
+import com.dblife.app.ui.components.pixelScreenColor
+import com.dblife.app.ui.components.pixelSurfaceVariantColor
+import com.dblife.app.ui.components.pixelCardColor
+import com.dblife.app.ui.components.pixelPrimaryText
+import com.dblife.app.ui.components.pixelSecondaryText
+import com.dblife.app.ui.components.pixelGreenText
+import com.dblife.app.ui.components.pixelErrorText
+import com.dblife.app.ui.components.pixelCardElevation
+import com.dblife.app.ui.components.PixelPrimaryButton
 
 /**
  * Calendario mensual (Fase 5): se abre desde Inicio, junto a Configuración,
@@ -98,7 +111,7 @@ fun CalendarScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(PixelColors.SoftLavenderBg)
+            .background(pixelScreenColor())
             .verticalScroll(rememberScrollState())
             .padding(
                 start = PixelSpacing.ScreenMargin,
@@ -117,36 +130,29 @@ fun CalendarScreen(
                 text = "Calendario",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
+                color = pixelPrimaryText(),
                 modifier = Modifier.weight(1f),
             )
-            Button(
+            PixelPrimaryButton(
+                text = "Volver",
                 onClick = onBack,
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PixelColors.ShopPurpleTop,
-                    contentColor = PixelColors.Cream,
-                ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier.height(PixelSpacing.ButtonHeight),
-            ) {
-                Text(text = "Volver", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
+            )
         }
 
         if (errorMessage != null) {
             Surface(
-                color = PixelColors.CardWhite,
-                border = BorderStroke(2.dp, PixelColors.ErrorRed),
+                color = pixelCardColor(),
+                border = BorderStroke(2.dp, pixelErrorText()),
                 shape = RoundedCornerShape(20.dp),
-                shadowElevation = 2.dp,
+                shadowElevation = pixelCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = errorMessage.orEmpty(),
                     fontSize = 14.sp,
                     lineHeight = 19.sp,
-                    color = PixelColors.ErrorRed,
+                    color = pixelErrorText(),
                     modifier = Modifier.padding(10.dp),
                 )
             }
@@ -158,42 +164,30 @@ fun CalendarScreen(
             horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Button(
+            PixelPrimaryButton(
+                text = "‹",
                 onClick = { displayedMonth = displayedMonth.minusMonths(1) },
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PixelColors.ShopPurpleTop,
-                    contentColor = PixelColors.Cream,
-                ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier
                     .size(width = 52.dp, height = PixelSpacing.ButtonHeight)
                     .semantics { contentDescription = "Mes anterior" },
-            ) {
-                Text(text = "‹", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
+                fontSize = 22.sp,
+            )
             Text(
                 text = monthTitle,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.Ink,
+                color = pixelPrimaryText(),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
-            Button(
+            PixelPrimaryButton(
+                text = "›",
                 onClick = { displayedMonth = displayedMonth.plusMonths(1) },
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PixelColors.ShopPurpleTop,
-                    contentColor = PixelColors.Cream,
-                ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier
                     .size(width = 52.dp, height = PixelSpacing.ButtonHeight)
                     .semantics { contentDescription = "Mes siguiente" },
-            ) {
-                Text(text = "›", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
+                fontSize = 22.sp,
+            )
         }
 
         // Cabecera Lun–Dom.
@@ -206,7 +200,7 @@ fun CalendarScreen(
                     text = weekday,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.WoodDark,
+                    color = pixelSecondaryText(),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
                 )
@@ -250,7 +244,7 @@ fun CalendarScreen(
                                     if (isToday) {
                                         Modifier.border(
                                             width = 2.5.dp,
-                                            color = PixelColors.Ink,
+                                            color = pixelPrimaryText(),
                                             shape = RoundedCornerShape(12.dp),
                                         )
                                     } else {
@@ -262,12 +256,36 @@ fun CalendarScreen(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
+                            // El número lleva siempre la tinta primaria: con
+                            // el color por tipo el contraste caía por debajo
+                            // de 4.5:1 en claro sobre los tintes de la celda.
+                            // El tipo se sigue distinguiendo por el tinte de
+                            // fondo y por la marca ✓/✕ en su color.
                             Text(
                                 text = date.dayOfMonth.toString(),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = calendarDayTextColor(kind),
+                                color = pixelPrimaryText(),
                             )
+                            // Marca no-color: perfecto ✓ e imperfecto ✕ en la
+                            // esquina, además del tinte de la celda.
+                            when (kind) {
+                                DayKind.PERFECT -> PixelCheckIcon(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(3.dp)
+                                        .size(11.dp),
+                                    color = calendarDayTextColor(kind),
+                                )
+                                DayKind.IMPERFECT -> PixelCrossIcon(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(3.dp)
+                                        .size(11.dp),
+                                    color = calendarDayTextColor(kind),
+                                )
+                                else -> Unit
+                            }
                         }
                     }
                 }
@@ -289,53 +307,74 @@ fun CalendarScreen(
             horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            LegendItem(color = calendarDayColor(DayKind.PERFECT), label = "Perfecto")
-            LegendItem(color = calendarDayColor(DayKind.IMPERFECT), label = "Con fallos")
+            LegendItem(kind = DayKind.PERFECT, label = "Perfecto")
+            LegendItem(kind = DayKind.IMPERFECT, label = "Con fallos")
         }
 
         Text(
             text = "Los días de acampada pueden salir como con fallos.",
             fontSize = 14.sp,
             lineHeight = 19.sp,
-            color = PixelColors.InkSoft,
+            color = pixelSecondaryText(),
             modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
-/** Color de fondo de una celda según su valoración del día. */
-private fun calendarDayColor(kind: DayKind): Color = when (kind) {
-    DayKind.PERFECT -> Color(0xFFCDEBC0)
-    DayKind.IMPERFECT -> Color(0xFFFBD9D9)
-    DayKind.NONE -> PixelColors.CardWhite
-    DayKind.FUTURE -> Color(0xFFE7E2D8)
-}
-
-/** Color del número de una celda según su valoración del día. */
-private fun calendarDayTextColor(kind: DayKind): Color = when (kind) {
-    DayKind.PERFECT -> PixelColors.GreenDark
-    DayKind.IMPERFECT -> PixelColors.ErrorRed
-    DayKind.NONE -> PixelColors.InkSoft
-    DayKind.FUTURE -> PixelColors.DisabledInk
-}
-
-/** Un motivo de la leyenda: muestra de color y su etiqueta. */
+/**
+ * Fondo de una celda según su valoración del día, con tokens del tema:
+ * tinte verde/rojo de acción sobre el fondo de pantalla en ambos temas.
+ */
 @Composable
-private fun LegendItem(color: Color, label: String) {
+private fun calendarDayColor(kind: DayKind): Color = when (kind) {
+    DayKind.PERFECT -> pixelGreenActionColor().copy(alpha = 0.28f)
+    DayKind.IMPERFECT -> pixelErrorText().copy(alpha = 0.22f)
+    DayKind.NONE -> pixelCardColor()
+    DayKind.FUTURE -> pixelSurfaceVariantColor().copy(alpha = 0.7f)
+}
+
+/**
+ * Color de la marca ✓/✕ de una celda según su valoración (el número lleva
+ * siempre `pixelPrimaryText()`; como icono con significado basta ≥3:1).
+ */
+@Composable
+private fun calendarDayTextColor(kind: DayKind): Color = when (kind) {
+    DayKind.PERFECT -> pixelGreenText()
+    DayKind.IMPERFECT -> pixelErrorText()
+    DayKind.NONE -> pixelSecondaryText()
+    DayKind.FUTURE -> pixelSecondaryText()
+}
+
+/** Un motivo de la leyenda: muestra con la misma marca no-color de la celda. */
+@Composable
+private fun LegendItem(kind: DayKind, label: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(16.dp)
-                .background(color, RoundedCornerShape(4.dp))
-                .border(1.dp, PixelColors.WoodDark.copy(alpha = 0.35f), RoundedCornerShape(4.dp)),
-        )
+                .size(20.dp)
+                .background(calendarDayColor(kind), RoundedCornerShape(6.dp))
+                .border(1.dp, pixelBorderColor(), RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (kind) {
+                DayKind.PERFECT -> PixelCheckIcon(
+                    modifier = Modifier.size(11.dp),
+                    color = calendarDayTextColor(kind),
+                )
+                DayKind.IMPERFECT -> PixelCrossIcon(
+                    modifier = Modifier.size(11.dp),
+                    color = calendarDayTextColor(kind),
+                )
+                else -> Unit
+            }
+        }
         Text(
             text = label,
             fontSize = 14.sp,
-            color = PixelColors.WoodDark,
+            color = pixelSecondaryText(),
         )
     }
 }

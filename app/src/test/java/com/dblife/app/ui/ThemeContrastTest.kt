@@ -14,7 +14,12 @@ import kotlin.math.pow
  *
  * Helper propio: luminancia relativa sRGB desde los canales de [Color] y
  * ratio de contraste (L1 + 0,05) / (L2 + 0,05). Texto normal ≥ 4.5:1;
- * bordes con significado ≥ 3.0:1 contra el fondo adyacente indicado.
+ * texto grande e iconos con significado ≥ 3.0:1; bordes con significado
+ * ≥ 3.0:1 contra el fondo adyacente indicado.
+ *
+ * Todos los pares se escriben con tokens `PixelColors` (sin hex duplicados):
+ * son los mismos valores que usa `PixelTheme`, de modo que si un token
+ * cambia, este test mide el color real de la app.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -51,6 +56,19 @@ class ThemeContrastTest {
         )
     }
 
+    /**
+     * Compone [color] con su alpha real sobre [fondo] (mezcla lineal por
+     * canal, como pinta Compose) para medir los tintes translúcidos del
+     * Calendario sobre el fondo de pantalla.
+     */
+    private fun compuesto(color: Color, fondo: Color, alpha: Float): Color =
+        Color(
+            red = color.red * alpha + fondo.red * (1f - alpha),
+            green = color.green * alpha + fondo.green * (1f - alpha),
+            blue = color.blue * alpha + fondo.blue * (1f - alpha),
+            alpha = 1f,
+        )
+
     @Test
     fun contrasteTemaOscuro() {
         // Texto principal/secundario sobre tarjeta y sobre fondo.
@@ -66,15 +84,69 @@ class ThemeContrastTest {
             "TextDarkPrimary/BgDark",
             PixelColors.TextDarkPrimary, PixelColors.BgDark, 4.5,
         )
-        // Blanco sobre el violeta de marca (botón principal).
         assertContraste(
-            "Blanco/ShopPurpleTop",
-            Color.White, PixelColors.ShopPurpleTop, 4.5,
+            "TextDarkSecondary/BgDark",
+            PixelColors.TextDarkSecondary, PixelColors.BgDark, 4.5,
+        )
+        // Blanco real sobre el primario oscuro (botón principal).
+        assertContraste(
+            "CardWhite/PrimaryDark",
+            PixelColors.CardWhite, PixelColors.PrimaryDark, 4.5,
         )
         // Texto oscuro sobre el verde de acción oscuro.
         assertContraste(
-            "Oscuro/VerdeAccionOscuro",
-            Color(0xFF06130B), Color(0xFF57D977), 4.5,
+            "GreenActionDarkText/GreenActionDark",
+            PixelColors.GreenActionDarkText, PixelColors.GreenActionDark, 4.5,
+        )
+        // Error como texto sobre tarjeta y onError (BgDark) sobre el error.
+        assertContraste(
+            "ErrorDark/CardDark",
+            PixelColors.ErrorDark, PixelColors.CardDark, 4.5,
+        )
+        assertContraste(
+            "BgDark/ErrorDark",
+            PixelColors.BgDark, PixelColors.ErrorDark, 4.5,
+        )
+        // Tinta sobre el dorado de acción (insignias de nivel/semana).
+        assertContraste(
+            "Ink/GoldAction",
+            PixelColors.Ink, PixelColors.GoldAction, 4.5,
+        )
+        // Calendario tras M1: el número lleva siempre la tinta primaria
+        // sobre el tinte de la celda (alphas reales de CalendarScreen
+        // compuestos sobre BgDark); las marcas ✓/✕ van en su color (≥3:1).
+        val fondoPerfecto = compuesto(
+            PixelColors.GreenActionDark, PixelColors.BgDark, 0.28f,
+        )
+        val fondoImperfecto = compuesto(
+            PixelColors.ErrorDark, PixelColors.BgDark, 0.22f,
+        )
+        val fondoFuturo = compuesto(
+            PixelColors.CardDark, PixelColors.BgDark, 0.7f,
+        )
+        assertContraste(
+            "TextDarkPrimary/FondoPerfectoCalendario",
+            PixelColors.TextDarkPrimary, fondoPerfecto, 4.5,
+        )
+        assertContraste(
+            "TextDarkPrimary/FondoImperfectoCalendario",
+            PixelColors.TextDarkPrimary, fondoImperfecto, 4.5,
+        )
+        assertContraste(
+            "TextDarkPrimary/CardDarkCalendario",
+            PixelColors.TextDarkPrimary, PixelColors.CardDark, 4.5,
+        )
+        assertContraste(
+            "TextDarkPrimary/FondoFuturoCalendario",
+            PixelColors.TextDarkPrimary, fondoFuturo, 4.5,
+        )
+        assertContraste(
+            "GreenActionDark/FondoPerfectoCalendario",
+            PixelColors.GreenActionDark, fondoPerfecto, 3.0,
+        )
+        assertContraste(
+            "ErrorDark/FondoImperfectoCalendario",
+            PixelColors.ErrorDark, fondoImperfecto, 3.0,
         )
         // Borde de tarjeta sobre el fondo de pantalla.
         assertContraste(
@@ -94,15 +166,82 @@ class ThemeContrastTest {
             "TextLightSecondary/Blanco",
             PixelColors.TextLightSecondary, blanco, 4.5,
         )
+        assertContraste(
+            "TextLightSecondary/BgLight",
+            PixelColors.TextLightSecondary, PixelColors.BgLight, 4.5,
+        )
+        // Blanco sobre el violeta de marca claro (botón principal).
+        assertContraste(
+            "CardWhite/ShopPurpleTop",
+            blanco, PixelColors.ShopPurpleTop, 4.5,
+        )
         // Blanco sobre el verde de acción claro.
         assertContraste(
-            "Blanco/GreenLight",
-            Color.White, PixelColors.GreenLight, 4.5,
+            "CardWhite/GreenLight",
+            blanco, PixelColors.GreenLight, 4.5,
         )
         // Dorado oscuro pensado para texto sobre blanco.
         assertContraste(
             "GoldTextLight/Blanco",
             PixelColors.GoldTextLight, blanco, 4.5,
+        )
+        // Sobre BgLight el dorado baja a ~4.24:1, por debajo del 4.5 del
+        // texto normal, pero en MarketScreen solo se usa como titular
+        // grande (15–16sp Bold en «N monedas»), así que basta ≥3.0:1.
+        assertContraste(
+            "GoldTextLight/BgLight",
+            PixelColors.GoldTextLight, PixelColors.BgLight, 3.0,
+        )
+        // Error como texto sobre blanco y onError (blanco) sobre el error.
+        assertContraste(
+            "ErrorLight/Blanco",
+            PixelColors.ErrorLight, blanco, 4.5,
+        )
+        assertContraste(
+            "CardWhite/ErrorLight",
+            blanco, PixelColors.ErrorLight, 4.5,
+        )
+        // Tinta sobre el dorado de acción (insignias de nivel/semana).
+        assertContraste(
+            "Ink/GoldAction",
+            PixelColors.Ink, PixelColors.GoldAction, 4.5,
+        )
+        // Calendario tras M1: el número lleva siempre la tinta primaria
+        // sobre el tinte de la celda (alphas reales de CalendarScreen
+        // compuestos sobre BgLight; en claro el fondo futuro es surfaceVariant
+        // = BgLight al 0.7 sobre el mismo BgLight); marcas ✓/✕ ≥3:1.
+        val fondoPerfecto = compuesto(
+            PixelColors.GreenLight, PixelColors.BgLight, 0.28f,
+        )
+        val fondoImperfecto = compuesto(
+            PixelColors.ErrorLight, PixelColors.BgLight, 0.22f,
+        )
+        val fondoFuturo = compuesto(
+            PixelColors.BgLight, PixelColors.BgLight, 0.7f,
+        )
+        assertContraste(
+            "TextLightPrimary/FondoPerfectoCalendario",
+            PixelColors.TextLightPrimary, fondoPerfecto, 4.5,
+        )
+        assertContraste(
+            "TextLightPrimary/FondoImperfectoCalendario",
+            PixelColors.TextLightPrimary, fondoImperfecto, 4.5,
+        )
+        assertContraste(
+            "TextLightPrimary/BlancoCalendario",
+            PixelColors.TextLightPrimary, blanco, 4.5,
+        )
+        assertContraste(
+            "TextLightPrimary/FondoFuturoCalendario",
+            PixelColors.TextLightPrimary, fondoFuturo, 4.5,
+        )
+        assertContraste(
+            "GreenLight/FondoPerfectoCalendario",
+            PixelColors.GreenLight, fondoPerfecto, 3.0,
+        )
+        assertContraste(
+            "ErrorLight/FondoImperfectoCalendario",
+            PixelColors.ErrorLight, fondoImperfecto, 3.0,
         )
         assertContraste(
             "BorderLight/Blanco",

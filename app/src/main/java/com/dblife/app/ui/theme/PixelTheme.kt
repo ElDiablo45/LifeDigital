@@ -110,6 +110,15 @@ object PixelColors {
     val TextDarkSecondary = Color(0xFFA7A3BC)
     val TextDarkDisabled = Color(0xFF6E6A82)
 
+    /** Primario oscuro del esquema oscuro (botón principal violeta, spec §2). */
+    val PrimaryDark = Color(0xFF7C3AED)
+
+    /** Error del esquema oscuro (danger #F2555A del spec §2). */
+    val ErrorDark = Color(0xFFF2555A)
+
+    /** Error del esquema claro (danger #C62636 del spec §2). */
+    val ErrorLight = Color(0xFFC62636)
+
     val BgLight = Color(0xFFF4F2FF)
 
     // Desviación del valor de la tabla del spec §2 (#DDD6F3 medía 1.40:1
@@ -120,6 +129,12 @@ object PixelColors {
     val TextLightSecondary = Color(0xFF5E5480)
     val GoldTextLight = Color(0xFF9A6B00)
     val GreenLight = Color(0xFF2E7D46)
+
+    // Botón verde de acción en oscuro (spec §2): relleno #57D977 con texto
+    // oscuro #06130B (10.49:1 verificado en ThemeContrastTest). En claro se
+    // usa GreenLight con blanco (5.07:1). Tokens de tema, no hex por pantalla.
+    val GreenActionDark = Color(0xFF57D977)
+    val GreenActionDarkText = Color(0xFF06130B)
 }
 
 /**
@@ -301,7 +316,7 @@ private val SoftLightColorScheme = lightColorScheme(
     onSurfaceVariant = PixelColors.TextLightSecondary,
     outline = PixelColors.BorderLight,
     outlineVariant = PixelColors.BorderLight,
-    error = Color(0xFFC62636),
+    error = PixelColors.ErrorLight,
     onError = PixelColors.CardWhite,
 )
 
@@ -310,7 +325,7 @@ private val SoftLightColorScheme = lightColorScheme(
  * azulada, tarjetas un paso más claras y violeta de marca como acento.
  */
 private val SoftDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF7C3AED),
+    primary = PixelColors.PrimaryDark,
     onPrimary = PixelColors.CardWhite,
     primaryContainer = PixelColors.CardDarkElevated,
     onPrimaryContainer = PixelColors.TextDarkPrimary,
@@ -324,7 +339,7 @@ private val SoftDarkColorScheme = darkColorScheme(
     onSurfaceVariant = PixelColors.TextDarkSecondary,
     outline = PixelColors.BorderDark,
     outlineVariant = PixelColors.BorderDark,
-    error = Color(0xFFF2555A),
+    error = PixelColors.ErrorDark,
     onError = PixelColors.BgDark,
 )
 
