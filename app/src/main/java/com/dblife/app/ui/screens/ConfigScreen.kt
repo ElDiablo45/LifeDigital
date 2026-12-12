@@ -73,8 +73,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.util.Locale
+import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelColoredButton
+import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.pixelAccentText
+import com.dblife.app.ui.components.pixelGlassColor
 import com.dblife.app.ui.components.pixelScreenColor
 import com.dblife.app.ui.components.pixelCardColor
 import com.dblife.app.ui.components.pixelCardElevatedColor
@@ -477,10 +480,21 @@ fun ConfigScreen(
         }
     }
 
-    LazyColumn(
+    // Escena WORKSHOP con velo fuerte («Aldea viva»): el taller queda muy
+    // atenuado en ambos temas y las secciones van en paneles de cristal;
+    // campos, switches, selectores y steppers conservan sus tokens.
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(pixelScreenColor()),
+    ) {
+        PixelBackground(
+            scene = PixelScene.WORKSHOP,
+            veilAlpha = 0.65f,
+            modifier = Modifier.fillMaxSize(),
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = PixelSpacing.ScreenMargin,
             end = PixelSpacing.ScreenMargin,
@@ -537,7 +551,7 @@ fun ConfigScreen(
         }
         item(key = "inicial-card") {
             Surface(
-                color = pixelCardColor(),
+                color = pixelGlassColor(),
                 border = pixelSubtleBorder(),
                 shape = RoundedCornerShape(20.dp),
                 shadowElevation = pixelCardElevation(),
@@ -596,7 +610,7 @@ fun ConfigScreen(
                     punishmentDefs.firstOrNull { it.id == punishmentId }?.name
                 }
                 Surface(
-                    color = pixelCardColor(),
+                    color = pixelGlassColor(),
                     border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -659,7 +673,17 @@ fun ConfigScreen(
             SectionTitle(text = "Retos castigo")
         }
         item(key = "retos-form") {
-            Column(verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall)) {
+            Surface(
+                color = pixelGlassColor(),
+                border = pixelSubtleBorder(),
+                shape = RoundedCornerShape(20.dp),
+                shadowElevation = pixelCardElevation(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+            ) {
                 OutlinedTextField(
                     value = newPunishmentName,
                     onValueChange = {
@@ -689,6 +713,7 @@ fun ConfigScreen(
                     onClick = { addPunishment() },
                 )
             }
+            }
         }
         if (punishmentDefs.isEmpty()) {
             item(key = "retos-vacio") {
@@ -704,7 +729,7 @@ fun ConfigScreen(
                 key = { "retos-${it.id}" },
             ) { def ->
                 Surface(
-                    color = pixelCardColor(),
+                    color = pixelGlassColor(),
                     border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -739,7 +764,7 @@ fun ConfigScreen(
         }
         item(key = "caprichos-form") {
             Surface(
-                color = pixelCardColor(),
+                color = pixelGlassColor(),
                 border = pixelSubtleBorder(),
                 shape = RoundedCornerShape(20.dp),
                 shadowElevation = pixelCardElevation(),
@@ -854,7 +879,7 @@ fun ConfigScreen(
                 key = { "caprichos-${it.id}" },
             ) { def ->
                 Surface(
-                    color = pixelCardColor(),
+                    color = pixelGlassColor(),
                     border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -931,7 +956,17 @@ fun ConfigScreen(
             SectionTitle(text = "Recordatorios")
         }
         item(key = "recordatorios-add") {
-            Column(verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall)) {
+            Surface(
+                color = pixelGlassColor(),
+                border = pixelSubtleBorder(),
+                shape = RoundedCornerShape(20.dp),
+                shadowElevation = pixelCardElevation(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+            ) {
                 ConfigActionButton(
                     text = "Añadir recordatorio",
                     enabled = !pending,
@@ -945,6 +980,7 @@ fun ConfigScreen(
                     lineHeight = 19.sp,
                     color = pixelSecondaryText(),
                 )
+            }
             }
         }
         if (reminders.isEmpty()) {
@@ -961,7 +997,7 @@ fun ConfigScreen(
                 key = { "recordatorio-${it.id}" },
             ) { reminder ->
                 Surface(
-                    color = pixelCardColor(),
+                    color = pixelGlassColor(),
                     border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -1008,7 +1044,7 @@ fun ConfigScreen(
         }
         item(key = "health-estado") {
             Surface(
-                color = pixelCardColor(),
+                color = pixelGlassColor(),
                 border = pixelSubtleBorder(),
                 shape = RoundedCornerShape(20.dp),
                 shadowElevation = pixelCardElevation(),
@@ -1081,7 +1117,7 @@ fun ConfigScreen(
         }
         item(key = "resurreccion-form") {
             Surface(
-                color = pixelCardColor(),
+                color = pixelGlassColor(),
                 border = pixelSubtleBorder(),
                 shape = RoundedCornerShape(20.dp),
                 shadowElevation = pixelCardElevation(),
@@ -1183,6 +1219,7 @@ fun ConfigScreen(
                     )
                 }
             }
+        }
         }
     }
 
@@ -1305,7 +1342,7 @@ private fun MessageSurface(
     textColor: androidx.compose.ui.graphics.Color,
 ) {
     Surface(
-        color = pixelCardColor(),
+        color = pixelGlassColor(),
         border = BorderStroke(2.dp, borderColor),
         shape = RoundedCornerShape(20.dp),
         shadowElevation = pixelCardElevation(),

@@ -54,18 +54,19 @@ import com.dblife.app.domain.Player
 import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.ShopItem
+import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelHearts
+import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.PixelShopIcon
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.dblife.app.ui.components.pixelCardColor
-import com.dblife.app.ui.components.pixelGreenActionColor
+import com.dblife.app.ui.components.pixelGlassColor
 import com.dblife.app.ui.components.pixelOnErrorColor
-import com.dblife.app.ui.components.pixelOnGreenActionColor
 import com.dblife.app.ui.components.pixelScreenColor
+import com.dblife.app.ui.components.pixelSurfaceVariantColor
 import com.dblife.app.ui.components.pixelPrimaryText
 import com.dblife.app.ui.components.pixelSecondaryText
 import com.dblife.app.ui.components.pixelGreenText
@@ -73,7 +74,6 @@ import com.dblife.app.ui.components.pixelGoldText
 import com.dblife.app.ui.components.pixelErrorText
 import com.dblife.app.ui.components.pixelSubtleBorder
 import com.dblife.app.ui.components.pixelCardElevation
-import com.dblife.app.ui.components.pixelHudColor
 import com.dblife.app.ui.components.PixelActionButton
 import com.dblife.app.ui.components.PixelGoldButton
 import com.dblife.app.ui.components.PixelTonalButton
@@ -99,13 +99,13 @@ private data class InventoryEntry(
 )
 
 /**
- * Mercado rehecho como tienda de juego (rediseño 2026-12-11): fondo morado
- * degradado, píldoras con vidas/racha/monedas, cinta dorada «Tienda del
- * pueblo», banner verde destacado del Escudo (no se duplica en la rejilla),
- * rejilla de 2 columnas con los otros 8 objetos del [ShopCatalog], tira de
+ * Mercado «Aldea viva»: escena MARKET a sangre, píldoras de cristal con
+ * vidas/racha/monedas, cinta dorada «Tienda del pueblo», tarjeta destacada
+ * grande de cristal del Escudo (no se duplica en la rejilla), rejilla de 2
+ * columnas con los otros 8 objetos del [ShopCatalog] en cristal, tira de
  * efectos activos, sección «Ropa y estilo» (Fase 5, cosméticos comprables
- * sin límite semanal) e Inventario con la acción de uso de cada objeto y
- * equipar/quitar de los cosméticos poseídos.
+ * sin límite semanal, sin preview) e Inventario al final con la acción de
+ * uso de cada objeto y equipar/quitar de los cosméticos poseídos.
  *
  * Raíz con scroll vertical clásico (`Column` + `verticalScroll`), sin
  * `LazyColumn`: los 9 objetos se componen siempre (las pruebas de humo no
@@ -357,15 +357,17 @@ fun MarketScreen(
         }
     }
 
+    // Escena MARKET a sangre («Aldea viva»): todo el contenido scrollea
+    // sobre los puestos en paneles/píldoras de cristal.
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(pixelScreenColor(), pixelCardColor()),
-                ),
-            ),
+            .background(pixelScreenColor()),
     ) {
+        PixelBackground(
+            scene = PixelScene.MARKET,
+            modifier = Modifier.fillMaxSize(),
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -386,7 +388,7 @@ fun MarketScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    color = pixelHudColor(),
+                    color = pixelGlassColor(),
                     border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier
@@ -405,7 +407,7 @@ fun MarketScreen(
                     }
                 }
                 Surface(
-                    color = pixelHudColor(),
+                    color = pixelGlassColor(),
                     border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier
@@ -426,13 +428,13 @@ fun MarketScreen(
                             text = "Monedas: ${player.coins}",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PixelColors.Cream,
+                            color = pixelPrimaryText(),
                         )
                     }
                 }
             }
             Surface(
-                color = pixelHudColor(),
+                color = pixelGlassColor(),
                 border = pixelSubtleBorder(),
                 shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier
@@ -451,7 +453,7 @@ fun MarketScreen(
                         },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Cream,
+                        color = pixelPrimaryText(),
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                     )
@@ -487,7 +489,7 @@ fun MarketScreen(
             // Cartel de cierre a 0 vidas (compras deshabilitadas en toda la pantalla).
             if (closed) {
                 Surface(
-                    color = pixelCardColor(),
+                    color = pixelGlassColor(),
                     border = BorderStroke(2.dp, pixelErrorText()),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -520,7 +522,7 @@ fun MarketScreen(
 
             if (errorMessage != null) {
                 Surface(
-                    color = pixelCardColor(),
+                    color = pixelGlassColor(),
                     border = BorderStroke(2.dp, pixelErrorText()),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -537,7 +539,7 @@ fun MarketScreen(
             }
             if (message != null) {
                 Surface(
-                    color = pixelCardColor(),
+                    color = pixelGlassColor(),
                     border = BorderStroke(2.dp, pixelGreenText()),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -553,33 +555,16 @@ fun MarketScreen(
                 }
             }
 
-            // Banner destacado verde del Escudo (no se duplica en la rejilla):
-            // verde de acción del tema con brillo diagonal; el texto usa el
-            // contraste verificado sobre ese verde en ambos temas.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                pixelGreenActionColor(),
-                                pixelGreenActionColor(),
-                            ),
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                    )
-                    .border(1.dp, pixelGreenActionColor(), RoundedCornerShape(20.dp)),
+            // Tarjeta destacada grande de cristal del Escudo (no se duplica
+            // en la rejilla): icono grande en loseta del tema, textos en
+            // tinta primaria/secundaria y precio dorado sobre el cristal.
+            Surface(
+                color = pixelGlassColor(),
+                border = pixelSubtleBorder(),
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = pixelCardElevation(),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val shine = Path().apply {
-                        moveTo(size.width * 0.42f, 0f)
-                        lineTo(size.width * 0.78f, 0f)
-                        lineTo(size.width * 0.48f, size.height)
-                        lineTo(size.width * 0.16f, size.height)
-                        close()
-                    }
-                    drawPath(shine, Color.White.copy(alpha = 0.14f))
-                }
                 Column(
                     modifier = Modifier.padding(PixelSpacing.StepLarge),
                     verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
@@ -591,7 +576,7 @@ fun MarketScreen(
                         Box(
                             modifier = Modifier
                                 .size(74.dp)
-                                .background(PixelColors.CardWhite, RoundedCornerShape(20.dp))
+                                .background(pixelSurfaceVariantColor(), RoundedCornerShape(20.dp))
                                 .padding(10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -608,13 +593,13 @@ fun MarketScreen(
                                 text = shieldItem.title,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = pixelOnGreenActionColor(),
+                                color = pixelPrimaryText(),
                             )
                             Text(
                                 text = shieldItem.description,
                                 fontSize = 14.sp,
                                 lineHeight = 19.sp,
-                                color = pixelOnGreenActionColor(),
+                                color = pixelSecondaryText(),
                             )
                             WeeklyBadge(weeklyLimit = shieldItem.weeklyLimit)
                         }
@@ -628,7 +613,7 @@ fun MarketScreen(
                             text = "${shieldItem.priceCoins} monedas",
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
-                            color = pixelOnGreenActionColor(),
+                            color = pixelGoldText(),
                             modifier = Modifier.weight(1f),
                         )
                         PixelGoldButton(
@@ -646,7 +631,7 @@ fun MarketScreen(
             // Tira de efectos activos (solo los que aplican).
             if (activeEffects.isNotEmpty()) {
                 Surface(
-                    color = pixelHudColor(),
+                    color = pixelGlassColor(),
                     border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -661,7 +646,7 @@ fun MarketScreen(
                                 text = effectText,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = PixelColors.Cream,
+                                color = pixelPrimaryText(),
                             )
                         }
                     }
@@ -705,6 +690,9 @@ fun MarketScreen(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = pixelPrimaryText(),
+                    modifier = Modifier
+                        .background(pixelGlassColor(), RoundedCornerShape(percent = 50))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
                 Box(
                     modifier = Modifier
@@ -736,6 +724,9 @@ fun MarketScreen(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = pixelPrimaryText(),
+                    modifier = Modifier
+                        .background(pixelGlassColor(), RoundedCornerShape(percent = 50))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
                 Box(
                     modifier = Modifier
@@ -745,12 +736,21 @@ fun MarketScreen(
                 )
             }
             if (inventoryEntries.isEmpty()) {
-                Text(
-                    text = "Todavía no tienes objetos en el inventario.",
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                    color = pixelSecondaryText(),
-                )
+                Surface(
+                    color = pixelGlassColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = pixelCardElevation(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Todavía no tienes objetos en el inventario.",
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        color = pixelSecondaryText(),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
             inventoryEntries.forEach { entry ->
                 val actions = buildList {
@@ -1000,7 +1000,7 @@ private fun ShopGridCard(
 ) {
     val isNew = item.key == ShopCatalog.DICE || item.key == ShopCatalog.CAMPING_DAY
     Surface(
-        color = pixelCardColor(),
+        color = pixelGlassColor(),
         border = pixelSubtleBorder(),
         shape = RoundedCornerShape(20.dp),
         shadowElevation = pixelCardElevation(),
@@ -1136,7 +1136,7 @@ private fun CosmeticCard(
     onEquip: () -> Unit,
 ) {
     Surface(
-        color = pixelCardColor(),
+        color = pixelGlassColor(),
         border = pixelSubtleBorder(),
         shape = RoundedCornerShape(20.dp),
         shadowElevation = pixelCardElevation(),
@@ -1234,7 +1234,7 @@ private fun InventoryRow(
     isAdorn: Boolean,
 ) {
     Surface(
-        color = pixelCardColor(),
+        color = pixelGlassColor(),
         border = pixelSubtleBorder(),
         shape = RoundedCornerShape(20.dp),
         shadowElevation = pixelCardElevation(),

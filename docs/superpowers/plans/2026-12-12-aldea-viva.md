@@ -87,7 +87,7 @@
 
 - [ ] **Step 1:** Restiliza cada pantalla consumiendo tokens/cristal/escenas; cero hex nuevos fuera de tema/escenas; textos y semántica intactos (incluidas descripciones del Calendario y estados deshabilitados reales).
 - [ ] **Step 2:** Suite verde; leer todas las capturas regeneradas (mercado, ropa, config, calendario claro/oscuro, estadísticas): legibilidad sobre escenas, sin cortes.
-- [ ] **Step 3: Informe** (sin commit).
+- [x] **Step 3: Informe** (sin commit). **Hecha**: Mercado sobre MARKET, Mercado negro sobre ALLEY siempre nocturno, Configuración sobre WORKSHOP con velo 0.65, Calendario/Estadísticas con velo 0.5 y paneles de cristal; textos y lógica intactos, cero hex nuevos.
 
 ### Task 6: Verificación paralela y cierre
 

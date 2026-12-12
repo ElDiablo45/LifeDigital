@@ -33,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -49,13 +48,13 @@ import com.dblife.app.domain.Player
 import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelMissionIcon
+import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.PixelShopkeeper
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.dblife.app.ui.components.pixelCardColor
-import com.dblife.app.ui.components.pixelHudColor
+import com.dblife.app.ui.components.pixelGlassColor
 import com.dblife.app.ui.components.pixelScreenColor
 import com.dblife.app.ui.components.pixelPrimaryText
 import com.dblife.app.ui.components.pixelSecondaryText
@@ -199,14 +198,20 @@ fun BlackMarketScreen(
         }
     }
 
-    LazyColumn(
+    // Escena ALLEY siempre nocturna («Aldea viva»), también en tema claro:
+    // el tendero y la píldora dorada flotan sobre el callejón y el resto va
+    // en paneles de cristal legibles sobre la noche.
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(pixelScreenColor(), pixelCardColor()),
-                ),
-            ),
+            .background(pixelScreenColor()),
+    ) {
+        PixelBackground(
+            scene = PixelScene.ALLEY,
+            modifier = Modifier.fillMaxSize(),
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = PixelSpacing.ScrollEndPadding),
         verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
     ) {
@@ -217,7 +222,6 @@ fun BlackMarketScreen(
                     .fillMaxWidth()
                     .height(196.dp),
             ) {
-                PixelBackground(modifier = Modifier.fillMaxSize(), dark = true)
                 // Tendero a escala reducida: queda aire entre la píldora del
                 // título (arriba) y su cabeza, ya no se tocan.
                 PixelShopkeeper(
@@ -250,8 +254,17 @@ fun BlackMarketScreen(
         }
 
         item(key = "cabecera") {
+            Surface(
+                color = pixelGlassColor(),
+                border = pixelSubtleBorder(),
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = pixelCardElevation(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PixelSpacing.ScreenMargin),
+            ) {
             Column(
-                modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
+                modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
@@ -291,7 +304,7 @@ fun BlackMarketScreen(
                 }
                 if (errorMessage != null) {
                     Surface(
-                        color = pixelCardColor(),
+                        color = pixelGlassColor(),
                         border = BorderStroke(2.dp, pixelErrorText()),
                         shape = RoundedCornerShape(20.dp),
                         shadowElevation = pixelCardElevation(),
@@ -307,7 +320,7 @@ fun BlackMarketScreen(
                 }
                 if (message != null) {
                     Surface(
-                        color = pixelCardColor(),
+                        color = pixelGlassColor(),
                         border = BorderStroke(2.dp, pixelGreenText()),
                         shape = RoundedCornerShape(20.dp),
                         shadowElevation = pixelCardElevation(),
@@ -322,12 +335,13 @@ fun BlackMarketScreen(
                     }
                 }
             }
+            }
         }
 
         item(key = "oferta") {
             if (currentOffer == null) {
                 Surface(
-                    color = pixelCardColor(),
+                    color = pixelGlassColor(),
                     border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -378,18 +392,31 @@ fun BlackMarketScreen(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = pixelPrimaryText(),
-                modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
+                modifier = Modifier
+                    .padding(horizontal = PixelSpacing.ScreenMargin)
+                    .background(pixelGlassColor(), RoundedCornerShape(percent = 50))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
 
         if (coupons.isEmpty()) {
             item(key = "vales-vacio") {
-                Text(
-                    text = "Todavía no tienes vales",
-                    fontSize = 15.sp,
-                    color = pixelSecondaryText(),
-                    modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
-                )
+                Surface(
+                    color = pixelGlassColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = pixelCardElevation(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PixelSpacing.ScreenMargin),
+                ) {
+                    Text(
+                        text = "Todavía no tienes vales",
+                        fontSize = 15.sp,
+                        color = pixelSecondaryText(),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
         } else {
             items(
@@ -422,7 +449,7 @@ fun BlackMarketScreen(
                     .fillMaxWidth()
                     .padding(horizontal = PixelSpacing.ScreenMargin)
                     .background(
-                        pixelHudColor(),
+                        pixelGlassColor(),
                         RoundedCornerShape(16.dp),
                     )
                     .border(1.5.dp, PixelColors.GoldAction, RoundedCornerShape(16.dp))
@@ -433,10 +460,11 @@ fun BlackMarketScreen(
                     text = if (closed) "Vuelva cuando resucite..." else "Vuelva mañana...",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Cream,
+                    color = pixelPrimaryText(),
                     textAlign = TextAlign.Center,
                 )
             }
+        }
         }
     }
 }
@@ -449,15 +477,18 @@ private fun OfferCard(
     onBuy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Tarjeta grande de cristal centrada del capricho del día: icono grande
+    // y textos centrados sobre el callejón; el botón conserva su estado real.
     Surface(
-        color = pixelCardColor(),
+        color = pixelGlassColor(),
         border = pixelSubtleBorder(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         shadowElevation = pixelCardElevation(),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -466,9 +497,9 @@ private fun OfferCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
-                        .background(pixelSurfaceVariantColor(), RoundedCornerShape(18.dp))
-                        .padding(8.dp),
+                        .size(80.dp)
+                        .background(pixelSurfaceVariantColor(), RoundedCornerShape(20.dp))
+                        .padding(10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     PixelMissionIcon(
@@ -478,13 +509,15 @@ private fun OfferCard(
                 }
                 Column(
                     modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = offer.itemName,
-                        fontSize = 19.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = pixelPrimaryText(),
+                        textAlign = TextAlign.Center,
                         maxLines = 2,
                     )
                     Row(
@@ -506,6 +539,7 @@ private fun OfferCard(
                 fontSize = 14.sp,
                 lineHeight = 19.sp,
                 color = pixelSecondaryText(),
+                textAlign = TextAlign.Center,
             )
             PixelActionButton(
                 text = if (boughtToday) "Comprado hoy" else "Comprar",
@@ -527,7 +561,7 @@ private fun CouponCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = pixelCardColor(),
+        color = pixelGlassColor(),
         border = pixelSubtleBorder(),
         shape = RoundedCornerShape(20.dp),
         shadowElevation = pixelCardElevation(),

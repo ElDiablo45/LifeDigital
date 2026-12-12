@@ -46,8 +46,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelCheckIcon
 import com.dblife.app.ui.components.PixelCrossIcon
+import com.dblife.app.ui.components.PixelScene
+import com.dblife.app.ui.components.pixelGlassColor
+import com.dblife.app.ui.components.pixelSubtleBorder
 import com.dblife.app.ui.components.pixelBorderColor
 import com.dblife.app.ui.components.pixelGreenActionColor
 import com.dblife.app.ui.components.pixelScreenColor
@@ -108,11 +112,22 @@ fun CalendarScreen(
         (1..displayedMonth.lengthOfMonth()).map { displayedMonth.atDay(it) }
     val weekRows = monthCells.chunked(7)
 
-    Column(
+    // Escena PLAZA atenuada con velo medio («Aldea viva»): la cabecera y el
+    // aviso van sobre el velo; mes, rejilla y leyenda en un panel de cristal.
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(pixelScreenColor())
-            .verticalScroll(rememberScrollState())
+            .background(pixelScreenColor()),
+    ) {
+        PixelBackground(
+            scene = PixelScene.PLAZA,
+            veilAlpha = 0.5f,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
             .padding(
                 start = PixelSpacing.ScreenMargin,
                 end = PixelSpacing.ScreenMargin,
@@ -142,7 +157,7 @@ fun CalendarScreen(
 
         if (errorMessage != null) {
             Surface(
-                color = pixelCardColor(),
+                color = pixelGlassColor(),
                 border = BorderStroke(2.dp, pixelErrorText()),
                 shape = RoundedCornerShape(20.dp),
                 shadowElevation = pixelCardElevation(),
@@ -158,6 +173,18 @@ fun CalendarScreen(
             }
         }
 
+        // Panel único de cristal: navegación de mes, rejilla y leyenda.
+        Surface(
+            color = pixelGlassColor(),
+            border = pixelSubtleBorder(),
+            shape = RoundedCornerShape(20.dp),
+            shadowElevation = pixelCardElevation(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(PixelSpacing.StepLarge),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
+            ) {
         // Mes anterior / título / mes siguiente.
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -318,6 +345,9 @@ fun CalendarScreen(
             color = pixelSecondaryText(),
             modifier = Modifier.fillMaxWidth(),
         )
+            }
+        }
+        }
     }
 }
 

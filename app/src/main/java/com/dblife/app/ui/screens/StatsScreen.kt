@@ -3,6 +3,7 @@ package com.dblife.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,8 +34,10 @@ import com.dblife.app.domain.MissionStatistics
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
+import com.dblife.app.ui.components.PixelBackground
+import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.pixelScreenColor
-import com.dblife.app.ui.components.pixelCardColor
+import com.dblife.app.ui.components.pixelGlassColor
 import com.dblife.app.ui.components.pixelPrimaryText
 import com.dblife.app.ui.components.pixelSecondaryText
 import com.dblife.app.ui.components.pixelGreenText
@@ -77,10 +80,20 @@ fun StatsScreen(
         }
     }
 
-    LazyColumn(
+    // Escena PLAZA atenuada con velo medio («Aldea viva»): las tarjetas de
+    // cristal van sobre la escena velada sin perder legibilidad.
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(pixelScreenColor()),
+    ) {
+        PixelBackground(
+            scene = PixelScene.PLAZA,
+            veilAlpha = 0.5f,
+            modifier = Modifier.fillMaxSize(),
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = PixelSpacing.ScreenMargin,
             end = PixelSpacing.ScreenMargin,
@@ -113,7 +126,7 @@ fun StatsScreen(
         if (errorMessage != null) {
             item(key = "error") {
                 Surface(
-                    color = pixelCardColor(),
+                    color = pixelGlassColor(),
                     border = BorderStroke(2.dp, pixelErrorText()),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = pixelCardElevation(),
@@ -148,13 +161,14 @@ fun StatsScreen(
         ) { stat ->
             MissionStatisticsCard(stat = stat)
         }
+        }
     }
 }
 
 @Composable
 private fun MissionStatisticsCard(stat: MissionStatistics) {
     Surface(
-        color = pixelCardColor(),
+        color = pixelGlassColor(),
         border = pixelSubtleBorder(),
         shape = RoundedCornerShape(20.dp),
         shadowElevation = pixelCardElevation(),
