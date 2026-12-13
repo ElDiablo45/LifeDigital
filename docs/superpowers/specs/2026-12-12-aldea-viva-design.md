@@ -81,6 +81,16 @@
 - **Perfil (pantalla nueva, la única excepción pedida a «solo pantallas existentes»)**: tarjeta del jugador (nivel y XP, monedas con icono, fuego con días de racha, corazones), sección «Equipado» con el atuendo y el accesorio actuales por icono+nombre (o «Sin accesorio equipado»), y accesos a Estadísticas, Calendario y Configuración reutilizando la navegación existente. Sin avatar (decisión anterior intacta): los cosméticos se representan con su icono, que es donde la ropa sin preview gana representación.
 - **Tienda**: en esta pasada solo se sustituyen iconos «raros» por equivalentes de la librería donde el hueco es el mismo (escudo, reloj de arena, café, semilla, paraguas, frasco, tienda, mochila…). El **rediseño completo de cómo se ven los ítems de la tienda y las misiones queda para la referencia que pasará el usuario** a continuación; esta actualización no lo prejuzga.
 
-## 9. Fuera de alcance
+## 9. Tienda por rarezas (actualización 2026-12-13, aprobada con tabla del usuario)
+
+Estilo de referencia del usuario (capturas de cartas de objeto de juego): filas anchas oscuras con **borde resplandeciente del color de la rareza**, icono blanco grande, chip de rareza, nombre, precio con moneda dorada y etiqueta «Nuevo» verde con check. Al tocar una fila se abre el **detalle** en la misma tarjeta grande: icono, rareza, nombre, descripción, precio + límite y botón Comprar dentro.
+
+- **Rarezas (tabla del usuario, literal):** Básico ⚪ — Dado del destino (15), Reloj de arena (20) · Común 🟢 — Café del granjero (25), Botas ligeras (25) · Rara 🔵 — Semilla misteriosa (35), Escudo (40) · Épica 🟣 — Paraguas de racha (50), Frasco de vida (60) · Legendaria 🟠 — Día de acampada (80). Colores tokenizados en el tema (blanco/verde/azul/morado/naranja); el texto de los chips en oscuro sobre el color para ≥4.5:1. El mapeo vive solo en la UI (enum en capa de presentación); dominio intacto.
+- **Ropa y estilo**: mismas filas/detalle con su nivel requerido en el detalle; rareza provisional por precio (Mochila Rara, Caballero/El Sombrero Épica, Bárbaro/Mago Legendaria) hasta que el usuario la ajuste.
+- La tarjeta destacada del Escudo desaparece como banner separado: el Escudo es una fila Rara más. El Inventario adopta la misma tarjeta oscura con borde de rareza, conservando Usar/Equipar.
+- «Nuevo» conserva su regla actual de aparición; cambia el aspecto (píldora verde con check).
+- Las **misiones** no se tocan en esta actualización: el usuario pasará su referencia y se les aplicará este lenguaje entonces.
+
+## 10. Fuera de alcance
 
 - Nuevas pantallas más allá de Perfil, cambios de dominio/datos/textos de pantalla, preview 2D de atuendos con avatar, recuperación del scrim M5, y cualquier resto de la pasada de perfeccionamiento (economía, toolchain) salvo lo que la retirada de SceneView toque en build. El rediseño de ítems de tienda y tarjetas de misión se hará con la referencia del usuario (§8, última viñeta).
