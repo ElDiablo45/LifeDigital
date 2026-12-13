@@ -1251,13 +1251,17 @@ private fun MissionCard(
                             modifier = Modifier.width(104.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            // Sin alto fijo: el kit impone mínimo 48 dp y
+                            // la etiqueta puede envolver a dos líneas (p. ej.
+                            // con font_scale 1.3 «Completar» no cabe en una
+                            // sola en los 104 dp de la columna); con alto
+                            // fijo de 48 dp y maxLines=1 se truncaba.
                             PixelActionButton(
                                 text = "Completar",
                                 onClick = onComplete,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(PixelSpacing.ButtonHeight),
+                                modifier = Modifier.fillMaxWidth(),
                                 enabled = !busy && !completed,
+                                maxLines = 2,
                             )
                             PixelTonalButton(
                                 text = "+1",
@@ -1302,13 +1306,16 @@ private fun MissionCard(
                             modifier = Modifier.width(120.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            // Sin alto fijo (mismo motivo que «Completar»:
+                            // con font_scale grande «Actualizar» envolverá
+                            // a dos líneas en vez de truncarse; a ×1.0 el
+                            // alto sigue siendo el mínimo de 48 dp del kit).
                             PixelTonalButton(
                                 text = "Actualizar",
                                 onClick = onRefreshHealth,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(PixelSpacing.ButtonHeight),
+                                modifier = Modifier.fillMaxWidth(),
                                 enabled = !busy,
+                                maxLines = 2,
                             )
                             if (healthSdkAvailable && !healthGranted) {
                                 PixelActionButton(
