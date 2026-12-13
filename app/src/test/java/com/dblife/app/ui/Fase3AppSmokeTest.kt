@@ -31,7 +31,7 @@ import java.io.FileOutputStream
  * Prueba de humo de la Fase 3 sin emulador ni móvil físico (Robolectric,
  * mismo patrón directo por semántica que Fase 1/2): crea en Configuración
  * el capricho «PRUEBA hamburguesa» (5 monedas), completa una diaria para
- * tener monedas, abre el Mercado negro, comprueba la oferta del día, compra,
+ * tener monedas, abre Contrabando, comprueba la oferta del día, compra,
  * marca el vale disfrutado y abre el diálogo de edición del capricho.
  * Guarda capturas fase3-*.png en build/test-screenshots/.
  */

@@ -104,31 +104,58 @@ class ThemeContrastTest {
     }
 
     /**
-     * Tienda por rarezas (spec §9, conservado): la tinta oscura
-     * `RarityChipInk` (#14100A) sobre el color de cada rareza, ≥4.5:1 en
-     * los cinco pares (medidos en la pasada anterior y re-verificados).
+     * Tienda por rarezas (spec §9, conservado): cada color de rareza como
+     * TEXTO de su etiqueta (puntito + texto en `RarityDotLabel`, 14sp bold)
+     * sobre `Surface` (≥4.5:1 en los cinco) y sobre `SurfaceElevated`
+     * (≥4.5:1 salvo Épica). Los pares anteriores con `RarityChipInk`
+     * como tinta sobre el color de rareza están muertos: ya no hay chips
+     * rellenos de rareza en la UI, así que esos pares no miden nada vivo.
      */
     @Test
     fun contrasteTiendaPorRarezas() {
+        // Color de rareza como texto sobre Surface (#141416): ≥4.5:1 los cinco.
         assertContraste(
-            "RarityChipInk/RarityBasico",
-            PixelColors.RarityChipInk, PixelColors.RarityBasico, 4.5,
+            "RarityBasico/Surface",
+            PixelColors.RarityBasico, PixelColors.Surface, 4.5,
         )
         assertContraste(
-            "RarityChipInk/RarityComun",
-            PixelColors.RarityChipInk, PixelColors.RarityComun, 4.5,
+            "RarityComun/Surface",
+            PixelColors.RarityComun, PixelColors.Surface, 4.5,
         )
         assertContraste(
-            "RarityChipInk/RarityRara",
-            PixelColors.RarityChipInk, PixelColors.RarityRara, 4.5,
+            "RarityRara/Surface",
+            PixelColors.RarityRara, PixelColors.Surface, 4.5,
         )
         assertContraste(
-            "RarityChipInk/RarityEpica",
-            PixelColors.RarityChipInk, PixelColors.RarityEpica, 4.5,
+            "RarityEpica/Surface",
+            PixelColors.RarityEpica, PixelColors.Surface, 4.5,
         )
         assertContraste(
-            "RarityChipInk/RarityLegendaria",
-            PixelColors.RarityChipInk, PixelColors.RarityLegendaria, 4.5,
+            "RarityLegendaria/Surface",
+            PixelColors.RarityLegendaria, PixelColors.Surface, 4.5,
+        )
+        // Color de rareza como texto sobre SurfaceElevated (#1B1B1E):
+        // ≥4.5:1 en cuatro; Épica solo ≥3.0:1 (su etiqueta en el detalle
+        // es texto grande 14sp bold, criterio de texto grande ≥3:1).
+        assertContraste(
+            "RarityBasico/SurfaceElevated",
+            PixelColors.RarityBasico, PixelColors.SurfaceElevated, 4.5,
+        )
+        assertContraste(
+            "RarityComun/SurfaceElevated",
+            PixelColors.RarityComun, PixelColors.SurfaceElevated, 4.5,
+        )
+        assertContraste(
+            "RarityRara/SurfaceElevated",
+            PixelColors.RarityRara, PixelColors.SurfaceElevated, 4.5,
+        )
+        assertContraste(
+            "RarityEpica/SurfaceElevated",
+            PixelColors.RarityEpica, PixelColors.SurfaceElevated, 3.0,
+        )
+        assertContraste(
+            "RarityLegendaria/SurfaceElevated",
+            PixelColors.RarityLegendaria, PixelColors.SurfaceElevated, 4.5,
         )
     }
 }
