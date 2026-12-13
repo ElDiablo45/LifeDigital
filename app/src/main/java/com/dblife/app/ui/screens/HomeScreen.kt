@@ -58,7 +58,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.HealthKind
-import com.dblife.app.domain.Levels
 import com.dblife.app.domain.Mission
 import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.MissionProgress
@@ -77,6 +76,8 @@ import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.PixelCheckIcon
 import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelHearts
+import com.dblife.app.ui.components.PixelHudCoinIcon
+import com.dblife.app.ui.components.PixelStreakSegment
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.components.PixelProgressBar
 import com.dblife.app.ui.theme.LocalPixelBreathing
@@ -1004,17 +1005,19 @@ private fun HomeScene(
                         )
                     }
                 }
-                CoinCounter(coins = player.coins)
+                CoinCounter(coins = player.coins, streakDays = player.streakDays)
             }
             Spacer(modifier = Modifier.height(PixelSpacing.StepSmall))
-            // Fila 2 del HUD a todo ancho: Nivel + Racha + barra de XP que
-            // ocupa el resto hasta el margen derecho (sin hueco vacío).
-            // Cada píldora va acotada (Nivel ≤120 dp, Racha ≤200 dp) con el
-            // texto en una línea y elipsis si no cabe, para que a 320 dp o con
-            // la fuente del sistema ampliada la fila no desborde; el texto
-            // completo queda en la semántica del contenedor. La XP es la única
-            // con weight(1f) y mínimo 32 dp. A 411 dp y fuente ×1.0 ningún
-            // texto llega a su tope y el aspecto se conserva.
+            // Fila 2 del HUD a todo ancho: Nivel + barra de XP que ocupa el
+            // resto hasta el margen derecho (sin hueco vacío). La racha ya
+            // no tiene chip de texto aquí: vive en el segmento del fuego de
+            // la píldora de monedas (fila 1), con su semántica completa.
+            // El chip de Nivel va acotado (≤120 dp) con el texto en una línea
+            // y elipsis si no cabe, para que a 320 dp o con la fuente del
+            // sistema ampliada la fila no desborde; el texto completo queda
+            // en la semántica del contenedor. La XP es la única con
+            // weight(1f) y mínimo 32 dp. A 411 dp y fuente ×1.0 ningún texto
+            // llega a su tope y el aspecto se conserva.
             // El hueco entre elementos es el StepSmall (8 dp) del arreglo.
             val (xpInLevel, xpNeeded) = xpProgressInLevel(player)
             Row(
@@ -1023,22 +1026,6 @@ private fun HomeScene(
                 horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
             ) {
                 StatChip(text = "Nivel ${player.level}", maxWidth = 120.dp)
-                // Bonus de racha (Fase 5): solo se añade «· +X%» si el bonus
-                // es > 0; con racha 0 el texto queda «Racha: 0 días» intacto.
-                val streakBonus = Levels.streakBonusPercent(player.streakDays)
-                val streakText = if (player.streakDays == 1) {
-                    "Racha: 1 día"
-                } else {
-                    "Racha: ${player.streakDays} días"
-                }
-                StatChip(
-                    text = if (streakBonus > 0) {
-                        "$streakText · +$streakBonus%"
-                    } else {
-                        streakText
-                    },
-                    maxWidth = 200.dp,
-                )
                 Surface(
                     color = pixelGlassColor(),
                     border = pixelSubtleBorder(),
@@ -1115,13 +1102,20 @@ private fun HomeScene(
 }
 
 @Composable
-private fun CoinCounter(coins: Int) {
+private fun CoinCounter(coins: Int, streakDays: Int) {
+    // Píldora de monedas con el fuego de la racha dentro (HUD de librería):
+    // moneda `ic_coin` junto a la cifra («Monedas: N» en la semántica del
+    // contenedor) y, a continuación, el segmento de racha `ic_fire` + días
+    // (+ «+X%» si hay bonus) con su semántica completa «Racha: N días».
+    // Acotada a 216 dp con textos en una línea y elipsis: ni el contador ni
+    // la racha empujan la fila fuera a 320 dp / fuente ×1.3.
     Surface(
         color = pixelGlassColor(),
         border = pixelSubtleBorder(),
         shape = RoundedCornerShape(percent = 50),
         shadowElevation = pixelCardElevation(),
         modifier = Modifier
+            .widthIn(max = 216.dp)
             .height(PixelSpacing.HudPillHeight)
             .semantics {
                 contentDescription = "Monedas: $coins"
@@ -1132,15 +1126,25 @@ private fun CoinCounter(coins: Int) {
                 .fillMaxHeight()
                 .padding(horizontal = PixelSpacing.StepSmall),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
         ) {
-            PixelCoin(modifier = Modifier.size(22.dp))
-            Text(
-                text = coins.toString(),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = pixelPrimaryText(),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                PixelHudCoinIcon(modifier = Modifier.size(19.dp))
+                Text(
+                    text = coins.toString(),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pixelPrimaryText(),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            PixelStreakSegment(streakDays = streakDays, fontSize = 16.sp)
         }
     }
 }

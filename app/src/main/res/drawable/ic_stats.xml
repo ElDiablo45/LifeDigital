@@ -1,0 +1,14 @@
+<!-- ic_stats - Material Symbol "bar_chart" (fill0, Rounded 24px).
+     Origen: https://raw.githubusercontent.com/google/material-design-icons/master/symbols/web/bar_chart/materialsymbolsrounded/bar_chart_24px.svg
+     SVG oficial de google/material-design-icons (Apache-2.0), viewBox 0 -960 960 960
+     reescalado a viewport 24x24. fillColor #FF000000 neutro para que el
+     tint de Compose (Icon) mande. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M17 20Q16.575 20 16.2875 19.7125T16 19L16 14Q16 13.575 16.2875 13.2875T17 13L19 13Q19.425 13 19.7125 13.2875T20 14L20 19Q20 19.425 19.7125 19.7125T19 20L17 20ZM11 20Q10.575 20 10.2875 19.7125T10 19L10 5Q10 4.575 10.2875 4.2875T11 4L13 4Q13.425 4 13.7125 4.2875T14 5L14 19Q14 19.425 13.7125 19.7125T13 20L11 20ZM5 20Q4.575 20 4.2875 19.7125T4 19L4 10Q4 9.575 4.2875 9.2875T5 9L7 9Q7.425 9 7.7125 9.2875T8 10L8 19Q8 19.425 7.7125 19.7125T7 20L5 20Z" />
+</vector>

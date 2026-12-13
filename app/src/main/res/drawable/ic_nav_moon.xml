@@ -1,0 +1,14 @@
+<!-- ic_nav_moon - Material Symbol "dark_mode" (fill0, Rounded 24px).
+     Origen: https://raw.githubusercontent.com/google/material-design-icons/master/symbols/web/dark_mode/materialsymbolsrounded/dark_mode_24px.svg
+     SVG oficial de google/material-design-icons (Apache-2.0), viewBox 0 -960 960 960
+     reescalado a viewport 24x24. fillColor #FF000000 neutro para que el
+     tint de Compose (Icon) mande. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12 21Q8.225 21 5.6125 18.3875T3 12Q3 8.55 5.25 6.0125T11 3.05Q11.325 3 11.575 3.1375T11.975 3.5Q12.125 3.725 12.1375 4.025T11.95 4.6Q11.525 5.25 11.3125 5.975T11.1 7.5Q11.1 9.75 12.675 11.325T16.5 12.9Q17.275 12.9 18.0375 12.675T19.4 12.05Q19.675 11.875 19.9625 11.8875T20.475 12.025Q20.725 12.15 20.8625 12.4T20.95 13Q20.6 16.45 18.0125 18.725T12 21ZM12 19Q14.2 19 15.95 17.7875T18.5 14.625Q18 14.75 17.5 14.825T16.5 14.9Q13.425 14.9 11.2625 12.7375T9.1 7.5Q9.1 7 9.175 6.5T9.375 5.5Q7.425 6.3 6.2125 8.05T5 12Q5 14.9 7.05 16.95T12 19ZM11.75 12.25Z" />
+</vector>

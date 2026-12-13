@@ -1,9 +1,11 @@
 package com.dblife.app.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -15,6 +17,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import com.dblife.app.R
 import com.dblife.app.ui.theme.PixelColors
 
 /** Icono del catálogo cerrado de misiones. [key] es el `iconKey` guardado. */
@@ -297,11 +300,55 @@ fun PixelMissionIcon(iconKey: String, modifier: Modifier = Modifier) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Tinte (token del tema) del icono de librería de cada objeto sustituido:
+ * el color que ya dominaba en el dibujo propio de esa clave.
+ */
+private fun shopLibraryTint(iconKey: String): Color = when (iconKey) {
+    "shield" -> PixelColors.CoinDark
+    "hourglass" -> PixelColors.WoodDark
+    "coffee" -> PixelColors.Roof
+    "mystery_seed" -> PixelColors.GrassDark
+    "streak_umbrella" -> PixelColors.ShirtTeal
+    "life_flask" -> PixelColors.HeartRed
+    "camping_day" -> PixelColors.Roof
+    "dice" -> PixelColors.ShopPurpleDark
+    "backpack" -> PixelColors.GrassDark
+    else -> PixelColors.Ink
+}
+
+/**
  * Icono suave de un objeto del mercado (clave del `ShopCatalog` o
  * `flower_pot`). Clave desconocida: escudo azul por defecto.
+ *
+ * Los objetos con equivalente directo en la librería (Material Symbols,
+ * drawables locales `ic_shield`, `ic_hourglass`, `ic_coffee`, `ic_seed`,
+ * `ic_umbrella`, `ic_flask`, `ic_tent`, `ic_dice`, `ic_backpack`) se dibujan
+ * con `Icon(painterResource(...))` en el MISMO hueco (misma clave, mismo
+ * tamaño y loseta del llamante); el resto sigue con vectorial propio.
  */
 @Composable
 fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
+    val libraryIcon = when (iconKey) {
+        "shield" -> R.drawable.ic_shield
+        "hourglass" -> R.drawable.ic_hourglass
+        "coffee" -> R.drawable.ic_coffee
+        "mystery_seed" -> R.drawable.ic_seed
+        "streak_umbrella" -> R.drawable.ic_umbrella
+        "life_flask" -> R.drawable.ic_flask
+        "camping_day" -> R.drawable.ic_tent
+        "dice" -> R.drawable.ic_dice
+        "backpack" -> R.drawable.ic_backpack
+        else -> null
+    }
+    if (libraryIcon != null) {
+        Icon(
+            painter = painterResource(libraryIcon),
+            contentDescription = null,
+            tint = shopLibraryTint(iconKey),
+            modifier = modifier,
+        )
+        return
+    }
     Canvas(modifier = modifier) {
         when (iconKey) {
             "dice" -> {

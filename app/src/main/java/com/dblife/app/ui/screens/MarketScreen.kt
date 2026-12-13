@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +59,8 @@ import com.dblife.app.domain.ShopItem
 import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelHearts
+import com.dblife.app.ui.components.PixelHudCoinIcon
+import com.dblife.app.ui.components.PixelStreakSegment
 import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.PixelShopIcon
 import com.dblife.app.ui.theme.PixelColors
@@ -380,8 +384,11 @@ fun MarketScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
         ) {
-            // Píldoras oscuras: vidas y monedas en una fila; la racha debajo
-            // a todo ancho para que el texto nunca se corte a 411 dp.
+            // Píldoras oscuras: vidas y monedas en una fila. La píldora de
+            // monedas lleva dentro el segmento de racha (fuego de librería +
+            // días y bonus, con su semántica «Racha: N días» completa); ya no
+            // hay píldora de racha aparte a todo ancho. El texto visible
+            // «Monedas: N» se conserva intacto junto al icono de moneda.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -400,10 +407,10 @@ fun MarketScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = PixelSpacing.StepSmall),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PixelHearts(lives = player.lives, heartSize = 18.dp)
+                        PixelHearts(lives = player.lives, heartSize = 16.dp)
                     }
                 }
                 Surface(
@@ -411,6 +418,7 @@ fun MarketScreen(
                     border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier
+                        .widthIn(max = 200.dp)
                         .height(PixelSpacing.HudPillHeight)
                         .semantics {
                             contentDescription = "Monedas: ${player.coins}"
@@ -419,44 +427,23 @@ fun MarketScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .padding(horizontal = PixelSpacing.StepMedium),
+                            .padding(horizontal = PixelSpacing.StepSmall),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        PixelCoin(modifier = Modifier.size(20.dp))
+                        PixelHudCoinIcon(modifier = Modifier.size(18.dp))
                         Text(
                             text = "Monedas: ${player.coins}",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = pixelPrimaryText(),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                        PixelStreakSegment(streakDays = player.streakDays, fontSize = 14.sp)
                     }
-                }
-            }
-            Surface(
-                color = pixelGlassColor(),
-                border = pixelSubtleBorder(),
-                shape = RoundedCornerShape(percent = 50),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(PixelSpacing.HudPillHeight),
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = if (player.streakDays == 1) {
-                            "Racha: 1 día"
-                        } else {
-                            "Racha: ${player.streakDays} días"
-                        },
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = pixelPrimaryText(),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
                 }
             }
 

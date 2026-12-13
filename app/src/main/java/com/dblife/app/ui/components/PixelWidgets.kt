@@ -9,42 +9,41 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dblife.app.R
 import com.dblife.app.core.GameConfig
+import com.dblife.app.domain.Levels
 import com.dblife.app.ui.theme.LocalPixelBreathing
 import com.dblife.app.ui.theme.PixelColors
 import kotlin.math.roundToInt
 
-private fun softHeartPath(w: Float, h: Float, ox: Float = 0f, oy: Float = 0f): Path {
-    val left = ox
-    val top = oy
-    val right = ox + w
-    val bottom = oy + h
-    val midX = ox + w / 2f
-    return Path().apply {
-        moveTo(midX, bottom)
-        cubicTo(left * 0.98f, top + h * 0.62f, left, top + h * 0.28f, left + w * 0.22f, top + h * 0.10f)
-        cubicTo(left + w * 0.34f, top - h * 0.02f, midX - w * 0.06f, top + h * 0.08f, midX, top + h * 0.30f)
-        cubicTo(midX + w * 0.06f, top + h * 0.08f, right - w * 0.34f, top - h * 0.02f, right - w * 0.22f, top + h * 0.10f)
-        cubicTo(right, top + h * 0.28f, right * 1.02f, top + h * 0.62f, midX, bottom)
-        close()
-    }
-}
-
 /**
- * Corazones suaves: llenos en rojo degradado con brillo; los que faltan se
- * atenúan en rosa grisáceo (siempre se leen como corazón, nunca un hueco).
+ * Corazones de librería (Material Symbol `favorite`, drawables locales):
+ * llenos con [R.drawable.ic_heart_filled] teñidos del token `HeartRed`;
+ * los que faltan, con [R.drawable.ic_heart_empty] (contorno FILL 0) teñidos
+ * del token apagado `HeartEmpty` (se leen como corazón, nunca un hueco).
+ * Decorativos junto a la píldora: la semántica «Vidas: X de 5» vive en el
+ * contenedor de cada pantalla, así que estos iconos no aportan descripción.
  */
 @Composable
 fun PixelHearts(
@@ -59,33 +58,86 @@ fun PixelHearts(
     ) {
         repeat(maxLives.coerceAtLeast(1)) { index ->
             val filled = index < lives
-            Canvas(modifier = Modifier.size(heartSize)) {
-                val path = softHeartPath(
-                    size.width * 0.92f, size.height * 0.92f,
-                    size.width * 0.04f, size.height * 0.04f,
-                )
-                run {
-                    if (filled) {
-                        drawPath(
-                            path,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(Color(0xFFFF6B7A), PixelColors.HeartRed, PixelColors.HeartDark),
-                                startY = 0f,
-                                endY = size.height,
-                            ),
-                        )
-                        withTransform({ rotate(-24f, Offset(size.width * 0.30f, size.height * 0.30f)) }) {
-                            drawOval(
-                                Color.White.copy(alpha = 0.55f),
-                                topLeft = Offset(size.width * 0.20f, size.height * 0.16f),
-                                size = Size(size.width * 0.16f, size.height * 0.24f),
-                            )
-                        }
-                    } else {
-                        drawPath(path, PixelColors.HeartEmpty)
-                    }
-                }
-            }
+            Icon(
+                painter = painterResource(
+                    if (filled) R.drawable.ic_heart_filled else R.drawable.ic_heart_empty,
+                ),
+                contentDescription = null,
+                tint = if (filled) PixelColors.HeartRed else PixelColors.HeartEmpty,
+                modifier = Modifier.size(heartSize),
+            )
+        }
+    }
+}
+
+/**
+ * Moneda de librería para el HUD (Material Symbol `monetization_on` FILL 1,
+ * [R.drawable.ic_coin]): dorado de texto del tema ([pixelGoldText], ≥4.5:1
+ * sobre el cristal en ambos temas). Decorativa junto a la cifra: el sentido
+ * lo da el texto visible y la semántica «Monedas: N» de la píldora.
+ */
+@Composable
+fun PixelHudCoinIcon(modifier: Modifier = Modifier) {
+    Icon(
+        painter = painterResource(R.drawable.ic_coin),
+        contentDescription = null,
+        tint = pixelGoldText(),
+        modifier = modifier,
+    )
+}
+
+/** Texto completo de la racha tal y como se anunciaba en el antiguo chip. */
+internal fun streakFullText(streakDays: Int): String {
+    val base = if (streakDays == 1) "Racha: 1 día" else "Racha: $streakDays días"
+    val bonus = Levels.streakBonusPercent(streakDays)
+    return if (bonus > 0) "$base · +$bonus%" else base
+}
+
+/**
+ * Segmento de racha del HUD: fuego de librería (Material Symbol
+ * `local_fire_department` FILL 1, [R.drawable.ic_fire]) + número de días y,
+ * si aplica el bonus, «+X%». La fila lleva la semántica completa
+ * ([streakFullText]: «Racha: N días» + bonus) que antes vivía en el chip de
+ * texto de la fila 2; los textos visibles van en una línea con elipsis para
+ * no empujar la píldora fuera de pantalla a 320 dp / fuente ×1.3.
+ */
+@Composable
+fun PixelStreakSegment(
+    streakDays: Int,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 15.sp,
+) {
+    val bonus = Levels.streakBonusPercent(streakDays)
+    Row(
+        modifier = modifier.semantics { contentDescription = streakFullText(streakDays) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_fire),
+            contentDescription = null,
+            tint = pixelGoldText(),
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = streakDays.toString(),
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            color = pixelPrimaryText(),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (bonus > 0) {
+            Text(
+                text = "+$bonus%",
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                color = pixelGoldText(),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

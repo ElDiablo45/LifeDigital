@@ -1,0 +1,14 @@
+<!-- ic_hat - Material Symbol "construction" (fill0, Rounded 24px).
+     Origen: https://raw.githubusercontent.com/google/material-design-icons/master/symbols/web/construction/materialsymbolsrounded/construction_24px.svg
+     SVG oficial de google/material-design-icons (Apache-2.0), viewBox 0 -960 960 960
+     reescalado a viewport 24x24. fillColor #FF000000 neutro para que el
+     tint de Compose (Icon) mande. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M17.85 19.95L13.425 15.525L15.525 13.425L19.95 17.85Q20.375 18.275 20.375 18.9T19.95 19.95Q19.525 20.375 18.9 20.375T17.85 19.95ZM4.05 19.95Q3.625 19.525 3.625 18.9T4.05 17.85L9.9 12L8.2 10.3Q7.925 10.575 7.5 10.575T6.8 10.3L6.225 9.725L6.225 11.975Q6.225 12.325 5.925 12.45T5.375 12.325L2.65 9.6Q2.4 9.35 2.525 9.05T3 8.75L5.25 8.75L4.7 8.2Q4.4 7.9 4.4 7.5T4.7 6.8L7.55 3.95Q8.05 3.45 8.625 3.225T9.8 3Q10.3 3 10.7375 3.15T11.6 3.6Q11.8 3.725 11.8125 3.95T11.65 4.35L9.75 6.25L10.3 6.8Q10.575 7.075 10.575 7.5T10.3 8.2L12 9.9L14.25 7.65Q14.15 7.375 14.0875 7.075T14.025 6.475Q14.025 5 15.0375 3.9875T17.525 2.975Q17.725 2.975 17.9 2.9875T18.25 3.05Q18.475 3.125 18.5375 3.3625T18.425 3.775L16.8 5.4Q16.65 5.55 16.65 5.75T16.8 6.1L17.9 7.2Q18.05 7.35 18.25 7.35T18.6 7.2L20.225 5.575Q20.4 5.4 20.6375 5.45T20.95 5.75Q21 5.925 21.0125 6.1T21.025 6.475Q21.025 7.95 20.0125 8.9625T17.525 9.975Q17.225 9.975 16.925 9.925T16.35 9.75L6.15 19.95Q5.725 20.375 5.1 20.375T4.05 19.95Z" />
+</vector>

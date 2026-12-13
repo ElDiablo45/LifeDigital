@@ -32,7 +32,7 @@
 - [ ] **Step 1: Descarga y conversión.** Baja los SVG oficiales (repo `google/material-design-icons`, símbolos Rounded 24px; prueba también la ruta clásica `src/.../materialicons/24px.svg` si una ruta falla) y conviértelos a vector drawables Android (viewport 24×24, `pathFillType` cuando haya `fill-rule`). Corazón lleno = versión FILL 1; corazón contorno = FILL 0 (o el path outline). Verifica que cada XML compila y se tiñe (una captura basta en Step 3).
 - [ ] **Step 2:** Consume los iconos en HUD (Inicio y Mercado) y los huecos de tienda indicados; retira el chip de racha de la fila 2 integrando fuego+bonus en la píldora de monedas.
 - [ ] **Step 3:** Suite completa verde (`testDebugUnitTest assembleDebug`, JDK 21) y lectura de capturas de Inicio/Mercado en claro y oscuro: fuego y moneda reconocibles, corazones llenos/vacíos distinguibles, sin solapes nuevos a 411dp.
-- [ ] **Step 4: Informe** (sin commit): iconos creados con símbolo de origen de cada uno, qué huecos se sustituyeron en tienda, resultado real de Gradle, desviaciones.
+- [x] **Step 4: Informe** (sin commit): iconos creados con símbolo de origen de cada uno, qué huecos se sustituyeron en tienda, resultado real de Gradle, desviaciones. **Hecha**: 23 drawables Material Symbols (sustituciones: `footprint`, `potted_plant`, `camping`, `construction` por inexistencia de los nombres pedidos), HUD con corazón/moneda/fuego y chip de racha retirado (semántica conservada en el segmento del fuego), verificado a 320dp/fuente ×1.3.
 
 ### Task 2: Barra solo iconos con Perfil + pantalla Perfil (interfaz-pixel)
 

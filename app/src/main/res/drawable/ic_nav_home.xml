@@ -1,0 +1,14 @@
+<!-- ic_nav_home - Material Symbol "home" (fill0, Rounded 24px).
+     Origen: https://raw.githubusercontent.com/google/material-design-icons/master/symbols/web/home/materialsymbolsrounded/home_24px.svg
+     SVG oficial de google/material-design-icons (Apache-2.0), viewBox 0 -960 960 960
+     reescalado a viewport 24x24. fillColor #FF000000 neutro para que el
+     tint de Compose (Icon) mande. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6 19L9 19L9 14Q9 13.575 9.2875 13.2875T10 13L14 13Q14.425 13 14.7125 13.2875T15 14L15 19L18 19L18 10L12 5.5L6 10L6 19ZM4 19L4 10Q4 9.525 4.2125 9.1T4.8 8.4L10.8 3.9Q11.325 3.5 12 3.5T13.2 3.9L19.2 8.4Q19.575 8.675 19.7875 9.1T20 10L20 19Q20 19.825 19.4125 20.4125T18 21L14 21Q13.575 21 13.2875 20.7125T13 20L13 15L11 15L11 20Q11 20.425 10.7125 20.7125T10 21L6 21Q5.175 21 4.5875 20.4125T4 19ZM12 12.25Z" />
+</vector>
