@@ -73,6 +73,14 @@
 - `revisor`: estático — sin hex fuera de tema/escenas, sin cambios de lógica/textos, 3D realmente eliminado (grep `SceneView|sceneview|LocalUse3DCharacter|models/` en `app/src/main` vacío salvo dominio), test de contraste cubre cristal sobre escena y pares contenedor M3, semántica de navegación/botones M3 correcta.
 - Commit verificado en `desarrollo` + push. La fusión a `main` (`v0.6`, que ya incluía la revisión de la Fase 5 pendiente del usuario) sigue esperando su visto bueno en el Pixel físico.
 
-## 8. Fuera de alcance
+## 8. Iconos de librería, barra sin letras y Perfil (actualización 2026-12-13, aprobada por el usuario)
 
-- Nuevas pantallas, cambios de dominio/datos/textos, preview 2D de atuendos, recuperación del scrim M5, y cualquier resto de la pasada de perfeccionamiento (economía, toolchain) salvo lo que la retirada de SceneView toque en build.
+- **Librería: Material Symbols icono a icono** (recomendación oficial de Google frente a `material-icons-extended`, retirada y enorme): se descargan como vector drawables a `res/drawable/` solo los iconos usados, estilo Rounded, rellenos donde el significado lo pide (corazón, fuego, moneda). Sin dependencia nueva ni peso en la APK.
+- **Barra inferior solo iconos**: Inicio (`home`), Mercado (`storefront`), Mercado negro (`dark_mode`) y **Perfil** (`person`, destino nuevo). Sin texto visible; cada destino conserva su nombre en `contentDescription` y el estado seleccionado en semántica. La pastilla activa se mantiene. Los humos pasan a tocar la barra por `contentDescription` (los textos dentro de las pantallas no cambian).
+- **HUD con iconos de librería**: corazones = `favorite` (relleno rojo / contorno para vacíos); moneda = `monetization_on` junto a la cifra; **fuego de racha** = `local_fire_department` con los días junto a las monedas — desaparece el chip de texto «Racha: N días» de la fila 2 (quedan Nivel + XP), conservando la semántica «Racha: N días» en el segmento del fuego y las cotas anti-desborde B1 en lo que quede.
+- **Perfil (pantalla nueva, la única excepción pedida a «solo pantallas existentes»)**: tarjeta del jugador (nivel y XP, monedas con icono, fuego con días de racha, corazones), sección «Equipado» con el atuendo y el accesorio actuales por icono+nombre (o «Sin accesorio equipado»), y accesos a Estadísticas, Calendario y Configuración reutilizando la navegación existente. Sin avatar (decisión anterior intacta): los cosméticos se representan con su icono, que es donde la ropa sin preview gana representación.
+- **Tienda**: en esta pasada solo se sustituyen iconos «raros» por equivalentes de la librería donde el hueco es el mismo (escudo, reloj de arena, café, semilla, paraguas, frasco, tienda, mochila…). El **rediseño completo de cómo se ven los ítems de la tienda y las misiones queda para la referencia que pasará el usuario** a continuación; esta actualización no lo prejuzga.
+
+## 9. Fuera de alcance
+
+- Nuevas pantallas más allá de Perfil, cambios de dominio/datos/textos de pantalla, preview 2D de atuendos con avatar, recuperación del scrim M5, y cualquier resto de la pasada de perfeccionamiento (economía, toolchain) salvo lo que la retirada de SceneView toque en build. El rediseño de ítems de tienda y tarjetas de misión se hará con la referencia del usuario (§8, última viñeta).
