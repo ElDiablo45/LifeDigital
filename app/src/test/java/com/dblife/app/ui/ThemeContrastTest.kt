@@ -392,4 +392,51 @@ class ThemeContrastTest {
             PixelColors.ShopPurpleTop, cristalConfiguracionClaro, 4.5,
         )
     }
+
+    /**
+     * Tienda por rarezas (spec §9): la carta oscura es la misma en ambos
+     * temas (degradado `ShopCardTop → ShopCardBottom`), así que los pares
+     * se miden una vez contra el extremo claro del degradado, que es el
+     * fondo menos favorable para el texto claro/dorado. El chip de rareza
+     * lleva la tinta oscura `RarityChipInk` sobre el color de la rareza
+     * (la píldora verde «Nuevo» usa el mismo par que el chip Común).
+     */
+    @Test
+    fun contrasteTiendaPorRarezas() {
+        assertContraste(
+            "RarityChipInk/RarityBasico",
+            PixelColors.RarityChipInk, PixelColors.RarityBasico, 4.5,
+        )
+        assertContraste(
+            "RarityChipInk/RarityComun",
+            PixelColors.RarityChipInk, PixelColors.RarityComun, 4.5,
+        )
+        assertContraste(
+            "RarityChipInk/RarityRara",
+            PixelColors.RarityChipInk, PixelColors.RarityRara, 4.5,
+        )
+        assertContraste(
+            "RarityChipInk/RarityEpica",
+            PixelColors.RarityChipInk, PixelColors.RarityEpica, 4.5,
+        )
+        assertContraste(
+            "RarityChipInk/RarityLegendaria",
+            PixelColors.RarityChipInk, PixelColors.RarityLegendaria, 4.5,
+        )
+        // Nombre blanco sobre la carta (extremo claro del degradado).
+        assertContraste(
+            "CardWhite/ShopCardBottom",
+            PixelColors.CardWhite, PixelColors.ShopCardBottom, 4.5,
+        )
+        // Descripción del detalle sobre la carta.
+        assertContraste(
+            "TextDarkSecondary/ShopCardBottom",
+            PixelColors.TextDarkSecondary, PixelColors.ShopCardBottom, 4.5,
+        )
+        // Precio dorado sobre la carta (mismo par en claro y en oscuro).
+        assertContraste(
+            "ShopGold/ShopCardBottom",
+            PixelColors.ShopGold, PixelColors.ShopCardBottom, 4.5,
+        )
+    }
 }

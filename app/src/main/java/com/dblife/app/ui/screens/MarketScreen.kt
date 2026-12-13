@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,9 +38,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +54,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dblife.app.R
 import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.CosmeticCatalog
 import com.dblife.app.domain.CosmeticDef
@@ -57,7 +69,7 @@ import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.ShopItem
 import com.dblife.app.ui.components.PixelBackground
-import com.dblife.app.ui.components.PixelCoin
+import com.dblife.app.ui.components.PixelCrossIcon
 import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelHudCoinIcon
 import com.dblife.app.ui.components.PixelStreakSegment
@@ -70,7 +82,6 @@ import kotlinx.coroutines.launch
 import com.dblife.app.ui.components.pixelGlassColor
 import com.dblife.app.ui.components.pixelOnErrorColor
 import com.dblife.app.ui.components.pixelScreenColor
-import com.dblife.app.ui.components.pixelSurfaceVariantColor
 import com.dblife.app.ui.components.pixelPrimaryText
 import com.dblife.app.ui.components.pixelSecondaryText
 import com.dblife.app.ui.components.pixelGreenText
@@ -79,8 +90,51 @@ import com.dblife.app.ui.components.pixelErrorText
 import com.dblife.app.ui.components.pixelSubtleBorder
 import com.dblife.app.ui.components.pixelCardElevation
 import com.dblife.app.ui.components.PixelActionButton
+import com.dblife.app.ui.components.PixelColoredButton
 import com.dblife.app.ui.components.PixelGoldButton
 import com.dblife.app.ui.components.PixelTonalButton
+import com.dblife.app.ui.components.pixelGreenActionColor
+import com.dblife.app.ui.components.pixelOnGreenActionColor
+
+/**
+ * Rareza de presentación de la tienda (spec §9): solo capa UI, el dominio
+ * no conoce el concepto. [label] es el texto literal del chip y [color]
+ * sale de los tokens `Rarity*` de `PixelColors`.
+ */
+enum class ShopRarity(val label: String, val color: Color) {
+    BASICO("Básico", PixelColors.RarityBasico),
+    COMUN("Común", PixelColors.RarityComun),
+    RARA("Rara", PixelColors.RarityRara),
+    EPICA("Épica", PixelColors.RarityEpica),
+    LEGENDARIA("Legendaria", PixelColors.RarityLegendaria),
+}
+
+/**
+ * Rareza por clave de objeto/cosmético (tabla literal del usuario para los
+ * objetos; ropa provisional por precio). Sin clave en la tabla (atuendo
+ * inicial, maceta): `BASICO` provisional.
+ */
+fun shopRarityForKey(key: String): ShopRarity = when (key) {
+    ShopCatalog.DICE, ShopCatalog.HOURGLASS -> ShopRarity.BASICO
+    ShopCatalog.COFFEE, ShopCatalog.LIGHT_BOOTS -> ShopRarity.COMUN
+    ShopCatalog.MYSTERY_SEED, ShopCatalog.SHIELD -> ShopRarity.RARA
+    ShopCatalog.STREAK_UMBRELLA, ShopCatalog.LIFE_FLASK -> ShopRarity.EPICA
+    ShopCatalog.CAMPING_DAY -> ShopRarity.LEGENDARIA
+    CosmeticCatalog.BACKPACK -> ShopRarity.RARA
+    CosmeticCatalog.KNIGHT, CosmeticCatalog.HAT -> ShopRarity.EPICA
+    CosmeticCatalog.BARBARIAN, CosmeticCatalog.MAGE -> ShopRarity.LEGENDARIA
+    else -> ShopRarity.BASICO
+}
+
+/** Selección del detalle abierto al tocar una fila de la tienda. */
+private sealed interface ShopDetailSelection {
+    data class ShopItemDetail(val key: String) : ShopDetailSelection
+    data class CosmeticDetail(val key: String) : ShopDetailSelection
+}
+
+/** Novedad de la tienda: la condición histórica de los objetos nuevos. */
+private fun isNewShopItem(key: String): Boolean =
+    key == ShopCatalog.DICE || key == ShopCatalog.CAMPING_DAY
 
 /** Acción usable de una fila del inventario. */
 private data class InventoryAction(
@@ -104,19 +158,20 @@ private data class InventoryEntry(
 
 /**
  * Mercado «Aldea viva»: escena MARKET a sangre, píldoras de cristal con
- * vidas/racha/monedas, cinta dorada «Tienda del pueblo», tarjeta destacada
- * grande de cristal del Escudo (no se duplica en la rejilla), rejilla de 2
- * columnas con los otros 8 objetos del [ShopCatalog] en cristal, tira de
- * efectos activos, sección «Ropa y estilo» (Fase 5, cosméticos comprables
- * sin límite semanal, sin preview) e Inventario al final con la acción de
- * uso de cada objeto y equipar/quitar de los cosméticos poseídos.
+ * vidas/racha/monedas, cinta dorada «Tienda del pueblo», 1 columna de
+ * filas oscuras por rareza con los 9 objetos del [ShopCatalog] (el Escudo
+ * es una fila Rara más), tira de efectos activos, sección «Ropa y estilo»
+ * (Fase 5, cosméticos comprables sin límite semanal, sin preview, con las
+ * mismas filas) e Inventario al final con la acción de uso de cada objeto
+ * y equipar/quitar de los cosméticos poseídos. Tocar una fila abre el
+ * detalle en `Dialog` con la misma carta grande y la acción dentro.
  *
  * Raíz con scroll vertical clásico (`Column` + `verticalScroll`), sin
- * `LazyColumn`: los 9 objetos se componen siempre (las pruebas de humo no
- * dependen de desplazar la lista para encontrarlos).
+ * `LazyColumn`: las filas se componen siempre (las pruebas de humo no
+ * dependen de desplazar la lista para encontrarlas).
  *
- * «Comprar» se deshabilita por objeto sin saldo, a 0 vidas (cartel «Cerrado
- * hasta resucitar»), con el límite semanal alcanzado según
+ * «Comprar» (en el detalle) se deshabilita por objeto sin saldo, a 0 vidas
+ * (cartel «Cerrado hasta resucitar»), con el límite semanal alcanzado según
  * `weeklyPurchaseCounts` o con esa compra en curso (`buyingKey`). Los usos
  * comparten un `usePending` global en pantalla. Los errores del repositorio
  * se muestran tal cual; un `false` se traduce a un texto honesto en español.
@@ -155,6 +210,10 @@ fun MarketScreen(
     var cosmeticPending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Detalle abierto al tocar una fila (objeto o cosmético); null = cerrado.
+    // Se cierra solo al comprar/equipar con éxito, para que el mensaje de
+    // confirmación de la lista quede a la vista.
+    var selectedDetail by remember { mutableStateOf<ShopDetailSelection?>(null) }
 
     val closed = player.lives <= 0
     val firstPunishment = punishments.firstOrNull()
@@ -172,6 +231,7 @@ fun MarketScreen(
                 val bought = repository.buyItem(item.key)
                 if (bought) {
                     message = "Compra realizada: ${item.title}."
+                    selectedDetail = null
                 } else {
                     errorMessage = when {
                         player.lives <= 0 ->
@@ -250,6 +310,7 @@ fun MarketScreen(
                 val done = action()
                 if (done) {
                     message = successMessage
+                    selectedDetail = null
                 } else {
                     errorMessage = failureMessage()
                 }
@@ -305,9 +366,6 @@ fun MarketScreen(
             player.level >= def.requiredLevel &&
             player.coins >= def.priceCoins &&
             !cosmeticPending
-
-    val shieldItem = ShopCatalog.items.first { it.key == ShopCatalog.SHIELD }
-    val gridItems = ShopCatalog.items.filter { it.key != ShopCatalog.SHIELD }
 
     val stockByKey = inventory.associate { it.itemKey to it.quantity }
     val inventoryEntries = ShopCatalog.items.mapNotNull { item ->
@@ -542,79 +600,6 @@ fun MarketScreen(
                 }
             }
 
-            // Tarjeta destacada grande de cristal del Escudo (no se duplica
-            // en la rejilla): icono grande en loseta del tema, textos en
-            // tinta primaria/secundaria y precio dorado sobre el cristal.
-            Surface(
-                color = pixelGlassColor(),
-                border = pixelSubtleBorder(),
-                shape = RoundedCornerShape(24.dp),
-                shadowElevation = pixelCardElevation(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(PixelSpacing.StepLarge),
-                    verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(74.dp)
-                                .background(pixelSurfaceVariantColor(), RoundedCornerShape(20.dp))
-                                .padding(10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PixelShopIcon(
-                                iconKey = shieldItem.iconKey,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = shieldItem.title,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = pixelPrimaryText(),
-                            )
-                            Text(
-                                text = shieldItem.description,
-                                fontSize = 14.sp,
-                                lineHeight = 19.sp,
-                                color = pixelSecondaryText(),
-                            )
-                            WeeklyBadge(weeklyLimit = shieldItem.weeklyLimit)
-                        }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        PixelCoin(modifier = Modifier.size(22.dp))
-                        Text(
-                            text = "${shieldItem.priceCoins} monedas",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = pixelGoldText(),
-                            modifier = Modifier.weight(1f),
-                        )
-                        PixelGoldButton(
-                            text = "Comprar",
-                            onClick = { buy(shieldItem) },
-                            modifier = Modifier
-                                .width(132.dp)
-                                .height(PixelSpacing.ButtonHeight),
-                            enabled = canBuy(shieldItem),
-                        )
-                    }
-                }
-            }
-
             // Tira de efectos activos (solo los que aplican).
             if (activeEffects.isNotEmpty()) {
                 Surface(
@@ -640,28 +625,20 @@ fun MarketScreen(
                 }
             }
 
-            // Rejilla de 2 columnas con los 8 objetos restantes del catálogo.
-            gridItems.chunked(2).forEach { rowItems ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
-                ) {
-                    rowItems.forEach { item ->
-                        ShopGridCard(
-                            item = item,
-                            canBuy = canBuy(item),
-                            onBuy = { buy(item) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        )
-                    }
-                    if (rowItems.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
+            // Objetos del catálogo en 1 columna de filas oscuras por rareza
+            // (el Escudo es una fila Rara más, en su orden del catálogo).
+            // Tocar una fila abre el detalle con la acción de compra dentro.
+            ShopCatalog.items.forEach { item ->
+                RarityListRow(
+                    iconKey = item.iconKey,
+                    title = item.title,
+                    priceCoins = item.priceCoins,
+                    rarity = shopRarityForKey(item.key),
+                    isNew = isNewShopItem(item.key),
+                    onClick = {
+                        selectedDetail = ShopDetailSelection.ShopItemDetail(item.key)
+                    },
+                )
             }
 
             // Sección «Ropa y estilo» (Fase 5): una tarjeta por cosmético
@@ -689,14 +666,17 @@ fun MarketScreen(
                 )
             }
             CosmeticCatalog.purchasableItems.forEach { def ->
-                CosmeticCard(
-                    def = def,
-                    owned = isCosmeticOwned(def),
-                    equipped = isCosmeticEquipped(def),
-                    canBuy = canBuyCosmetic(def),
-                    cosmeticPending = cosmeticPending,
-                    onBuy = { buyCosmeticItem(def) },
-                    onEquip = { equipCosmeticItem(def) },
+                // Mismas filas oscuras que los objetos; el detalle muestra
+                // además el nivel requerido y la acción según el estado.
+                RarityListRow(
+                    iconKey = def.iconKey,
+                    title = def.title,
+                    priceCoins = def.priceCoins,
+                    rarity = shopRarityForKey(def.key),
+                    isNew = false,
+                    onClick = {
+                        selectedDetail = ShopDetailSelection.CosmeticDetail(def.key)
+                    },
                 )
             }
 
@@ -916,6 +896,38 @@ fun MarketScreen(
             Spacer(modifier = Modifier.height(PixelSpacing.ScrollEndPadding))
         }
     }
+
+    // Detalle al tocar una fila: la misma carta oscura en grande, con la
+    // descripción y la acción (Comprar/Equipar) dentro del diálogo.
+    val shopDetailItem = (selectedDetail as? ShopDetailSelection.ShopItemDetail)
+        ?.let { selection -> ShopCatalog.items.firstOrNull { it.key == selection.key } }
+    if (shopDetailItem != null) {
+        ShopDetailDialog(
+            item = shopDetailItem,
+            rarity = shopRarityForKey(shopDetailItem.key),
+            isNew = isNewShopItem(shopDetailItem.key),
+            canBuy = canBuy(shopDetailItem),
+            errorText = errorMessage,
+            onDismiss = { selectedDetail = null },
+            onBuy = { buy(shopDetailItem) },
+        )
+    }
+    val cosmeticDetailDef = (selectedDetail as? ShopDetailSelection.CosmeticDetail)
+        ?.let { selection -> CosmeticCatalog.items.firstOrNull { it.key == selection.key } }
+    if (cosmeticDetailDef != null) {
+        CosmeticDetailDialog(
+            def = cosmeticDetailDef,
+            rarity = shopRarityForKey(cosmeticDetailDef.key),
+            owned = isCosmeticOwned(cosmeticDetailDef),
+            equipped = isCosmeticEquipped(cosmeticDetailDef),
+            canBuy = canBuyCosmetic(cosmeticDetailDef),
+            cosmeticPending = cosmeticPending,
+            errorText = errorMessage,
+            onDismiss = { selectedDetail = null },
+            onBuy = { buyCosmeticItem(cosmeticDetailDef) },
+            onEquip = { equipCosmeticItem(cosmeticDetailDef) },
+        )
+    }
 }
 
 private enum class RibbonTipShape { LEFT, RIGHT }
@@ -940,28 +952,276 @@ private fun RibbonTip(modifierShape: RibbonTipShape) {
     }
 }
 
-/** Color suave de la loseta del icono de cada objeto de la tienda. */
-private fun shopTileColor(iconKey: String): Color = when (iconKey) {
-    "dice" -> Color(0xFFFFF0C9)
-    "hourglass" -> Color(0xFFFFE8D9)
-    "coffee" -> Color(0xFFF6E3D3)
-    "light_boots" -> Color(0xFFD9F2EE)
-    "mystery_seed" -> Color(0xFFE3F4DC)
-    "shield" -> Color(0xFFDFF2FF)
-    "streak_umbrella" -> Color(0xFFDFF2FF)
-    "life_flask" -> Color(0xFFFFE3E8)
-    "camping_day" -> Color(0xFFFFEFD9)
-    "flower_pot" -> Color(0xFFFFE9F0)
-    "backpack" -> Color(0xFFEAF3D9)
-    "hat" -> Color(0xFFFFF0D9)
-    "rogue" -> Color(0xFFDFF2E3)
-    "knight" -> Color(0xFFE3EBF7)
-    "barbarian" -> Color(0xFFFFE8D9)
-    "mage" -> Color(0xFFE9E4FF)
-    else -> Color(0xFFFFF3C4)
+/**
+ * Carta oscura de la tienda por rarezas (spec §9): degradado casi negro
+ * azulado en ambos temas, borde de 2 dp del color de la rareza y
+ * resplandor con sombra ambiental/puntual de ese mismo color.
+ */
+private fun Modifier.rarityShopCard(
+    rarity: ShopRarity,
+    elevation: androidx.compose.ui.unit.Dp = 10.dp,
+): Modifier {
+    val shape = RoundedCornerShape(16.dp)
+    return this
+        .shadow(
+            elevation = elevation,
+            shape = shape,
+            ambientColor = rarity.color,
+            spotColor = rarity.color,
+        )
+        .background(
+            Brush.verticalGradient(
+                listOf(PixelColors.ShopCardTop, PixelColors.ShopCardBottom),
+            ),
+            shape,
+        )
+        .border(2.dp, rarity.color, shape)
 }
 
-/** Insignia «<límite>/semana» de una tarjeta o del banner. */
+/**
+ * Resplandor visible tras la carta: dos bandas translúcidas del color de
+ * la rareza asoman entre el borde exterior y la carta (la sombra tintada
+ * de [rarityShopCard] apenas se percibe en captura; las bandas sí).
+ */
+@Composable
+private fun RarityGlowBox(
+    rarity: ShopRarity,
+    modifier: Modifier = Modifier,
+    glow: androidx.compose.ui.unit.Dp = 6.dp,
+    content: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(modifier = modifier) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(rarity.color.copy(alpha = 0.20f), shape),
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(glow / 3f)
+                .background(rarity.color.copy(alpha = 0.32f), shape),
+        )
+        Box(modifier = Modifier.padding(glow)) {
+            content()
+        }
+    }
+}
+
+/**
+ * Botón de acción sobre carta oscura: mismos colores de acción del kit,
+ * pero con el estado deshabilitado en tintes claros para que se siga
+ * viendo la píldora (y su texto) en ambos temas.
+ */
+@Composable
+private fun DarkCardActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    PixelColoredButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        containerColor = containerColor,
+        contentColor = contentColor,
+        disabledContainerColor = Color.White.copy(alpha = 0.16f),
+        disabledContentColor = Color.White.copy(alpha = 0.70f),
+    )
+}
+
+/**
+ * Icono del objeto en blanco y sin loseta de fondo (referencia §9): los de
+ * librería se tiñen con el `Icon`; los vectoriales propios se aplanan a
+ * silueta blanca con el filtro de la capa gráfica (misma forma, un color).
+ */
+@Composable
+private fun WhiteShopIcon(iconKey: String, modifier: Modifier = Modifier) {
+    val libraryIcon = when (iconKey) {
+        ShopCatalog.SHIELD -> R.drawable.ic_shield
+        ShopCatalog.HOURGLASS -> R.drawable.ic_hourglass
+        ShopCatalog.COFFEE -> R.drawable.ic_coffee
+        ShopCatalog.MYSTERY_SEED -> R.drawable.ic_seed
+        ShopCatalog.STREAK_UMBRELLA -> R.drawable.ic_umbrella
+        ShopCatalog.LIFE_FLASK -> R.drawable.ic_flask
+        ShopCatalog.CAMPING_DAY -> R.drawable.ic_tent
+        ShopCatalog.DICE -> R.drawable.ic_dice
+        CosmeticCatalog.BACKPACK -> R.drawable.ic_backpack
+        else -> null
+    }
+    if (libraryIcon != null) {
+        Icon(
+            painter = painterResource(libraryIcon),
+            contentDescription = null,
+            tint = Color.White,
+            modifier = modifier,
+        )
+        return
+    }
+    Box(
+        modifier = modifier.graphicsLayer {
+            colorFilter = ColorFilter.tint(Color.White, BlendMode.SrcIn)
+        },
+    ) {
+        PixelShopIcon(iconKey = iconKey, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/** Chip de rareza: píldora del color de la rareza con tinta oscura. */
+@Composable
+private fun RarityChip(rarity: ShopRarity) {
+    Surface(
+        color = rarity.color,
+        shape = RoundedCornerShape(percent = 50),
+    ) {
+        Text(
+            text = rarity.label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = PixelColors.RarityChipInk,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** Etiqueta «Nuevo»: píldora verde con el símbolo check de librería. */
+@Composable
+private fun NuevoPill(modifier: Modifier = Modifier) {
+    Surface(
+        color = PixelColors.RarityComun,
+        shape = RoundedCornerShape(percent = 50),
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = PixelColors.RarityChipInk,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = "Nuevo",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = PixelColors.RarityChipInk,
+            )
+        }
+    }
+}
+
+/** Botón de cierre del detalle (además del toque fuera y Atrás). */
+@Composable
+private fun CloseDetailButton(onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(40.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = "Cerrar" },
+            contentAlignment = Alignment.Center,
+        ) {
+            PixelCrossIcon(modifier = Modifier.size(20.dp), color = Color.White)
+        }
+    }
+}
+
+/**
+ * Fila ancha oscura de la tienda (objetos y ropa): icono blanco a la
+ * izquierda y, a su derecha, chip de rareza, nombre y precio dorado.
+ * Semántica fusionada nombre + rareza + precio (+ «Nuevo» si aplica) para
+ * TalkBack; la cinta «Nuevo» va en la esquina superior derecha.
+ */
+@Composable
+private fun RarityListRow(
+    iconKey: String,
+    title: String,
+    priceCoins: Int,
+    rarity: ShopRarity,
+    isNew: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val rowDescription = buildString {
+        append(title)
+        append(", ")
+        append(rarity.label)
+        append(", ")
+        append(priceCoins)
+        append(" monedas")
+        if (isNew) append(", Nuevo")
+    }
+    RarityGlowBox(rarity = rarity, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .rarityShopCard(rarity)
+                .clip(shape)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = rowDescription
+                }
+                .clickable { onClick() },
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                WhiteShopIcon(iconKey = iconKey, modifier = Modifier.size(44.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    RarityChip(rarity)
+                    Text(
+                        text = title,
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 2,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_coin),
+                            contentDescription = null,
+                            tint = PixelColors.ShopGold,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "$priceCoins monedas",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PixelColors.ShopGold,
+                        )
+                    }
+                }
+            }
+            if (isNew) {
+                NuevoPill(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 10.dp, end = 10.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Insignia «<límite>/semana» del detalle de un objeto. */
 @Composable
 private fun WeeklyBadge(weeklyLimit: Int) {
     Surface(
@@ -979,109 +1239,234 @@ private fun WeeklyBadge(weeklyLimit: Int) {
 }
 
 @Composable
-private fun ShopGridCard(
+private fun ShopDetailDialog(
     item: ShopItem,
+    rarity: ShopRarity,
+    isNew: Boolean,
     canBuy: Boolean,
+    errorText: String?,
+    onDismiss: () -> Unit,
     onBuy: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val isNew = item.key == ShopCatalog.DICE || item.key == ShopCatalog.CAMPING_DAY
-    Surface(
-        color = pixelGlassColor(),
-        border = pixelSubtleBorder(),
-        shape = RoundedCornerShape(20.dp),
-        shadowElevation = pixelCardElevation(),
-        modifier = modifier.fillMaxHeight(),
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(modifier = Modifier.fillMaxHeight()) {
-            Column(
+        RarityGlowBox(
+            rarity = rarity,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            glow = 6.dp,
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .padding(PixelSpacing.StepMedium),
-                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+                    .fillMaxWidth()
+                    .rarityShopCard(rarity, elevation = 14.dp),
             ) {
-                // Reserva superior uniforme para la cinta «¡NUEVO!» en TODAS
-                // las tarjetas de la fila: los iconos quedan alineados entre
-                // sí y la cinta (con 8 dp de inset) nunca pisa la loseta.
-                Spacer(modifier = Modifier.height(26.dp))
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .size(64.dp)
-                        .background(shopTileColor(item.iconKey), RoundedCornerShape(18.dp))
-                        .padding(9.dp),
-                    contentAlignment = Alignment.Center,
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    PixelShopIcon(iconKey = item.iconKey, modifier = Modifier.fillMaxSize())
-                }
-                // Título con reserva de 2 líneas (mínimo, no fijo): el ritmo
-                // vertical no baila entre tarjetas de 1 y 2 líneas.
-                Text(
-                    text = item.title,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pixelPrimaryText(),
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 40.dp),
-                )
-                // Descripción con altura mínima de 3 líneas: si una descripción
-                // necesita 4 (p. ej. la acampada), la tarjeta crece y el
-                // Spacer antes de la insignia sigue alineando la fila.
-                Text(
-                    text = item.description,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                    color = pixelSecondaryText(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 57.dp),
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                WeeklyBadge(weeklyLimit = item.weeklyLimit)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    PixelCoin(modifier = Modifier.size(20.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        WhiteShopIcon(iconKey = item.iconKey, modifier = Modifier.size(56.dp))
+                        RarityChip(rarity)
+                        Spacer(modifier = Modifier.weight(1f))
+                        if (isNew) {
+                            NuevoPill()
+                        }
+                        CloseDetailButton(onDismiss)
+                    }
                     Text(
-                        text = "${item.priceCoins} monedas",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = pixelGoldText(),
+                        text = item.title,
+                        fontSize = 23.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
                     )
+                    Text(
+                        text = item.description,
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        color = PixelColors.TextDarkSecondary,
+                    )
+                    if (errorText != null) {
+                        Text(
+                            text = errorText,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = PixelColors.ErrorDark,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_coin),
+                            contentDescription = null,
+                            tint = PixelColors.ShopGold,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Text(
+                            text = "${item.priceCoins} monedas",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PixelColors.ShopGold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        WeeklyBadge(weeklyLimit = item.weeklyLimit)
+                        DarkCardActionButton(
+                            text = "Comprar",
+                            onClick = onBuy,
+                            modifier = Modifier
+                                .width(104.dp)
+                                .height(PixelSpacing.ButtonHeight),
+                            enabled = canBuy,
+                            containerColor = pixelGreenActionColor(),
+                            contentColor = pixelOnGreenActionColor(),
+                        )
+                    }
                 }
-                PixelActionButton(
-                    text = "Comprar",
-                    onClick = onBuy,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(PixelSpacing.ButtonHeight),
-                    enabled = canBuy,
-                )
             }
-            if (isNew) {
-                Surface(
-                    color = pixelErrorText(),
-                    shape = RoundedCornerShape(percent = 50),
-                    shadowElevation = pixelCardElevation(),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(
-                            top = PixelSpacing.StepSmall,
-                            end = PixelSpacing.StepSmall,
-                        ),
+        }
+    }
+}
+
+/**
+ * Detalle de un cosmético: la misma carta grande, con el nivel requerido
+ * junto al precio y la acción según el estado (Comprar si no se posee,
+ * Equipar si está en el inventario, Equipado si ya va puesto).
+ */
+@Composable
+private fun CosmeticDetailDialog(
+    def: CosmeticDef,
+    rarity: ShopRarity,
+    owned: Boolean,
+    equipped: Boolean,
+    canBuy: Boolean,
+    cosmeticPending: Boolean,
+    errorText: String?,
+    onDismiss: () -> Unit,
+    onBuy: () -> Unit,
+    onEquip: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        RarityGlowBox(
+            rarity = rarity,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            glow = 6.dp,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .rarityShopCard(rarity, elevation = 14.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        WhiteShopIcon(iconKey = def.iconKey, modifier = Modifier.size(56.dp))
+                        RarityChip(rarity)
+                        Spacer(modifier = Modifier.weight(1f))
+                        CloseDetailButton(onDismiss)
+                    }
                     Text(
-                        text = "¡NUEVO!",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = pixelOnErrorColor(),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                        text = def.title,
+                        fontSize = 23.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
                     )
+                    Text(
+                        text = def.description,
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        color = PixelColors.TextDarkSecondary,
+                    )
+                    if (errorText != null) {
+                        Text(
+                            text = errorText,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = PixelColors.ErrorDark,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_coin),
+                            contentDescription = null,
+                            tint = PixelColors.ShopGold,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Text(
+                            text = "${def.priceCoins} monedas",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PixelColors.ShopGold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        LevelBadge(requiredLevel = def.requiredLevel)
+                        when {
+                            !owned -> {
+                                DarkCardActionButton(
+                                    text = "Comprar",
+                                    onClick = onBuy,
+                                    modifier = Modifier
+                                        .width(104.dp)
+                                        .height(PixelSpacing.ButtonHeight),
+                                    enabled = canBuy,
+                                    containerColor = pixelGreenActionColor(),
+                                    contentColor = pixelOnGreenActionColor(),
+                                )
+                            }
+                            equipped -> {
+                                DarkCardActionButton(
+                                    text = "Equipado",
+                                    onClick = {},
+                                    modifier = Modifier
+                                        .width(104.dp)
+                                        .height(PixelSpacing.ButtonHeight),
+                                    enabled = false,
+                                    containerColor = PixelColors.CardDarkElevated,
+                                    contentColor = Color.White,
+                                )
+                            }
+                            else -> {
+                                DarkCardActionButton(
+                                    text = "Equipar",
+                                    onClick = onEquip,
+                                    modifier = Modifier
+                                        .width(104.dp)
+                                        .height(PixelSpacing.ButtonHeight),
+                                    enabled = !cosmeticPending,
+                                    containerColor = PixelColors.GoldAction,
+                                    contentColor = PixelColors.Ink,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1105,176 +1490,65 @@ private fun LevelBadge(requiredLevel: Int) {
     }
 }
 
-/**
- * Tarjeta de un cosmético comprable (Fase 5): icono, título, descripción,
- * insignia «Nivel <n>» y precio «<p> monedas». El botón depende del estado:
- * no poseído → «Comprar» (deshabilitado sin nivel, saldo, a 0 vidas o con
- * una acción de estilo en curso); poseído y equipado → «Equipado»
- * deshabilitado; poseído no equipado → «Equipar».
- */
-@Composable
-private fun CosmeticCard(
-    def: CosmeticDef,
-    owned: Boolean,
-    equipped: Boolean,
-    canBuy: Boolean,
-    cosmeticPending: Boolean,
-    onBuy: () -> Unit,
-    onEquip: () -> Unit,
-) {
-    Surface(
-        color = pixelGlassColor(),
-        border = pixelSubtleBorder(),
-        shape = RoundedCornerShape(20.dp),
-        shadowElevation = pixelCardElevation(),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(PixelSpacing.StepMedium),
-            verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .background(shopTileColor(def.iconKey), RoundedCornerShape(18.dp))
-                        .padding(9.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PixelShopIcon(iconKey = def.iconKey, modifier = Modifier.fillMaxSize())
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = def.title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = pixelPrimaryText(),
-                    )
-                    Text(
-                        text = def.description,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = pixelSecondaryText(),
-                    )
-                    LevelBadge(requiredLevel = def.requiredLevel)
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PixelCoin(modifier = Modifier.size(22.dp))
-                Text(
-                    text = "${def.priceCoins} monedas",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pixelGoldText(),
-                    modifier = Modifier.weight(1f),
-                )
-                when {
-                    !owned -> {
-                        PixelActionButton(
-                            text = "Comprar",
-                            onClick = onBuy,
-                            modifier = Modifier
-                                .width(132.dp)
-                                .height(PixelSpacing.ButtonHeight),
-                            enabled = canBuy,
-                        )
-                    }
-                    equipped -> {
-                        PixelTonalButton(
-                            text = "Equipado",
-                            onClick = {},
-                            modifier = Modifier
-                                .width(132.dp)
-                                .height(PixelSpacing.ButtonHeight),
-                            enabled = false,
-                        )
-                    }
-                    else -> {
-                        PixelGoldButton(
-                            text = "Equipar",
-                            onClick = onEquip,
-                            modifier = Modifier
-                                .width(132.dp)
-                                .height(PixelSpacing.ButtonHeight),
-                            enabled = !cosmeticPending,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun InventoryRow(
     entry: InventoryEntry,
     actions: List<InventoryAction>,
     isAdorn: Boolean,
 ) {
-    Surface(
-        color = pixelGlassColor(),
-        border = pixelSubtleBorder(),
-        shape = RoundedCornerShape(20.dp),
-        shadowElevation = pixelCardElevation(),
+    // Misma carta oscura compacta, con el borde de la rareza de la clave;
+    // los botones Usar/Equipar/Quitar y sus textos no cambian.
+    RarityGlowBox(
+        rarity = shopRarityForKey(entry.key),
         modifier = Modifier.fillMaxWidth(),
+        glow = 4.dp,
     ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .rarityShopCard(shopRarityForKey(entry.key), elevation = 6.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .background(shopTileColor(entry.iconKey), RoundedCornerShape(16.dp))
-                    .padding(7.dp),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                PixelShopIcon(iconKey = entry.iconKey, modifier = Modifier.fillMaxSize())
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = if (entry.showQuantity) {
-                        "${entry.title}: ${entry.quantity}"
-                    } else {
-                        entry.title
-                    },
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pixelPrimaryText(),
-                )
-                if (isAdorn) {
-                    Surface(
-                        color = PixelColors.GoldAction,
-                        shape = RoundedCornerShape(percent = 50),
-                    ) {
-                        Text(
-                            text = "Adorno",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PixelColors.Ink,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                WhiteShopIcon(iconKey = entry.iconKey, modifier = Modifier.size(44.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = if (entry.showQuantity) {
+                            "${entry.title}: ${entry.quantity}"
+                        } else {
+                            entry.title
+                        },
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    if (isAdorn) {
+                        Surface(
+                            color = PixelColors.GoldAction,
+                            shape = RoundedCornerShape(percent = 50),
+                        ) {
+                            Text(
+                                text = "Adorno",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PixelColors.Ink,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                    actions.forEach { action ->
+                        MarketActionButton(
+                            text = action.label,
+                            enabled = action.enabled,
+                            onClick = action.onClick,
                         )
                     }
-                }
-                actions.forEach { action ->
-                    MarketActionButton(
-                        text = action.label,
-                        enabled = action.enabled,
-                        onClick = action.onClick,
-                    )
                 }
             }
         }
@@ -1287,12 +1561,15 @@ private fun MarketActionButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    PixelGoldButton(
+    // Dorado del kit, con el deshabilitado visible sobre la carta oscura.
+    DarkCardActionButton(
         text = text,
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .height(PixelSpacing.ButtonHeight),
         enabled = enabled,
+        containerColor = PixelColors.GoldAction,
+        contentColor = PixelColors.Ink,
     )
 }

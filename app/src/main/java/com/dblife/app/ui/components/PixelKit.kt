@@ -252,6 +252,11 @@ fun PixelColoredButton(
     contentColor: Color,
     maxLines: Int = 1,
     fontSize: TextUnit = 15.sp,
+    // Tienda por rarezas: sobre la carta oscura, los deshabilitados del
+    // esquema (tinta del tema al 12%/38%) quedan invisibles en claro; el
+    // llamante puede pasar tintes claros para superficies oscuras.
+    disabledContainerColor: Color? = null,
+    disabledContentColor: Color? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     PixelKitButtonImpl(
@@ -264,8 +269,10 @@ fun PixelColoredButton(
         border = null,
         maxLines = maxLines,
         fontSize = fontSize,
-        disabledContainerColor = scheme.onSurface.copy(alpha = 0.12f),
-        disabledContentColor = scheme.onSurface.copy(alpha = 0.38f),
+        disabledContainerColor = disabledContainerColor
+            ?: scheme.onSurface.copy(alpha = 0.12f),
+        disabledContentColor = disabledContentColor
+            ?: scheme.onSurface.copy(alpha = 0.38f),
     )
 }
 

@@ -1,0 +1,15 @@
+<!-- ic_check - Material Symbol "check" (fill0, Rounded 24px).
+     Origen: https://raw.githubusercontent.com/google/material-design-icons/master/symbols/web/check/materialsymbolsrounded/check_24px.svg
+     SVG oficial de google/material-design-icons (Apache-2.0), viewBox 0 -960 960 960
+     reescalado a viewport 24x24 (x/40, (y+960)/40; curvas suaves T
+     expandidas a Q con su control reflejado). fillColor #FF000000 neutro
+     para que el tint de Compose (Icon) mande. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M9.55 15.15L18.025 6.675Q18.325 6.375 18.725 6.375Q19.125 6.375 19.425 6.675Q19.725 6.975 19.725 7.3875Q19.125 8.8125 19.425 8.1L10.25 17.3Q9.95 17.6 9.55 17.6Q9.15 17.6 8.85 17.3L4.55 13Q4.25 12.7 4.2625 12.2875Q4.275 12.125 4.575 11.575Q4.875 11.275 5.2875 11.275Q5.7 11.575 6 11.575L9.55 15.15Z" />
+</vector>

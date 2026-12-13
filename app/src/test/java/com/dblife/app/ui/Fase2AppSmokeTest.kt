@@ -32,8 +32,8 @@ import java.io.FileOutputStream
  * mismo patrón directo por semántica que Fase 1): abre la shell real,
  * entra en Configuración, añade un reto castigo, vuelve a Inicio, crea una
  * misión enlazada a ese reto, comprueba que la tarjeta de resurrección NO
- * aparece con vidas > 0 y que el Mercado muestra el Escudo del banner, el
- * Frasco en la rejilla con precios y el inventario vacío (sin filas a 0).
+ * aparece con vidas > 0 y que el Mercado muestra las filas del Escudo y el
+ * Frasco con precios y rarezas, y el inventario vacío (sin filas a 0).
  * Guarda capturas fase2-*.png en build/test-screenshots/.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -277,16 +277,16 @@ class Fase2AppSmokeTest {
             allNodes().none { textosDe(it).contains("Misión de resurrección") },
         )
 
-        // Mercado real (rediseño tienda): Escudo en el banner destacado sin
-        // scroll, Frasco en la rejilla con precios y límites, e inventario
-        // vacío porque sus filas solo aparecen con stock > 0.
+        // Mercado real (tienda por rarezas): Escudo y Frasco como filas de
+        // la lista con sus precios y chips de rareza, e inventario vacío
+        // porque sus filas solo aparecen con stock > 0.
         assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
-        esperar({ existeTexto("Escudo") }, "que el Mercado muestre «Escudo» en el banner")
+        esperar({ existeTexto("Escudo") }, "que el Mercado muestre la fila «Escudo»")
         assertTrue("debe verse la cinta «Tienda del pueblo»", existeTexto("Tienda del pueblo"))
-        assertTrue("debe verse «Frasco de vida» en la rejilla", existeTexto("Frasco de vida"))
+        assertTrue("debe verse «Frasco de vida» en la lista", existeTexto("Frasco de vida"))
         assertTrue("precio del escudo visible", existeTexto("40 monedas"))
         assertTrue("precio del frasco visible", existeTexto("60 monedas"))
-        assertTrue("insignia de límite semanal visible", existeTexto("2/semana"))
+        assertTrue("chip de rareza del frasco visible", existeTexto("Épica"))
         assertTrue("debe verse la sección «Inventario»", existeTexto("Inventario"))
         assertTrue(
             "sin stock no hay fila de escudos",

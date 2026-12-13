@@ -39,8 +39,8 @@ import java.util.Locale
  * 2. Abre Calendario: cabecera del mes actual en español, el número de hoy
  *    y su descripción semántica «Hoy, día <hoy>, perfecto».
  * 3. Abre Estadísticas: «PRUEBA-5» con «Completadas: 1».
- * 4. Abre Mercado → «Ropa y estilo»: «Mochila» con «Nivel 2» y su «Comprar»
- *    DESHABILITADO (nivel 1 y saldo 10).
+ * 4. Abre Mercado → «Ropa y estilo»: toca la fila «Mochila» y su detalle
+ *    muestra «Nivel 2» con el «Comprar» DESHABILITADO (nivel 1 y saldo 10).
  *
  * Guarda capturas fase5-*.png en build/test-screenshots/.
  */
@@ -322,23 +322,33 @@ class Fase5AppSmokeTest {
         assertTrue("click en Volver (Estadísticas)", clickPorTexto("Volver"))
         esperar({ existeTexto("Tus misiones") }, "que se vuelva a Inicio desde Estadísticas")
 
-        // 4) Mercado → «Ropa y estilo»: «Mochila» con «Nivel 2» y el
-        // «Comprar» deshabilitado (nivel 1 y saldo 10).
+        // 4) Mercado → «Ropa y estilo»: la fila «Mochila» abre su detalle,
+        // que muestra «Nivel 2» y el «Comprar» deshabilitado (nivel 1 y
+        // saldo 10).
         assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Tienda del pueblo") }, "que se abra el Mercado")
         esperar({ existeTexto("Ropa y estilo") }, "que se vea la sección «Ropa y estilo»")
-        esperar({ existeTexto("Mochila") }, "que la tarjeta «Mochila» exista")
-        esperar({ existeTexto("Nivel 2") }, "que la Mochila muestre «Nivel 2»")
-
-        val botonMochila = nodoComprarTrasTitulo("Mochila")
-        assertTrue("debe localizarse el «Comprar» de la Mochila", botonMochila != null)
-        assertTrue(
-            "el «Comprar» de la Mochila debe estar DESHABILITADO (nivel 1, saldo 10)",
-            estaDeshabilitado(botonMochila!!),
-        )
+        esperar({ existeTexto("Mochila") }, "que la fila «Mochila» exista")
 
         desplazar(4000f)
         captura("fase5-2-ropa")
+
+        assertTrue(
+            "click en la fila de la Mochila",
+            clickPorDescripcion("Mochila, Rara, 80 monedas"),
+        )
+        esperar({ existeTexto("Nivel 2") }, "que el detalle de la Mochila muestre «Nivel 2»")
+
+        val botonMochila = nodoComprarTrasTitulo("Mochila")
+        assertTrue("debe localizarse el «Comprar» del detalle de la Mochila", botonMochila != null)
+        assertTrue(
+            "el «Comprar» del detalle de la Mochila debe estar DESHABILITADO (nivel 1, saldo 10)",
+            estaDeshabilitado(botonMochila!!),
+        )
+        captura("fase5-2b-detalle-mochila")
+
+        assertTrue("click en Cerrar del detalle", clickPorDescripcion("Cerrar"))
+        esperar({ !existeTexto("Nivel 2") }, "que el detalle de la Mochila se cierre")
 
         // 5) Perfil desde la barra solo iconos, por `contentDescription`:
         // título «Perfil» y sección «Equipado» visibles.
@@ -379,5 +389,20 @@ class Fase5AppSmokeTest {
         esperar({ existeTexto("Perfil") }, "que se abra Perfil en oscuro")
         esperar({ existeTexto("Equipado") }, "que Perfil muestre «Equipado» en oscuro")
         captura("fase5-oscuro-2-perfil")
+
+        // Tienda por rarezas en oscuro: lista de filas y detalle al tocar.
+        assertTrue("click en Mercado (oscuro)", clickPorDescripcion("Mercado"))
+        esperar({ existeTexto("Tienda del pueblo") }, "que se abra el Mercado en oscuro")
+        esperar({ existeTexto("Escudo") }, "que la fila del Escudo se vea en oscuro")
+        captura("fase5-oscuro-3-mercado")
+        assertTrue(
+            "click en la fila del Escudo (oscuro)",
+            clickPorDescripcion("Escudo, Rara, 40 monedas"),
+        )
+        esperar(
+            { existeTexto("Anula un castigo pendiente al usarlo.") },
+            "que el detalle del Escudo se abra en oscuro",
+        )
+        captura("fase5-oscuro-4-detalle-escudo")
     }
 }

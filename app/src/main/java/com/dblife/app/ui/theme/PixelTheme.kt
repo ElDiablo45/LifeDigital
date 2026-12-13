@@ -99,6 +99,21 @@ object PixelColors {
     val InkSoft = Color(0xFF4A3560)
     val TextMuted = Color(0xFF7A6A8A)
 
+    // Tienda por rarezas (spec §9, tabla literal del usuario): color de
+    // borde/resplandor y de chip de cada rareza, el degradado casi negro
+    // azulado de la carta oscura (mismo en ambos temas) y la tinta oscura
+    // de los chips (≥4.5:1 sobre los cinco colores; verifica
+    // ThemeContrastTest). El texto blanco y el precio dorado de la carta
+    // se miden sobre el extremo claro del degradado (ShopCardBottom).
+    val RarityBasico = Color(0xFFC9CBD6)
+    val RarityComun = Color(0xFF22C55E)
+    val RarityRara = Color(0xFF3B82F6)
+    val RarityEpica = Color(0xFFA855F7)
+    val RarityLegendaria = Color(0xFFF97316)
+    val RarityChipInk = Color(0xFF14100A)
+    val ShopCardTop = Color(0xFF12121C)
+    val ShopCardBottom = Color(0xFF1B1B2A)
+
     // Rediseño oscuro/claro (spec §2): tokens semánticos por tema. Los de
     // juego existentes arriba se conservan; las pantallas pasan a leer
     // estos tokens y/o MaterialTheme.colorScheme.
