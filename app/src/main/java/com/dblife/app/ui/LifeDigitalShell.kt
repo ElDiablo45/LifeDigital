@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +16,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,6 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -49,16 +52,13 @@ import com.dblife.app.ui.screens.StatsScreen
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import com.dblife.app.ui.components.pixelScreenColor
-import com.dblife.app.ui.components.pixelCardElevation
 
 /**
- * Shell principal: barra inferior flotante solo iconos con 4 destinos en
- * español (Inicio, Mercado, Mercado negro, Perfil) usando los Material
- * Symbols de librería (`ic_nav_home`, `ic_nav_store`, `ic_nav_moon`,
- * `ic_nav_person` vía [PixelBottomIcon]). Sin texto visible de destino: el
- * nombre de cada destino vive en su `contentDescription` exacto y el
- * estado seleccionado en la semántica (rol Tab + `selected`, pastilla
- * activa `secondaryContainer`).
+ * Shell principal: barra inferior pegada con icono Lucide + etiqueta visible
+ * y 4 destinos en español (Inicio, Mercado, Contrabando, Perfil). La
+ * etiqueta visible es también el `contentDescription` exacto de cada destino
+ * y el estado seleccionado vive en la semántica (rol Tab + `selected`,
+ * activo en blanco con punto azul bajo la etiqueta).
  * Obtiene el repositorio del contenedor manual de `LifeDigitalApp`.
  */
 @Composable
@@ -156,83 +156,87 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
 }
 
 /**
- * Barra inferior flotante solo iconos («Aldea viva» + actualización §8):
- * píldora de cristal despegada del borde — margen lateral
- * [PixelSpacing.ScreenMargin], 12 dp sobre el inset de navegación del
- * sistema (`navigationBarsPadding`), radio 24 dp, fondo
- * [PixelColors.GlassDark]/[PixelColors.GlassLight] según tema y borde 1 dp
- * `outline`. Al vivir en el `bottomBar` del [Scaffold], su alto total
- * (barra + respiro inferior + inset) ya entra en el padding del contenido:
- * nada queda oculto tras la píldora. Sin texto visible de destino: icono de
- * librería de 26 dp sobre la pastilla activa `secondaryContainer` (58×36 dp,
- * la misma en los 4 items), target clicable a todo alto (64 dp ≥ 48 dp) y
- * semántica M3 por destino (rol Tab + `selected` + `contentDescription`
- * exacto). Cada item pesa igual (`weight(1f)`): a 411 dp cada target mide
- * ~94 dp y a 320 dp ~72 dp, sin salirse nunca de la píldora.
+ * Barra inferior pegada profesional (spec UI profesional §3): franja a todo
+ * ancho sobre el inset de navegación, fondo [PixelColors.BarBackground]
+ * (#0E0E10) con borde superior fino `Border` de 1 dp. Cuatro destinos con
+ * icono Lucide de línea + etiqueta visible de 11 sp («Inicio», «Mercado»,
+ * «Contrabando», «Perfil»): el activo va en blanco con un punto azul bajo la
+ * etiqueta y el resto en gris secundario. Cada item pesa igual (`weight(1f)`)
+ * y el target clicable ocupa toda la altura (64 dp ≥ 48 dp); la semántica es
+ * M3 por destino (rol Tab + `selected` + `contentDescription` exacto, que
+ * coincide con la etiqueta visible). Sin píldora flotante ni cristal.
  */
 @Composable
 private fun PixelBottomBar(
     current: BottomDestination,
     onSelect: (BottomDestination) -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        color = if (isSystemInDarkTheme()) PixelColors.GlassDark else PixelColors.GlassLight,
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, scheme.outline),
-        shadowElevation = pixelCardElevation(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(
-                start = PixelSpacing.ScreenMargin,
-                end = PixelSpacing.ScreenMargin,
-                bottom = 12.dp,
-            ),
-    ) {
-        Row(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Borde superior fino de la franja.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(PixelSpacing.BottomBarHeight),
-        ) {
-            BottomDestination.entries.forEach { dest ->
-                val selected = dest == current
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable(role = Role.Tab) { onSelect(dest) }
-                        .semantics {
-                            this.selected = selected
-                            contentDescription = dest.label
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    // Pastilla activa M3 `secondaryContainer` alrededor del
-                    // icono: el contenedor mide lo mismo en los 4 items y el
-                    // icono se tiñe con el par `onSecondaryContainer` /
-                    // `onSurfaceVariant` dentro de [PixelBottomIcon].
-                    Box(
+                .height(1.dp)
+                .background(PixelColors.Border),
+        )
+        Surface(color = PixelColors.BarBackground) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(PixelSpacing.BottomBarHeight),
+            ) {
+                BottomDestination.entries.forEach { dest ->
+                    val selected = dest == current
+                    val labelColor = if (selected) {
+                        PixelColors.TextPrimary
+                    } else {
+                        PixelColors.TextSecondary
+                    }
+                    Column(
                         modifier = Modifier
-                            .size(
-                                width = PixelSpacing.BottomIconWidth,
-                                height = PixelSpacing.BottomIconHeight,
-                            )
-                            .background(
-                                color = if (selected) {
-                                    scheme.secondaryContainer
-                                } else {
-                                    Color.Transparent
-                                },
-                                shape = RoundedCornerShape(percent = 50),
-                            ),
-                        contentAlignment = Alignment.Center,
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(role = Role.Tab) { onSelect(dest) }
+                            .semantics {
+                                this.selected = selected
+                                contentDescription = dest.label
+                            }
+                            .padding(top = 6.dp, bottom = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         PixelBottomIcon(
                             destination = dest,
                             selected = selected,
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Text(
+                            text = dest.label,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = labelColor,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        // Punto indicador bajo la etiqueta: azul en el destino
+                        // activo y transparente (misma altura) en el resto,
+                        // para que icono y texto no salten entre pestañas.
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(4.dp)
+                                .background(
+                                    color = if (selected) {
+                                        PixelColors.AccentText
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    shape = RoundedCornerShape(percent = 50),
+                                ),
                         )
                     }
                 }

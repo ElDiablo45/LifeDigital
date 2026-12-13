@@ -1,5 +1,6 @@
 package com.dblife.app.ui.screens
 
+import com.dblife.app.ui.components.pixelCardColor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,10 +35,7 @@ import com.dblife.app.domain.MissionStatistics
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
-import com.dblife.app.ui.components.PixelBackground
-import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.pixelScreenColor
-import com.dblife.app.ui.components.pixelGlassColor
 import com.dblife.app.ui.components.pixelPrimaryText
 import com.dblife.app.ui.components.pixelSecondaryText
 import com.dblife.app.ui.components.pixelGreenText
@@ -80,18 +78,12 @@ fun StatsScreen(
         }
     }
 
-    // Escena PLAZA atenuada con velo medio («Aldea viva»): las tarjetas de
-    // cristal van sobre la escena velada sin perder legibilidad.
+    // Fondo plano profesional con tarjetas neutras `surface`.
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(pixelScreenColor()),
     ) {
-        PixelBackground(
-            scene = PixelScene.PLAZA,
-            veilAlpha = 0.5f,
-            modifier = Modifier.fillMaxSize(),
-        )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -126,9 +118,9 @@ fun StatsScreen(
         if (errorMessage != null) {
             item(key = "error") {
                 Surface(
-                    color = pixelGlassColor(),
-                    border = BorderStroke(2.dp, pixelErrorText()),
-                    shape = RoundedCornerShape(20.dp),
+                    color = pixelCardColor(),
+                    border = BorderStroke(1.dp, pixelErrorText()),
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -168,9 +160,9 @@ fun StatsScreen(
 @Composable
 private fun MissionStatisticsCard(stat: MissionStatistics) {
     Surface(
-        color = pixelGlassColor(),
+        color = pixelCardColor(),
         border = pixelSubtleBorder(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {

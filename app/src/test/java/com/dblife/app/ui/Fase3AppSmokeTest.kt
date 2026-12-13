@@ -282,7 +282,7 @@ class Fase3AppSmokeTest {
         // Configuración: capricho «PRUEBA hamburguesa», 5 monedas, semanal.
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar(
-            { existeTexto("Caprichos del mercado negro") },
+            { existeTexto("Caprichos del contrabando") },
             "que se abra Configuración con la sección de caprichos",
         )
         esperar({ existeTexto("Añadir capricho") }, "que se vea el formulario de caprichos")
@@ -324,8 +324,8 @@ class Fase3AppSmokeTest {
             "que el contador pase a 10 monedas",
         )
 
-        // Mercado negro: oferta del día habilitada, compra y vale pendiente.
-        assertTrue("click en la pestaña Mercado negro", clickPorDescripcion("Mercado negro"))
+        // Contrabando: oferta del día habilitada, compra y vale pendiente.
+        assertTrue("click en la pestaña Contrabando", clickPorDescripcion("Contrabando"))
         esperar(
             { existeTexto("PRUEBA hamburguesa") },
             "que la oferta de hoy sea el capricho creado",

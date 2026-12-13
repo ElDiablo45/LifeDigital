@@ -73,11 +73,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.util.Locale
-import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelColoredButton
-import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.pixelAccentText
-import com.dblife.app.ui.components.pixelGlassColor
 import com.dblife.app.ui.components.pixelScreenColor
 import com.dblife.app.ui.components.pixelCardColor
 import com.dblife.app.ui.components.pixelCardElevatedColor
@@ -90,8 +87,8 @@ import com.dblife.app.ui.components.pixelBorderColor
 import com.dblife.app.ui.components.pixelSubtleBorder
 import com.dblife.app.ui.components.pixelCardElevation
 import com.dblife.app.ui.components.pixelDisabledContainer
-import com.dblife.app.ui.components.pixelGreenActionColor
-import com.dblife.app.ui.components.pixelOnGreenActionColor
+import com.dblife.app.ui.components.pixelActionColor
+import com.dblife.app.ui.components.pixelOnActionColor
 import com.dblife.app.ui.components.pixelSurfaceVariantColor
 import com.dblife.app.ui.components.PixelPrimaryButton
 import com.dblife.app.ui.components.PixelActionButton
@@ -480,19 +477,13 @@ fun ConfigScreen(
         }
     }
 
-    // Escena WORKSHOP con velo fuerte («Aldea viva»): el taller queda muy
-    // atenuado en ambos temas y las secciones van en paneles de cristal;
-    // campos, switches, selectores y steppers conservan sus tokens.
+    // Fondo plano profesional: las secciones van en paneles neutros
+    // `surface`; campos, switches, selectores y steppers conservan sus tokens.
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(pixelScreenColor()),
     ) {
-        PixelBackground(
-            scene = PixelScene.WORKSHOP,
-            veilAlpha = 0.65f,
-            modifier = Modifier.fillMaxSize(),
-        )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -551,9 +542,9 @@ fun ConfigScreen(
         }
         item(key = "inicial-card") {
             Surface(
-                color = pixelGlassColor(),
+                color = pixelCardColor(),
                 border = pixelSubtleBorder(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 shadowElevation = pixelCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -572,8 +563,8 @@ fun ConfigScreen(
                         ConfigActionButton(
                             text = "Terminar configuración inicial",
                             enabled = !pending,
-                            containerColor = pixelGreenActionColor(),
-                            contentColor = pixelOnGreenActionColor(),
+                            containerColor = pixelActionColor(),
+                            contentColor = pixelOnActionColor(),
                             onClick = { finishInitialSetup() },
                         )
                     } else {
@@ -595,9 +586,9 @@ fun ConfigScreen(
         if (missions.isEmpty()) {
             item(key = "misiones-vacio") {
                 Surface(
-                    color = pixelGlassColor(),
+                    color = pixelCardColor(),
                     border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -619,9 +610,9 @@ fun ConfigScreen(
                     punishmentDefs.firstOrNull { it.id == punishmentId }?.name
                 }
                 Surface(
-                    color = pixelGlassColor(),
+                    color = pixelCardColor(),
                     border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -683,9 +674,9 @@ fun ConfigScreen(
         }
         item(key = "retos-form") {
             Surface(
-                color = pixelGlassColor(),
+                color = pixelCardColor(),
                 border = pixelSubtleBorder(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 shadowElevation = pixelCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -717,8 +708,8 @@ fun ConfigScreen(
                 ConfigActionButton(
                     text = "Añadir reto",
                     enabled = !pending && newPunishmentName.isNotBlank(),
-                    containerColor = pixelGreenActionColor(),
-                    contentColor = pixelOnGreenActionColor(),
+                    containerColor = pixelActionColor(),
+                    contentColor = pixelOnActionColor(),
                     onClick = { addPunishment() },
                 )
             }
@@ -727,9 +718,9 @@ fun ConfigScreen(
         if (punishmentDefs.isEmpty()) {
             item(key = "retos-vacio") {
                 Surface(
-                    color = pixelGlassColor(),
+                    color = pixelCardColor(),
                     border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -747,9 +738,9 @@ fun ConfigScreen(
                 key = { "retos-${it.id}" },
             ) { def ->
                 Surface(
-                    color = pixelGlassColor(),
+                    color = pixelCardColor(),
                     border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -776,15 +767,15 @@ fun ConfigScreen(
             }
         }
 
-        // --- Caprichos del mercado negro (Fase 3) -----------------------
+        // --- Caprichos del contrabando (Fase 3) -----------------------
         item(key = "caprichos-header") {
-            SectionTitle(text = "Caprichos del mercado negro")
+            SectionTitle(text = "Caprichos del contrabando")
         }
         item(key = "caprichos-form") {
             Surface(
-                color = pixelGlassColor(),
+                color = pixelCardColor(),
                 border = pixelSubtleBorder(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 shadowElevation = pixelCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -876,8 +867,8 @@ fun ConfigScreen(
                     ConfigActionButton(
                         text = "Añadir capricho",
                         enabled = !pending && newBlackName.isNotBlank() && newBlackPriceValid,
-                        containerColor = pixelGreenActionColor(),
-                        contentColor = pixelOnGreenActionColor(),
+                        containerColor = pixelActionColor(),
+                        contentColor = pixelOnActionColor(),
                         onClick = { addBlackItem() },
                     )
                 }
@@ -886,9 +877,9 @@ fun ConfigScreen(
         if (blackItemDefs.isEmpty()) {
             item(key = "caprichos-vacio") {
                 Surface(
-                    color = pixelGlassColor(),
+                    color = pixelCardColor(),
                     border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -906,9 +897,9 @@ fun ConfigScreen(
                 key = { "caprichos-${it.id}" },
             ) { def ->
                 Surface(
-                    color = pixelGlassColor(),
+                    color = pixelCardColor(),
                     border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -984,9 +975,9 @@ fun ConfigScreen(
         }
         item(key = "recordatorios-add") {
             Surface(
-                color = pixelGlassColor(),
+                color = pixelCardColor(),
                 border = pixelSubtleBorder(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 shadowElevation = pixelCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -997,8 +988,8 @@ fun ConfigScreen(
                 ConfigActionButton(
                     text = "Añadir recordatorio",
                     enabled = !pending,
-                    containerColor = pixelGreenActionColor(),
-                    contentColor = pixelOnGreenActionColor(),
+                    containerColor = pixelActionColor(),
+                    contentColor = pixelOnActionColor(),
                     onClick = { showAddReminder = true },
                 )
                 Text(
@@ -1013,9 +1004,9 @@ fun ConfigScreen(
         if (reminders.isEmpty()) {
             item(key = "recordatorios-vacio") {
                 Surface(
-                    color = pixelGlassColor(),
+                    color = pixelCardColor(),
                     border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1033,9 +1024,9 @@ fun ConfigScreen(
                 key = { "recordatorio-${it.id}" },
             ) { reminder ->
                 Surface(
-                    color = pixelGlassColor(),
+                    color = pixelCardColor(),
                     border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = pixelCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1080,9 +1071,9 @@ fun ConfigScreen(
         }
         item(key = "health-estado") {
             Surface(
-                color = pixelGlassColor(),
+                color = pixelCardColor(),
                 border = pixelSubtleBorder(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 shadowElevation = pixelCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -1138,8 +1129,8 @@ fun ConfigScreen(
                         ConfigActionButton(
                             text = "Conceder permiso",
                             enabled = !pending,
-                            containerColor = PixelColors.GoldAction,
-                            contentColor = PixelColors.Ink,
+                            containerColor = PixelColors.Accent,
+                            contentColor = PixelColors.CardWhite,
                             onClick = { requestMissingHealthPermissions() },
                         )
                     }
@@ -1153,9 +1144,9 @@ fun ConfigScreen(
         }
         item(key = "resurreccion-form") {
             Surface(
-                color = pixelGlassColor(),
+                color = pixelCardColor(),
                 border = pixelSubtleBorder(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 shadowElevation = pixelCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -1249,8 +1240,8 @@ fun ConfigScreen(
                     ConfigActionButton(
                         text = "Guardar",
                         enabled = !pending && resurrectionName.isNotBlank(),
-                        containerColor = pixelGreenActionColor(),
-                        contentColor = pixelOnGreenActionColor(),
+                        containerColor = pixelActionColor(),
+                        contentColor = pixelOnActionColor(),
                         onClick = { saveResurrection() },
                     )
                 }
@@ -1364,13 +1355,8 @@ private fun SectionTitle(text: String) {
         color = pixelAccentText(),
         // Ritmo uniforme en todas las secciones: 24 dp sobre el título
         // (10 del arreglo vertical de la lista + 14 aquí) y 10 dp debajo
-        // (los del arreglo vertical hasta el siguiente elemento). La
-        // píldora de cristal (patrón del título de sección del Mercado
-        // negro) separa el acento del velo del taller (B1 del revisor).
-        modifier = Modifier
-            .padding(top = PixelSpacing.SectionTitleTopExtra)
-            .background(pixelGlassColor(), RoundedCornerShape(percent = 50))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+        // (los del arreglo vertical hasta el siguiente elemento).
+        modifier = Modifier.padding(top = PixelSpacing.SectionTitleTopExtra),
     )
 }
 
@@ -1381,9 +1367,9 @@ private fun MessageSurface(
     textColor: androidx.compose.ui.graphics.Color,
 ) {
     Surface(
-        color = pixelGlassColor(),
-        border = BorderStroke(2.dp, borderColor),
-        shape = RoundedCornerShape(20.dp),
+        color = pixelCardColor(),
+        border = BorderStroke(1.dp, borderColor),
+        shape = RoundedCornerShape(16.dp),
         shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1457,9 +1443,9 @@ private fun BlackLimitSelector(
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = pixelCardColor(),
                     labelColor = pixelSecondaryText(),
-                    selectedContainerColor = PixelColors.GoldAction,
-                    selectedLabelColor = PixelColors.Ink,
-                    disabledContainerColor = pixelDisabledContainer(),
+                    selectedContainerColor = PixelColors.Accent,
+                        selectedLabelColor = PixelColors.CardWhite,
+                                        disabledContainerColor = pixelDisabledContainer(),
                     disabledSelectedContainerColor = pixelDisabledContainer(),
                 ),
                 modifier = Modifier
@@ -1489,13 +1475,13 @@ private fun BlackIconGrid(
                         modifier = Modifier
                             .weight(1f)
                             .background(
-                                if (selected) PixelColors.GoldAction.copy(alpha = 0.35f) else pixelCardColor(),
+                                if (selected) PixelColors.Accent.copy(alpha = 0.35f) else pixelCardColor(),
                                 RoundedCornerShape(16.dp),
                             )
                             .border(
                                 width = if (selected) 3.dp else 1.5.dp,
                                 color = if (selected) {
-                                    PixelColors.CoinDark
+                                    PixelColors.Accent
                                 } else {
                                     pixelBorderColor()
                                 },
@@ -1604,7 +1590,7 @@ private fun AddReminderDialog(
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         containerColor = pixelCardElevatedColor(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         title = {
             Text(
                 text = "Nuevo recordatorio",
@@ -1724,9 +1710,9 @@ private fun ReminderMissionChip(
         colors = FilterChipDefaults.filterChipColors(
             containerColor = pixelCardColor(),
             labelColor = pixelSecondaryText(),
-            selectedContainerColor = PixelColors.GoldAction,
-            selectedLabelColor = PixelColors.Ink,
-            disabledContainerColor = pixelDisabledContainer(),
+            selectedContainerColor = PixelColors.Accent,
+                        selectedLabelColor = PixelColors.CardWhite,
+                        disabledContainerColor = pixelDisabledContainer(),
             disabledSelectedContainerColor = pixelDisabledContainer(),
         ),
         modifier = Modifier
@@ -1788,7 +1774,7 @@ private fun EditBlackItemDialog(
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         containerColor = pixelCardElevatedColor(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         title = {
             Text(
                 text = "Editar capricho",

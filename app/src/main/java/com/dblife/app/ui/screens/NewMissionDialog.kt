@@ -264,7 +264,7 @@ fun NewMissionDialog(
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         containerColor = pixelCardElevatedColor(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         title = {
             Text(
                 text = if (isEditing) "Editar misión" else "Nueva misión",
@@ -336,9 +336,9 @@ fun NewMissionDialog(
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = pixelCardColor(),
                                 labelColor = pixelSecondaryText(),
-                                selectedContainerColor = PixelColors.GoldAction,
-                                selectedLabelColor = PixelColors.Ink,
-                                disabledContainerColor = pixelDisabledContainer(),
+                                selectedContainerColor = PixelColors.Accent,
+                        selectedLabelColor = PixelColors.CardWhite,
+                                                                disabledContainerColor = pixelDisabledContainer(),
                                 disabledSelectedContainerColor = pixelDisabledContainer(),
                             ),
                             modifier = Modifier
@@ -383,9 +383,9 @@ fun NewMissionDialog(
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = pixelCardColor(),
                                 labelColor = pixelSecondaryText(),
-                                selectedContainerColor = PixelColors.GoldAction,
-                                selectedLabelColor = PixelColors.Ink,
-                                disabledContainerColor = pixelDisabledContainer(),
+                                selectedContainerColor = PixelColors.Accent,
+                        selectedLabelColor = PixelColors.CardWhite,
+                                                                disabledContainerColor = pixelDisabledContainer(),
                                 disabledSelectedContainerColor = pixelDisabledContainer(),
                             ),
                             modifier = Modifier
@@ -461,9 +461,9 @@ fun NewMissionDialog(
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = pixelCardColor(),
                                     labelColor = pixelSecondaryText(),
-                                    selectedContainerColor = PixelColors.GoldAction,
-                                    selectedLabelColor = PixelColors.Ink,
-                                    disabledContainerColor = pixelDisabledContainer(),
+                                    selectedContainerColor = PixelColors.Accent,
+                        selectedLabelColor = PixelColors.CardWhite,
+                                                                        disabledContainerColor = pixelDisabledContainer(),
                                     disabledSelectedContainerColor = pixelDisabledContainer(),
                                 ),
                                 modifier = Modifier
@@ -582,13 +582,13 @@ fun NewMissionDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .background(
-                                        if (selected) PixelColors.GoldAction.copy(alpha = 0.35f) else pixelCardColor(),
+                                        if (selected) PixelColors.Accent.copy(alpha = 0.35f) else pixelCardColor(),
                                         RoundedCornerShape(16.dp),
                                     )
                                     .border(
                                         width = if (selected) 3.dp else 1.5.dp,
                                         color = if (selected) {
-                                            PixelColors.CoinDark
+                                            PixelColors.Accent
                                         } else {
                                             pixelBorderColor()
                                         },
@@ -709,12 +709,12 @@ private fun PunishmentOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (selected) PixelColors.GoldAction.copy(alpha = 0.35f) else pixelCardColor(),
+                if (selected) PixelColors.Accent.copy(alpha = 0.35f) else pixelCardColor(),
                 RoundedCornerShape(16.dp),
             )
             .border(
                 width = if (selected) 3.dp else 1.5.dp,
-                color = if (selected) PixelColors.CoinDark else pixelBorderColor(),
+                color = if (selected) PixelColors.Accent else pixelBorderColor(),
                 shape = RoundedCornerShape(16.dp),
             )
             .selectable(

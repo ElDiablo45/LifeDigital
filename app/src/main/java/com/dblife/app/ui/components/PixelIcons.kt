@@ -303,43 +303,34 @@ fun PixelMissionIcon(iconKey: String, modifier: Modifier = Modifier) {
  * Tinte (token del tema) del icono de librería de cada objeto sustituido:
  * el color que ya dominaba en el dibujo propio de esa clave.
  */
-private fun shopLibraryTint(iconKey: String): Color = when (iconKey) {
-    "shield" -> PixelColors.CoinDark
-    "hourglass" -> PixelColors.WoodDark
-    "coffee" -> PixelColors.Roof
-    "mystery_seed" -> PixelColors.GrassDark
-    "streak_umbrella" -> PixelColors.ShirtTeal
-    "life_flask" -> PixelColors.HeartRed
-    "camping_day" -> PixelColors.Roof
-    "dice" -> PixelColors.ShopPurpleDark
-    "backpack" -> PixelColors.GrassDark
-    else -> PixelColors.Ink
-}
+private fun shopLibraryTint(iconKey: String): Color = PixelColors.TextPrimary
 
 /**
  * Icono suave de un objeto del mercado (clave del `ShopCatalog` o
  * `flower_pot`). Clave desconocida: escudo azul propio por defecto (el
  * `else` del Canvas; la clave `shield` ya no pasa por ahí).
  *
- * Los objetos con equivalente directo en la librería (Material Symbols,
- * drawables locales `ic_shield`, `ic_hourglass`, `ic_coffee`, `ic_seed`,
- * `ic_umbrella`, `ic_flask`, `ic_tent`, `ic_dice`, `ic_backpack`) se dibujan
- * con `Icon(painterResource(...))` en el MISMO hueco (misma clave, mismo
- * tamaño y loseta del llamante, early-return arriba); el resto sigue con
+ * Los objetos con equivalente directo en Lucide (drawables locales
+ * `ic_lucide_shield`, `ic_lucide_hourglass`, `ic_lucide_coffee`,
+ * `ic_lucide_sprout`, `ic_lucide_umbrella`, `ic_lucide_flask_conical`,
+ * `ic_lucide_tent`, `ic_lucide_dices`, `ic_lucide_backpack`) se dibujan
+ * con `Icon(painterResource(...))` en línea fina blanca en el MISMO hueco
+ * (misma clave, mismo tamaño y loseta del llamante, early-return arriba);
+ * el resto (botas, maceta y atuendos sin equivalente claro) sigue con
  * vectorial propio.
  */
 @Composable
 fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
     val libraryIcon = when (iconKey) {
-        "shield" -> R.drawable.ic_shield
-        "hourglass" -> R.drawable.ic_hourglass
-        "coffee" -> R.drawable.ic_coffee
-        "mystery_seed" -> R.drawable.ic_seed
-        "streak_umbrella" -> R.drawable.ic_umbrella
-        "life_flask" -> R.drawable.ic_flask
-        "camping_day" -> R.drawable.ic_tent
-        "dice" -> R.drawable.ic_dice
-        "backpack" -> R.drawable.ic_backpack
+        "shield" -> R.drawable.ic_lucide_shield
+        "hourglass" -> R.drawable.ic_lucide_hourglass
+        "coffee" -> R.drawable.ic_lucide_coffee
+        "mystery_seed" -> R.drawable.ic_lucide_sprout
+        "streak_umbrella" -> R.drawable.ic_lucide_umbrella
+        "life_flask" -> R.drawable.ic_lucide_flask_conical
+        "camping_day" -> R.drawable.ic_lucide_tent
+        "dice" -> R.drawable.ic_lucide_dices
+        "backpack" -> R.drawable.ic_lucide_backpack
         else -> null
     }
     if (libraryIcon != null) {
@@ -534,11 +525,15 @@ fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Destino de la barra inferior. [label] es el `contentDescription` exacto. */
+/**
+ * Destino de la barra inferior. [label] es la etiqueta visible y el
+ * `contentDescription` exacto. El enum conserva su nombre interno
+ * `BLACK_MARKET`; el nombre visible es «Contrabando» (spec UI profesional).
+ */
 enum class BottomDestination(val label: String) {
     HOME("Inicio"),
     MARKET("Mercado"),
-    BLACK_MARKET("Mercado negro"),
+    BLACK_MARKET("Contrabando"),
     PROFILE("Perfil"),
 }
 
@@ -550,7 +545,7 @@ enum class BottomDestination(val label: String) {
 @Composable
 fun PixelCheckIcon(
     modifier: Modifier = Modifier,
-    color: Color = PixelColors.GreenDark,
+    color: Color = PixelColors.Success,
 ) {
     Canvas(modifier = modifier) {
         val check = Path().apply {
@@ -577,7 +572,7 @@ fun PixelCheckIcon(
 @Composable
 fun PixelCrossIcon(
     modifier: Modifier = Modifier,
-    color: Color = PixelColors.ErrorRed,
+    color: Color = PixelColors.Danger,
 ) {
     Canvas(modifier = modifier) {
         val strokeW = size.width * 0.15f
@@ -599,13 +594,12 @@ fun PixelCrossIcon(
 }
 
 /**
- * Icono de la barra inferior: Material Symbols Rounded de librería como
- * vector drawables locales (`ic_nav_home`, `ic_nav_store`, `ic_nav_moon`,
- * `ic_nav_person`), teñidos con los pares M3 de la pastilla activa: el
- * seleccionado va `onSecondaryContainer` sobre `secondaryContainer` y el
- * resto `onSurfaceVariant` sobre el cristal. Decorativo: el nombre
- * accesible de cada destino («Inicio», «Mercado», «Mercado negro»,
- * «Perfil») vive en la semántica del item de la barra, no aquí.
+ * Icono de la barra inferior: Lucide de línea fina como vector drawables
+ * locales (`ic_lucide_home`, `ic_lucide_store`, `ic_lucide_moon`,
+ * `ic_lucide_user`), en blanco si el destino está activo y en gris
+ * secundario si no. Decorativo: la etiqueta visible y el nombre accesible
+ * de cada destino («Inicio», «Mercado», «Contrabando», «Perfil») viven en
+ * la semántica del item de la barra, no aquí.
  */
 @Composable
 fun PixelBottomIcon(
@@ -613,17 +607,16 @@ fun PixelBottomIcon(
     selected: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val drawable = when (destination) {
-        BottomDestination.HOME -> R.drawable.ic_nav_home
-        BottomDestination.MARKET -> R.drawable.ic_nav_store
-        BottomDestination.BLACK_MARKET -> R.drawable.ic_nav_moon
-        BottomDestination.PROFILE -> R.drawable.ic_nav_person
+        BottomDestination.HOME -> R.drawable.ic_lucide_home
+        BottomDestination.MARKET -> R.drawable.ic_lucide_store
+        BottomDestination.BLACK_MARKET -> R.drawable.ic_lucide_moon
+        BottomDestination.PROFILE -> R.drawable.ic_lucide_user
     }
     Icon(
         painter = painterResource(drawable),
         contentDescription = null,
-        tint = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        tint = if (selected) PixelColors.TextPrimary else PixelColors.TextSecondary,
         modifier = modifier,
     )
 }

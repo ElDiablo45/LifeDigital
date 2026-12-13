@@ -49,7 +49,7 @@
 - [ ] **Step 3:** Tienda/Contrabando: filas neutras con loseta resplandeciente por rareza y precio amarillo; detalle profesional (botón azul); título «Contrabando» en la pantalla; Inventario/Ropa con el mismo patrón.
 - [ ] **Step 4:** Perfil/Config/Calendario/Stats sin escenas (fondo plano `background`, paneles `surface`): conserva marcas ✓/✕ del Calendario y toda la semántica.
 - [ ] **Step 5:** Retira usos de `PixelBackground`; si queda sin llamantes, borra el componente y sus previews. Suite verde (136 tests) + lectura de capturas (tema único): sin escenas en ninguna pantalla, resplandor solo en losetas, precio amarillo legible.
-- [ ] **Step 6: Informe** (sin commit).
+- [x] **Step 6: Informe** (sin commit). **Hecha**: barra pegada icono+etiqueta con «Contrabando», Inicio con cabecera y lista scrolleable, Tienda neutra con resplandor solo en loseta y precio amarillo, Contrabando renombrado, paneles neutros en el resto; escenas/`PixelBackground` y drawables Material viejos retirados (136 tests).
 
 ### Task 3: Verificación paralela y cierre
 

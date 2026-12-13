@@ -31,9 +31,9 @@ import com.dblife.app.R
  * [SurfaceElevated], [Border], [TextPrimary], [TextSecondary], [TextMuted],
  * [Accent], [AccentText], [PriceGold], [Danger] y [Success]; los de rareza
  * se conservan con sus hex del spec anterior y solo tiñen la loseta del
- * icono de tienda (borde + resplandor) y su etiqueta. El resto de familias
- * (escenas, juego, tienda anterior) se conservan hasta la Task 2 de esa
- * misma implementación, que retira las escenas y migra las pantallas.
+ * icono de tienda (borde + resplandor) y su etiqueta. Las familias de
+ * color de los dibujos propios que quedan (iconos de misión/tienda en
+ * canvas) se conservan tal cual.
  */
 object PixelColors {
     val SkyTop = Color(0xFF7EC8E3)
@@ -66,10 +66,6 @@ object PixelColors {
     val HeartRed = Color(0xFFE63946)
     val HeartDark = Color(0xFFB91E2E)
     val HeartEmpty = Color(0xFFD8C7C0)
-    // Corazón vacío en claro (M1): familia cálida oscurecida #9A8B7A.
-    // PixelWidgets aún lo lee en su rama clara hasta la Task 2 (con el
-    // tema único esa rama ya no aparece en la app); no borrar todavía.
-    val HeartEmptyLight = Color(0xFF9A8B7A)
     val CoinGold = Color(0xFFFFC93C)
     val CoinLight = Color(0xFFFFEC8B)
     val CoinDark = Color(0xFFB8860B)
@@ -108,27 +104,16 @@ object PixelColors {
     // usando como gris apagado.
     val TextMuted = Color(0xFF8E8E96)
 
-    // Tienda por rarezas (spec §9, tabla literal del usuario): color de
-    // borde/resplandor y de chip de cada rareza, el degradado casi negro
-    // azulado de la carta oscura de la iteración anterior (se retira en la
-    // Task 2 de la UI profesional, que deja las tarjetas neutras) y la
-    // tinta oscura de los chips (≥4.5:1 sobre los cinco colores; verifica
-    // ThemeContrastTest).
+    // Tienda por rarezas (spec §9, tabla literal del usuario): color del
+    // borde + resplandor de la loseta del icono y de la etiqueta de cada
+    // rareza en la UI profesional, y la tinta oscura de los chips
+    // (≥4.5:1 sobre los cinco colores; verifica ThemeContrastTest).
     val RarityBasico = Color(0xFFC9CBD6)
     val RarityComun = Color(0xFF22C55E)
     val RarityRara = Color(0xFF3B82F6)
     val RarityEpica = Color(0xFFA855F7)
     val RarityLegendaria = Color(0xFFF97316)
     val RarityChipInk = Color(0xFF14100A)
-    val ShopCardTop = Color(0xFF12121C)
-    val ShopCardBottom = Color(0xFF1B1B2A)
-
-    // Deshabilitado de los botones sobre la carta oscura (DarkCardActionButton
-    // de MarketScreen, hasta la Task 2): tintes claros translúcidos para
-    // que la píldora y su texto se sigan viendo (blanco al 0.16 de
-    // contenedor y al 0.70 de contenido).
-    val ShopCardDisabledContainer = CardWhite.copy(alpha = 0.16f)
-    val ShopCardDisabledContent = CardWhite.copy(alpha = 0.70f)
 
     // ── Esquema único oscuro profesional (spec UI profesional §2) ──
     // Tokens canónicos para código nuevo (Task 2 en adelante). Los pares
@@ -153,39 +138,9 @@ object PixelColors {
     // completadas): token semántico propio, no alias de rareza.
     val Success = Color(0xFF22C55E)
 
-    // Alias de compatibilidad con los nombres del tema dual anterior.
-    // Solo se conservan los que las pantallas/componentes actuales aún
-    // leen fuera de PixelTheme (la Task 2 los migra a los canónicos y
-    // los retira): BgDark (PixelBackground), CardDark y CardDarkElevated
-    // (PixelKit, MarketScreen), TextDarkSecondary y ErrorDark
-    // (MarketScreen). Los demás nombres oscuros solo los usaba este
-    // archivo (grep en app/src) y se han retirado con el esquema dual.
-    val BgDark = Background
-    val CardDark = Surface
-    val CardDarkElevated = SurfaceElevated
-    val TextDarkSecondary = TextSecondary
-    val ErrorDark = Danger
-
-    // Tokens claros aún leídos fuera de este archivo hasta la Task 2
-    // (grep confirma usos en LifeDigitalShell/PixelKit/PixelWidgets, que
-    // todavía ramifican con isSystemInDarkTheme): NO borrar todavía.
-    // El resto de tokens claros (BgLight, BorderLight, TextLightPrimary,
-    // TextLightSecondary, ErrorLight, los contenedores *Light de M3) solo
-    // los usaban este archivo y ThemeContrastTest, ya reescrito: se han
-    // retirado con el esquema claro.
-    val GoldTextLight = Color(0xFF8F6200)
-    val GreenLight = Color(0xFF2E7D46)
-
-    // Botón verde de acción (PixelKit hasta la Task 2): relleno #57D977
-    // con texto oscuro #06130B. En la rama clara heredada se usa
-    // GreenLight con blanco (ver arriba).
-    val GreenActionDark = Color(0xFF57D977)
-    val GreenActionDarkText = Color(0xFF06130B)
-
-    // Cristal «Aldea viva» (LifeDigitalShell/PixelKit hasta la Task 2):
-    // superficie del tema con alpha, para componer sobre la escena.
-    val GlassDark = Surface.copy(alpha = 0.92f)
-    val GlassLight = CardWhite.copy(alpha = 0.94f)
+    // Fondo de la barra inferior pegada (spec §3: #0E0E10, un tono entre
+    // Background y Surface para separarla del fondo con el borde fino).
+    val BarBackground = Color(0xFF0E0E10)
 
     // Contenedor de error del esquema único (rol M3 errorContainer):
     // rojo oscuro apagado con texto claro encima, solo interno al tema.
@@ -244,10 +199,6 @@ object PixelSpacing {
 
     /** Altura total fija de la barra inferior (64 dp, sin saltos entre pestañas). */
     val BottomBarHeight = 64.dp
-
-    /** Contenedor del icono de la barra inferior: misma medida en los 4 destinos. */
-    val BottomIconWidth = 58.dp
-    val BottomIconHeight = 36.dp
 }
 
 /**
@@ -392,8 +343,8 @@ private val ProfessionalColorScheme = darkColorScheme(
 
 @Composable
 fun PixelTheme(content: @Composable () -> Unit) {
-    // Tema único oscuro profesional: nunca se consulta el tema del sistema
-    // (sin isSystemInDarkTheme); la barra de estado lleva siempre iconos
+    // Tema único oscuro profesional: nunca se consulta el tema del sistema;
+    // la barra de estado lleva siempre iconos
     // claros sobre el fondo oscuro.
     val view = LocalView.current
     val activity = LocalContext.current as? Activity

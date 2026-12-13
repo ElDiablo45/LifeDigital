@@ -6,9 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,24 +30,21 @@ import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 
 /**
- * Kit visual del rediseño oscuro/claro (Task 2): componentes y tokens de
+ * Kit visual profesional (tema único oscuro): componentes y tokens de
  * lectura para que ninguna pantalla invente su estilo. Todo el color sale
- * de `MaterialTheme.colorScheme` (tema dual de `PixelTheme`) o de
+ * de `MaterialTheme.colorScheme` (esquema único de `PixelTheme`) o de
  * `PixelColors`; cero hex en las pantallas.
  *
- * - Botón primario violeta: `primary` sólido (el degradado a `secondary`
- *   bajaría el contraste del texto blanco en oscuro: #A78BFA no llega a
- *   4.5:1), texto `onPrimary`, radio 16 dp, altura 48 dp, ripple de Material
- *   y escala de presión 0.97 con `graphicsLayer` (no desplaza el layout).
- * - Botón de acción verde: en oscuro relleno #57D977 (`GreenActionDark`)
- *   con texto #06130B; en claro `GreenLight` con blanco.
- * - Botón dorado: acento de recompensa/equipamiento, texto tinta sólido en
- *   ambos temas (sobre el dorado, el texto claro no llegaría a 4.5:1).
- * - Botón tonal: superficie por tema con borde `outline`.
+ * - Botón primario azul: `primary` (#2563EB) sólido con texto `onPrimary`,
+ *   radio 16 dp, altura 48 dp, ripple de Material y escala de presión 0.97
+ *   con `graphicsLayer` (no desplaza el layout).
+ * - Botón de acción: el mismo azul de acento (Comprar/Completar/Equipar).
+ * - Botón dorado y botón tonal: neutros (`surfaceElevated` con borde fino
+ *   `outline` y texto primario) para acciones secundarias.
  * - Deshabilitado real en los cuatro: `enabled=false` de Material (semántica
  *   `disabled`, sin acción) con contenedor/texto deshabilitados del esquema.
- * - Tarjetas: fondo `card` por tema, borde 1 dp `outline`, radio 20 dp y
- *   sombra solo en claro (en oscuro manda el borde).
+ * - Tarjetas: fondo `surface`, borde 1 dp `outline`, radio 16 dp, sin sombra
+ *   (en el tema oscuro manda el borde fino).
  */
 
 /** Fondo de pantalla del tema en curso. */
@@ -63,17 +59,15 @@ fun pixelSurfaceColor(): Color = MaterialTheme.colorScheme.surface
 @Composable
 fun pixelSurfaceVariantColor(): Color = MaterialTheme.colorScheme.surfaceVariant
 
-/** Fondo de tarjeta por tema: CardDark en oscuro, blanco en claro. */
+/** Fondo de panel/tarjeta del tema único (`surface`, #141416). */
 @Composable
-fun pixelCardColor(): Color =
-    if (isSystemInDarkTheme()) PixelColors.CardDark else PixelColors.CardWhite
+fun pixelCardColor(): Color = MaterialTheme.colorScheme.surface
 
-/** Fondo elevado por tema (diálogos, avisos): CardDarkElevated / blanco. */
+/** Fondo elevado (diálogos, avisos, losetas): `surfaceElevated` (#1B1B1E). */
 @Composable
-fun pixelCardElevatedColor(): Color =
-    if (isSystemInDarkTheme()) PixelColors.CardDarkElevated else PixelColors.CardWhite
+fun pixelCardElevatedColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh
 
-/** Borde fino de tarjeta por tema (≥3:1 verificado en ThemeContrastTest). */
+/** Borde fino de panel del mockup aprobado (1 dp, token `outline`). */
 @Composable
 fun pixelBorderColor(): Color = MaterialTheme.colorScheme.outline
 
@@ -81,26 +75,21 @@ fun pixelBorderColor(): Color = MaterialTheme.colorScheme.outline
 @Composable
 fun pixelSubtleBorder(): BorderStroke = BorderStroke(1.dp, pixelBorderColor())
 
-/** Sombra de tarjeta: suave solo en claro; en oscuro, elevación por tono. */
+/** Sin sombra de tarjeta en el tema oscuro profesional: manda el borde. */
 @Composable
-fun pixelCardElevation(): Dp = if (isSystemInDarkTheme()) 0.dp else 2.dp
+fun pixelCardElevation(): Dp = 0.dp
 
-/** Texto principal por tema. */
+/** Texto principal del tema. */
 @Composable
 fun pixelPrimaryText(): Color = MaterialTheme.colorScheme.onSurface
 
-/** Texto secundario por tema (≥4.5:1 sobre tarjeta en ambos temas). */
+/** Texto secundario del tema (≥4.5:1 sobre tarjeta, ThemeContrastTest). */
 @Composable
 fun pixelSecondaryText(): Color = MaterialTheme.colorScheme.onSurfaceVariant
 
-/** Texto de acento (títulos de sección): secondary en oscuro, primary en claro. */
+/** Texto de acento (títulos de sección, indicadores): `#60A5FA`. */
 @Composable
-fun pixelAccentText(): Color =
-    if (isSystemInDarkTheme()) {
-        MaterialTheme.colorScheme.secondary
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
+fun pixelAccentText(): Color = MaterialTheme.colorScheme.secondary
 
 /** Color primario (marca) del tema en curso. */
 @Composable
@@ -114,44 +103,30 @@ fun pixelErrorText(): Color = MaterialTheme.colorScheme.error
 @Composable
 fun pixelOnErrorColor(): Color = MaterialTheme.colorScheme.onError
 
-/** Relleno del botón verde de acción según tema. */
+/** Relleno del botón de acción principal: azul de acento (#2563EB). */
 @Composable
-fun pixelGreenActionColor(): Color =
-    if (isSystemInDarkTheme()) PixelColors.GreenActionDark else PixelColors.GreenLight
+fun pixelActionColor(): Color = MaterialTheme.colorScheme.primary
 
-/** Texto sobre el verde de acción según tema (oscuro sobre #57D977). */
+/** Texto sobre el azul de acción (blanco sobre `primary`). */
 @Composable
-fun pixelOnGreenActionColor(): Color =
-    if (isSystemInDarkTheme()) PixelColors.GreenActionDarkText else PixelColors.CardWhite
+fun pixelOnActionColor(): Color = MaterialTheme.colorScheme.onPrimary
 
-/** Verde como texto sobre tarjeta/fondo según tema. */
+/** Verde semántico como texto/borde (completadas, «Nuevo», info). */
 @Composable
-fun pixelGreenText(): Color =
-    if (isSystemInDarkTheme()) PixelColors.GreenActionDark else PixelColors.GreenLight
+fun pixelGreenText(): Color = PixelColors.Success
 
-/** Dorado como texto sobre tarjeta/fondo según tema. */
+/** Amarillo de precio con moneda en tienda (`PriceGold`, solo precios). */
 @Composable
-fun pixelGoldText(): Color =
-    if (isSystemInDarkTheme()) PixelColors.ShopGold else PixelColors.GoldTextLight
+fun pixelGoldText(): Color = PixelColors.PriceGold
 
 /** Contenedor deshabilitado del esquema (chips y campos inactivos). */
 @Composable
 fun pixelDisabledContainer(): Color =
     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
 
-/**
- * Cristal «Aldea viva» (Task 2): superficie del tema con alpha sobre la
- * escena (`GlassDark` 0.92 en oscuro / `GlassLight` 0.94 en claro). El texto
- * que va encima es siempre `onSurface` (ThemeContrastTest verifica ≥4.5:1
- * del cristal compuesto sobre el color de escena más desfavorable).
- */
-@Composable
-fun pixelGlassColor(): Color =
-    if (isSystemInDarkTheme()) PixelColors.GlassDark else PixelColors.GlassLight
-
 private enum class PixelButtonKind { PRIMARY, ACTION, GOLD, TONAL }
 
-/** Botón principal violeta del kit (radio 16 dp, altura 48 dp, presión 0.97). */
+/** Botón principal azul del kit (radio 16 dp, altura 48 dp, presión 0.97). */
 @Composable
 fun PixelPrimaryButton(
     text: String,
@@ -164,7 +139,7 @@ fun PixelPrimaryButton(
     PixelKitButton(PixelButtonKind.PRIMARY, text, onClick, modifier, enabled, maxLines, fontSize)
 }
 
-/** Botón verde de acción del kit (+1, Completar, Comprar). */
+/** Botón azul de acción del kit (+1, Completar, Comprar). */
 @Composable
 fun PixelActionButton(
     text: String,
@@ -177,7 +152,7 @@ fun PixelActionButton(
     PixelKitButton(PixelButtonKind.ACTION, text, onClick, modifier, enabled, maxLines, fontSize)
 }
 
-/** Botón dorado del kit (recompensas, equipar, anular con escudo). */
+/** Botón neutro elevado del kit (acciones secundarias: anular con escudo, equipar en listas). */
 @Composable
 fun PixelGoldButton(
     text: String,
@@ -204,40 +179,6 @@ fun PixelTonalButton(
 }
 
 /**
- * Botón de cristal del kit (Task 4 de Aldea viva): contenedor
- * [pixelGlassColor] con borde fino `outline` y texto `onSurface`, para
- * flotar sobre la escena o sobre el borde de la lámina de Inicio. Misma
- * presión 0.97, radio 16 dp y altura 48 dp que el resto; el relleno
- * horizontal es menor (6 dp) porque comparte fila a tercios con etiquetas
- * largas («Configuración», «Estadísticas»).
- */
-@Composable
-fun PixelGlassButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    maxLines: Int = 1,
-    fontSize: TextUnit = 15.sp,
-) {
-    val scheme = MaterialTheme.colorScheme
-    PixelKitButtonImpl(
-        text = text,
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        containerColor = pixelGlassColor(),
-        contentColor = scheme.onSurface,
-        border = pixelSubtleBorder(),
-        maxLines = maxLines,
-        fontSize = fontSize,
-        disabledContainerColor = scheme.onSurface.copy(alpha = 0.12f),
-        disabledContentColor = scheme.onSurface.copy(alpha = 0.38f),
-        contentHorizontalPadding = 6.dp,
-    )
-}
-
-/**
  * Botón del kit con colores explícitos (puente para envoltorios previos como
  * `ConfigActionButton`, que reciben el contenedor ya decidido por el llamante
  * con tokens del tema). Misma presión 0.97, radio y altura que el resto.
@@ -252,9 +193,8 @@ fun PixelColoredButton(
     contentColor: Color,
     maxLines: Int = 1,
     fontSize: TextUnit = 15.sp,
-    // Tienda por rarezas: sobre la carta oscura, los deshabilitados del
-    // esquema (tinta del tema al 12%/38%) quedan invisibles en claro; el
-    // llamante puede pasar tintes claros para superficies oscuras.
+    // El llamante puede fijar los tintes deshabilitados si su superficie
+    // lo requiere; por defecto mandan los del esquema.
     disabledContainerColor: Color? = null,
     disabledContentColor: Color? = null,
 ) {
@@ -289,14 +229,14 @@ private fun PixelKitButton(
     val scheme = MaterialTheme.colorScheme
     val containerColor = when (kind) {
         PixelButtonKind.PRIMARY -> scheme.primary
-        PixelButtonKind.ACTION -> pixelGreenActionColor()
-        PixelButtonKind.GOLD -> PixelColors.GoldAction
-        PixelButtonKind.TONAL -> pixelSurfaceVariantColor()
+        PixelButtonKind.ACTION -> scheme.primary
+        PixelButtonKind.GOLD -> scheme.surfaceContainerHigh
+        PixelButtonKind.TONAL -> scheme.surfaceContainerHigh
     }
     val contentColor = when (kind) {
         PixelButtonKind.PRIMARY -> scheme.onPrimary
-        PixelButtonKind.ACTION -> pixelOnGreenActionColor()
-        PixelButtonKind.GOLD -> PixelColors.Ink
+        PixelButtonKind.ACTION -> scheme.onPrimary
+        PixelButtonKind.GOLD -> scheme.onSurface
         PixelButtonKind.TONAL -> scheme.onSurface
     }
     PixelKitButtonImpl(
@@ -306,7 +246,7 @@ private fun PixelKitButton(
         enabled = enabled,
         containerColor = containerColor,
         contentColor = contentColor,
-        border = if (kind == PixelButtonKind.TONAL) pixelSubtleBorder() else null,
+        border = if (kind == PixelButtonKind.PRIMARY || kind == PixelButtonKind.ACTION) null else pixelSubtleBorder(),
         maxLines = maxLines,
         fontSize = fontSize,
         disabledContainerColor = scheme.onSurface.copy(alpha = 0.12f),
@@ -353,7 +293,7 @@ private fun PixelKitButtonImpl(
         interactionSource = interactionSource,
         contentPadding = PaddingValues(horizontal = contentHorizontalPadding, vertical = 8.dp),
         modifier = modifier
-            .height(PixelSpacing.ButtonHeight)
+            .heightIn(min = PixelSpacing.ButtonHeight)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

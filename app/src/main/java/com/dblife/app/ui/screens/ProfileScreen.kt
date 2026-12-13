@@ -1,6 +1,8 @@
 package com.dblife.app.ui.screens
 
+import com.dblife.app.ui.components.pixelCardColor
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,20 +41,18 @@ import com.dblife.app.domain.CosmeticState
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.ShopCatalog
-import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelHudCoinIcon
 import com.dblife.app.ui.components.PixelProgressBar
-import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.PixelShopIcon
 import com.dblife.app.ui.components.PixelStreakSegment
 import com.dblife.app.ui.components.pixelCardElevation
-import com.dblife.app.ui.components.pixelGlassColor
 import com.dblife.app.ui.components.pixelPrimaryText
 import com.dblife.app.ui.components.pixelSecondaryText
 import com.dblife.app.ui.components.pixelScreenColor
 import com.dblife.app.ui.components.pixelSubtleBorder
 import com.dblife.app.ui.components.pixelSurfaceVariantColor
+import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 
 /**
@@ -62,7 +62,7 @@ import com.dblife.app.ui.theme.PixelSpacing
  * accesorio actuales por icono+nombre, y tres botones de cristal a
  * Estadísticas, Calendario y Configuración reutilizando los destinos ya
  * existentes del shell (que ocultan la barra al abrirse, como desde Inicio).
- * Fondo PLAZA con velo 0.5 como Estadísticas; paneles de cristal.
+ * Fondo plano profesional y paneles neutros `surface`.
  *
  * Los datos se leen de los flows existentes del repositorio (`player`,
  * `cosmetics`), igual que las demás pantallas. La curva de XP es la de
@@ -90,11 +90,6 @@ fun ProfileScreen(
             .fillMaxSize()
             .background(pixelScreenColor()),
     ) {
-        PixelBackground(
-            scene = PixelScene.PLAZA,
-            veilAlpha = 0.5f,
-            modifier = Modifier.fillMaxSize(),
-        )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -138,17 +133,17 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
                 ) {
                     ProfileAccessButton(
-                        iconRes = R.drawable.ic_stats,
+                        iconRes = R.drawable.ic_lucide_chart_column,
                         text = "Estadísticas",
                         onClick = onOpenStats,
                     )
                     ProfileAccessButton(
-                        iconRes = R.drawable.ic_calendar,
+                        iconRes = R.drawable.ic_lucide_calendar,
                         text = "Calendario",
                         onClick = onOpenCalendar,
                     )
                     ProfileAccessButton(
-                        iconRes = R.drawable.ic_settings,
+                        iconRes = R.drawable.ic_lucide_settings,
                         text = "Configuración",
                         onClick = onOpenConfig,
                     )
@@ -163,9 +158,9 @@ fun ProfileScreen(
 private fun PlayerCard(player: Player) {
     val (xpInLevel, xpNeeded) = xpProgressInLevel(player)
     Surface(
-        color = pixelGlassColor(),
+        color = pixelCardColor(),
         border = pixelSubtleBorder(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -252,9 +247,9 @@ private fun EquippedCard(cosmetics: CosmeticState) {
     }
 
     Surface(
-        color = pixelGlassColor(),
+        color = pixelCardColor(),
         border = pixelSubtleBorder(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         shadowElevation = pixelCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -268,7 +263,7 @@ private fun EquippedCard(cosmetics: CosmeticState) {
             ) {
                 EquippedIconTile {
                     Icon(
-                        painter = painterResource(R.drawable.ic_clothes),
+                        painter = painterResource(R.drawable.ic_lucide_shirt),
                         contentDescription = null,
                         tint = pixelPrimaryText(),
                         modifier = Modifier.size(26.dp),
@@ -323,7 +318,8 @@ private fun EquippedIconTile(content: @Composable () -> Unit) {
             .background(
                 color = pixelSurfaceVariantColor(),
                 shape = RoundedCornerShape(12.dp),
-            ),
+            )
+            .border(1.dp, PixelColors.Border, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -340,13 +336,13 @@ private fun EquippedIconTile(content: @Composable () -> Unit) {
 private fun AccessoryIcon(accessoryKey: String, iconKey: String) {
     when (accessoryKey) {
         CosmeticCatalog.BACKPACK -> Icon(
-            painter = painterResource(R.drawable.ic_backpack),
+            painter = painterResource(R.drawable.ic_lucide_backpack),
             contentDescription = null,
             tint = pixelPrimaryText(),
             modifier = Modifier.size(26.dp),
         )
         ShopCatalog.FLOWER_POT -> Icon(
-            painter = painterResource(R.drawable.ic_seed),
+            painter = painterResource(R.drawable.ic_lucide_sprout),
             contentDescription = null,
             tint = pixelPrimaryText(),
             modifier = Modifier.size(26.dp),
@@ -363,7 +359,7 @@ private fun ProfileAccessButton(iconRes: Int, text: String, onClick: () -> Unit)
         shape = RoundedCornerShape(16.dp),
         border = pixelSubtleBorder(),
         colors = ButtonDefaults.buttonColors(
-            containerColor = pixelGlassColor(),
+            containerColor = pixelCardColor(),
             contentColor = pixelPrimaryText(),
         ),
         contentPadding = PaddingValues(horizontal = PixelSpacing.StepLarge, vertical = 8.dp),
@@ -385,6 +381,13 @@ private fun ProfileAccessButton(iconRes: Int, text: String, onClick: () -> Unit)
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_lucide_chevron_right),
+            contentDescription = null,
+            tint = pixelSecondaryText(),
+            modifier = Modifier.size(20.dp),
         )
     }
 }

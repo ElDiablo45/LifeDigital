@@ -1,7 +1,6 @@
 package com.dblife.app.ui.screens
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dblife.app.R
 import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.HealthKind
@@ -71,11 +73,7 @@ import com.dblife.app.domain.VerifyType
 import com.dblife.app.system.timer.TimerService
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import com.dblife.app.ui.components.PixelBackground
-import com.dblife.app.ui.components.PixelScene
 import com.dblife.app.ui.components.PixelCheckIcon
-import com.dblife.app.ui.components.PixelCoin
-import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelHudCoinIcon
 import com.dblife.app.ui.components.PixelStreakSegment
 import com.dblife.app.ui.components.PixelMissionIcon
@@ -93,8 +91,8 @@ import kotlin.math.sin
 import com.dblife.app.ui.components.pixelScreenColor
 import com.dblife.app.ui.components.pixelBorderColor
 import com.dblife.app.ui.components.pixelCardColor
-import com.dblife.app.ui.components.pixelGreenActionColor
-import com.dblife.app.ui.components.pixelOnGreenActionColor
+import com.dblife.app.ui.components.pixelActionColor
+import com.dblife.app.ui.components.pixelOnActionColor
 import com.dblife.app.ui.components.pixelCardElevatedColor
 import com.dblife.app.ui.components.pixelPrimaryColor
 import com.dblife.app.ui.components.pixelPrimaryText
@@ -104,37 +102,18 @@ import com.dblife.app.ui.components.pixelGoldText
 import com.dblife.app.ui.components.pixelErrorText
 import com.dblife.app.ui.components.pixelSubtleBorder
 import com.dblife.app.ui.components.pixelCardElevation
-import com.dblife.app.ui.components.pixelGlassColor
-import com.dblife.app.ui.components.PixelGlassButton
 import com.dblife.app.ui.components.PixelPrimaryButton
 import com.dblife.app.ui.components.PixelActionButton
-import com.dblife.app.ui.components.PixelGoldButton
 import com.dblife.app.ui.components.PixelTonalButton
 
 /**
- * Alto de la lámina de Inicio como fracción del alto útil de la pantalla
- * (Task 4 de Aldea viva): el resto es la franja de escena PLAZA visible
- * sobre la lámina, con el HUD flotando encima. Ajustado contra las
- * capturas Robolectric de 411 dp: con lista de misiones suficiente para
- * leer el primer encargo entero sin dejar la escena reducida a una tira.
- */
-private const val HomeSheetHeightFraction = 0.56f
-
-/**
- * Pantalla de Inicio (Fase 1): escena de pueblo/granja con la cabecera HUD
- * (corazones, monedas, nivel y racha) y las misiones del periodo agrupadas
- * por frecuencia; las monedas siguen volando al contador al cobrar una
- * recompensa. Calendario y Estadísticas se abren desde aquí, junto a
- * Configuración.
- *
- * Composición «Aldea viva» (Task 4): la escena PLAZA ocupa TODA la pantalla
- * (detrás del HUD y de la lámina); el HUD flota en píldoras de cristal sobre
- * la franja superior de la escena y una lámina anclada al borde inferior
- * (radio superior 28 dp, cristal) sube sobre la escena con los accesos a
- * caballo de su borde superior, la cabecera «Tus misiones» y la lista
- * scrolleable existente. El [androidx.compose.material3.Scaffold] del shell
- * ya reserva la barra inferior flotante: la lámina llega hasta el alto útil
- * y el scroll interno conserva su `ScrollEndPadding` sin duplicar nada.
+ * Pantalla de Inicio (UI profesional): fondo plano `background`, cabecera
+ * compacta con espacio superior que NO scrollea (fila de saldo discreta con
+ * iconos Lucide —corazón con conteo, moneda con cifra y fuego de racha—,
+ * «Nivel N» + barra XP fina azul y accesos neutros a Configuración,
+ * Calendario y Estadísticas) y, debajo, la lista de misiones scrolleable a
+ * todo el alto restante. Las monedas siguen volando al contador al cobrar
+ * una recompensa.
  */
 @Composable
 fun HomeScreen(
@@ -193,26 +172,6 @@ fun HomeScreen(
 
     val scope = rememberCoroutineScope()
     var showNewMission by rememberSaveable { mutableStateOf(false) }
-    // Entrada de la lámina (Aldea viva Task 4): subida suave ≤300 ms UNA sola
-    // vez por sesión de Inicio. `sheetHasEntered` es saveable en el shell de
-    // esta pantalla: sobrevive a recomposiciones y a salir/volver de la
-    // pestaña sin repetir la subida. Con el movimiento reducido apagado
-    // (`LocalPixelBreathing = false`, así van los tests) el estado inicial
-    // ya es el final (1f) y no se anima nada.
-    var sheetHasEntered by rememberSaveable { mutableStateOf(false) }
-    val pixelBreathing = LocalPixelBreathing.current
-    val sheetEntrance = remember {
-        Animatable(if (sheetHasEntered || !pixelBreathing) 1f else 0f)
-    }
-    LaunchedEffect(Unit) {
-        if (!sheetHasEntered && pixelBreathing) {
-            sheetEntrance.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-            )
-        }
-        sheetHasEntered = true
-    }
     var pendingMissionId by remember { mutableStateOf<Long?>(null) }
     var pendingPunishmentId by remember { mutableStateOf<Long?>(null) }
     var pendingResurrection by remember { mutableStateOf(false) }
@@ -451,7 +410,7 @@ fun HomeScreen(
         }
     }
 
-    val sheetShiftPx = with(LocalDensity.current) { 40.dp.toPx() }
+    val (xpInLevel, xpNeeded) = xpProgressInLevel(player)
 
     BoxWithConstraints(
         modifier = modifier
@@ -459,118 +418,164 @@ fun HomeScreen(
             .background(pixelScreenColor())
             .clipToBounds(),
     ) {
-        val sheetHeight = maxHeight * HomeSheetHeightFraction
-        val sceneStripHeight = maxHeight - sheetHeight
-
-        // 1) Escena PLAZA a sangre: fondo de toda la pantalla, detrás del
-        // HUD (franja superior) y de la lámina (parte baja).
-        PixelBackground(
-            scene = PixelScene.PLAZA,
-            modifier = Modifier.fillMaxSize(),
-        )
-
-        // 2) HUD flotante sobre la franja de escena (píldoras de cristal,
-        // mismas semánticas y cotas anti-desborde B1; el vuelo de monedas
-        // conserva su geometría dentro de esta franja).
-        HomeScene(
-            player = player,
-            celebrateKey = celebrateKey,
-            rewardCoins = rewardCoins,
-            rewardKey = rewardKey,
-            onRewardAnimationFinished = { rewardCoins = null },
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .fillMaxWidth()
-                .height(sceneStripHeight),
-        )
-
-        // 3) Lámina anclada al borde inferior: radio solo arriba (28 dp),
-        // esquinas inferiores rectas contra el borde útil (el Scaffold ya
-        // reservó la barra flotante), fondo de cristal y borde fino
-        // `outline`. La entrada única desplaza el conjunto (lámina +
-        // accesos) con `graphicsLayer`; al subir, el borde inferior sale
-        // del recorte inferior en vez de solapar la barra.
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(sheetHeight)
-                .graphicsLayer {
-                    translationY = (1f - sheetEntrance.value) * sheetShiftPx
-                    alpha = sheetEntrance.value
-                },
-        ) {
-            // Fondo de cristal de la lámina como capa vacía dibujada
-            // primero: la fila de accesos y la columna de contenido son
-            // HERMANAS del Surface (no hijas), así el Surface no recorta
-            // la mitad de los accesos que sobresale sobre el borde (su
-            // contenido sí se recorta a la forma) y la columna
-            // transparente no los tapa. El orden de composición fija el
-            // orden de foco: accesos → cabecera → lista.
-            Surface(
-                color = pixelGlassColor(),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                border = pixelSubtleBorder(),
-                shadowElevation = pixelCardElevation(),
-                modifier = Modifier.fillMaxSize(),
-            ) {}
-            // Accesos a caballo del borde superior (Configuración se
-            // abre desde Inicio, sin 4ª pestaña, y está siempre
-            // visible; Calendario y Estadísticas siguen el mismo
-            // patrón desde la Fase 5). Se compone ANTES que el
-            // contenido de la lámina para que el orden de foco siga
-            // al visual (arriba→abajo); no lo tapa la lámina porque
-            // su mitad inferior (24 dp) cae en la zona transparente
-            // sobre el `padding(top = 36.dp)` de la columna de
-            // contenido, que empieza 12 dp por debajo de la fila.
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = PixelSpacing.ScreenMargin)
-                    .offset(y = (-24).dp),
-                horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
-            ) {
-                PixelGlassButton(
-                    text = "Configuración",
-                    onClick = onOpenConfig,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(PixelSpacing.ButtonHeight),
-                    maxLines = 2,
-                    fontSize = 14.sp,
-                )
-                PixelGlassButton(
-                    text = "Calendario",
-                    onClick = onOpenCalendar,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(PixelSpacing.ButtonHeight),
-                    maxLines = 2,
-                    fontSize = 14.sp,
-                )
-                PixelGlassButton(
-                    text = "Estadísticas",
-                    onClick = onOpenStatistics,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(PixelSpacing.ButtonHeight),
-                    maxLines = 2,
-                    fontSize = 14.sp,
-                )
-            }
-
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Cabecera compacta con espacio superior (no scrollea): saldo
+            // discreto, Nivel + XP fina y accesos neutros. Debajo, la lista
+            // de misiones ocupa todo el alto restante y scrollea.
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 36.dp),
-            ) {
-                Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
                         start = PixelSpacing.ScreenMargin,
                         end = PixelSpacing.ScreenMargin,
+                        top = PixelSpacing.StepLarge,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+            ) {
+                // Fila de saldo discreta: corazón Lucide (relleno con vidas,
+                // contorno a 0) con conteo, moneda Lucide con cifra y fuego
+                // de racha con su semántica completa «Racha: N días…». Cada
+                // segmento conserva su descripción accesible («Vidas: X de
+                // 5», «Monedas: N») y acota sus textos a una línea.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
+                ) {
+                    Row(
+                        modifier = Modifier.semantics {
+                            contentDescription = "Vidas: ${player.lives} de ${GameConfig.maxLives}"
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (player.lives > 0) {
+                                    R.drawable.ic_lucide_heart_filled
+                                } else {
+                                    R.drawable.ic_lucide_heart
+                                },
+                            ),
+                            contentDescription = null,
+                            tint = if (player.lives > 0) {
+                                PixelColors.Danger
+                            } else {
+                                PixelColors.TextMuted
+                            },
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = player.lives.toString(),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pixelPrimaryText(),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.semantics {
+                            contentDescription = "Monedas: ${player.coins}"
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        PixelHudCoinIcon(modifier = Modifier.size(20.dp))
+                        Text(
+                            text = player.coins.toString(),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pixelPrimaryText(),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    PixelStreakSegment(streakDays = player.streakDays, fontSize = 15.sp)
+                }
+
+                // Nivel acotado (≤120 dp, elipsis; texto completo en la
+                // semántica del contenedor) + XP fina a todo el resto
+                // (mínimo 32 dp): cotas anti-desborde B1 de la cabecera.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = 120.dp)
+                            .height(PixelSpacing.HudChipHeight)
+                            .semantics {
+                                contentDescription = "Nivel ${player.level}"
+                            },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = "Nivel ${player.level}",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pixelPrimaryText(),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(min = 32.dp)
+                            .height(PixelSpacing.HudChipHeight)
+                            .semantics {
+                                contentDescription = "Experiencia: $xpInLevel de $xpNeeded"
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PixelProgressBar(
+                            currentQty = xpInLevel,
+                            targetQty = xpNeeded,
+                            completed = false,
+                        )
+                    }
+                }
+
+                // Accesos neutros icono + texto (mismos destinos que ya
+                // abrían Configuración/Calendario/Estadísticas desde aquí).
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+                ) {
+                    HomeAccessButton(
+                        iconRes = R.drawable.ic_lucide_settings,
+                        text = "Configuración",
+                        onClick = onOpenConfig,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HomeAccessButton(
+                        iconRes = R.drawable.ic_lucide_calendar,
+                        text = "Calendario",
+                        onClick = onOpenCalendar,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HomeAccessButton(
+                        iconRes = R.drawable.ic_lucide_chart_column,
+                        text = "Estadísticas",
+                        onClick = onOpenStatistics,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = PixelSpacing.ScreenMargin,
+                        end = PixelSpacing.ScreenMargin,
+                        top = PixelSpacing.StepMedium,
                         bottom = PixelSpacing.StepSmall,
                     ),
                 verticalAlignment = Alignment.CenterVertically,
@@ -589,169 +594,211 @@ fun HomeScreen(
                 )
             }
 
-                if (errorMessage != null) {
-                    Surface(
-                        color = pixelCardElevatedColor(),
-                        border = BorderStroke(2.dp, pixelErrorText()),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = PixelSpacing.ScreenMargin,
-                                end = PixelSpacing.ScreenMargin,
-                                top = PixelSpacing.StepSmall,
-                                bottom = PixelSpacing.StepSmall,
-                            ),
-                    ) {
-                        Text(
-                            text = errorMessage.orEmpty(),
-                            fontSize = 14.sp,
-                            color = pixelErrorText(),
-                            modifier = Modifier.padding(10.dp),
-                        )
-                    }
-                }
-
-                if (infoMessage != null) {
-                    Surface(
-                        color = pixelCardElevatedColor(),
-                        border = BorderStroke(2.dp, pixelGreenText()),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = PixelSpacing.ScreenMargin,
-                                end = PixelSpacing.ScreenMargin,
-                                top = PixelSpacing.StepSmall,
-                                bottom = PixelSpacing.StepSmall,
-                            ),
-                    ) {
-                        Text(
-                            text = infoMessage.orEmpty(),
-                            fontSize = 14.sp,
-                            color = pixelGreenText(),
-                            modifier = Modifier.padding(10.dp),
-                        )
-                    }
-                }
-
-                if (missions.isEmpty() && punishments.isEmpty() && player.lives > 0) {
-                    EmptyMissions(
-                        onCreateMission = { showNewMission = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    )
-                } else {
-                    val grouped = missions.groupBy { it.mission.frequency }
-                    val orderedFrequencies = listOf(
-                        MissionFrequency.DAILY,
-                        MissionFrequency.WEEKLY,
-                        MissionFrequency.MONTHLY,
-                    )
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentPadding = PaddingValues(
+            if (errorMessage != null) {
+                Surface(
+                    color = pixelCardElevatedColor(),
+                    border = BorderStroke(1.dp, pixelErrorText()),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
                             start = PixelSpacing.ScreenMargin,
                             end = PixelSpacing.ScreenMargin,
-                            top = PixelSpacing.StepMedium,
-                            bottom = PixelSpacing.ScrollEndPadding,
+                            bottom = PixelSpacing.StepSmall,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
-                    ) {
-                        // Resurrección: solo con 0 vidas (los mercados están cerrados).
-                        if (player.lives == 0) {
-                            item(key = "resurrection") {
-                                ResurrectionCard(
-                                    resurrection = resurrection,
-                                    busy = pendingResurrection,
-                                    onAddOne = { addResurrection(1) },
-                                    onComplete = {
-                                        // Mínimo 1: si el objetivo ya se alcanzó al bajarlo
-                                        // en Configuración, este toque llama al repositorio
-                                        // y resucita (corrección B1), no se queda sin salida.
-                                        val remaining = (resurrection.targetQty - resurrection.currentQty)
-                                            .coerceAtLeast(1)
-                                        addResurrection(remaining)
-                                    },
-                                )
-                            }
-                        }
+                ) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        fontSize = 14.sp,
+                        color = pixelErrorText(),
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
 
-                        // Castigos pendientes generados por periodos fallidos.
-                        if (punishments.isNotEmpty()) {
-                            item(key = "punishments-header") {
-                                SectionHeader(label = "Castigos pendientes")
+            if (infoMessage != null) {
+                Surface(
+                    color = pixelCardElevatedColor(),
+                    border = BorderStroke(1.dp, pixelGreenText()),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = PixelSpacing.ScreenMargin,
+                            end = PixelSpacing.ScreenMargin,
+                            bottom = PixelSpacing.StepSmall,
+                        ),
+                ) {
+                    Text(
+                        text = infoMessage.orEmpty(),
+                        fontSize = 14.sp,
+                        color = pixelGreenText(),
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
+
+            if (missions.isEmpty() && punishments.isEmpty() && player.lives > 0) {
+                EmptyMissions(
+                    onCreateMission = { showNewMission = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                )
+            } else {
+                val grouped = missions.groupBy { it.mission.frequency }
+                val orderedFrequencies = listOf(
+                    MissionFrequency.DAILY,
+                    MissionFrequency.WEEKLY,
+                    MissionFrequency.MONTHLY,
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(
+                        start = PixelSpacing.ScreenMargin,
+                        end = PixelSpacing.ScreenMargin,
+                        top = PixelSpacing.StepMedium,
+                        bottom = PixelSpacing.ScrollEndPadding,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
+                ) {
+                    // Resurrección: solo con 0 vidas (los mercados están cerrados).
+                    if (player.lives == 0) {
+                        item(key = "resurrection") {
+                            ResurrectionCard(
+                                resurrection = resurrection,
+                                busy = pendingResurrection,
+                                onAddOne = { addResurrection(1) },
+                                onComplete = {
+                                    // Mínimo 1: si el objetivo ya se alcanzó al bajarlo
+                                    // en Configuración, este toque llama al repositorio
+                                    // y resucita (corrección B1), no se queda sin salida.
+                                    val remaining = (resurrection.targetQty - resurrection.currentQty)
+                                        .coerceAtLeast(1)
+                                    addResurrection(remaining)
+                                },
+                            )
+                        }
+                    }
+
+                    // Castigos pendientes generados por periodos fallidos.
+                    if (punishments.isNotEmpty()) {
+                        item(key = "punishments-header") {
+                            SectionHeader(label = "Castigos pendientes")
+                        }
+                        items(
+                            items = punishments,
+                            key = { "punishment-${it.id}" },
+                        ) { punishment ->
+                            PunishmentCard(
+                                punishment = punishment,
+                                showShieldButton = shieldQty > 0,
+                                busy = pendingPunishmentId != null,
+                                onComplete = { completePunishment(punishment.id) },
+                                onAnnulWithShield = { annulPunishmentWithShield(punishment.id) },
+                            )
+                        }
+                    }
+
+                    if (missions.isEmpty()) {
+                        item(key = "empty-missions") {
+                            EmptyMissions(
+                                onCreateMission = { showNewMission = true },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    orderedFrequencies.forEach { frequency ->
+                        val sectionMissions = grouped[frequency].orEmpty()
+                        if (sectionMissions.isNotEmpty()) {
+                            item(key = "header-$frequency") {
+                                SectionHeader(label = sectionLabel(frequency))
                             }
                             items(
-                                items = punishments,
-                                key = { "punishment-${it.id}" },
-                            ) { punishment ->
-                                PunishmentCard(
-                                    punishment = punishment,
-                                    showShieldButton = shieldQty > 0,
-                                    busy = pendingPunishmentId != null,
-                                    onComplete = { completePunishment(punishment.id) },
-                                    onAnnulWithShield = { annulPunishmentWithShield(punishment.id) },
+                                items = sectionMissions,
+                                key = { it.mission.id },
+                            ) { progress ->
+                                MissionCard(
+                                    progress = progress,
+                                    busy = pendingMissionId != null ||
+                                        busyTimerMissionId != null || busyHealth,
+                                    runningSession = timerSessions.firstOrNull {
+                                        it.missionId == progress.mission.id &&
+                                            it.status == TimerStatus.RUNNING
+                                    },
+                                    healthSdkAvailable = healthUiState.sdkAvailable,
+                                    healthGranted = healthUiState.isGranted(
+                                        progress.mission.healthKind,
+                                    ),
+                                    onAddOne = { addProgress(progress.mission.id, 1) },
+                                    onComplete = {
+                                        val remaining =
+                                            (progress.mission.targetQty - progress.currentQty)
+                                                .coerceAtLeast(0)
+                                        if (remaining > 0) {
+                                            addProgress(progress.mission.id, remaining)
+                                        }
+                                    },
+                                    onStartTimer = { onStartTimerTapped(progress.mission) },
+                                    onCancelTimer = { session -> cancelTimer(session) },
+                                    onRefreshHealth = { refreshHealthOnTap() },
+                                    onRequestHealthPermission = {
+                                        requestHealthPermissionOnTap(progress.mission.healthKind)
+                                    },
                                 )
-                            }
-                        }
-
-                        if (missions.isEmpty()) {
-                            item(key = "empty-missions") {
-                                EmptyMissions(
-                                    onCreateMission = { showNewMission = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-
-                        orderedFrequencies.forEach { frequency ->
-                            val sectionMissions = grouped[frequency].orEmpty()
-                            if (sectionMissions.isNotEmpty()) {
-                                item(key = "header-$frequency") {
-                                    SectionHeader(label = sectionLabel(frequency))
-                                }
-                                items(
-                                    items = sectionMissions,
-                                    key = { it.mission.id },
-                                ) { progress ->
-                                    MissionCard(
-                                        progress = progress,
-                                        busy = pendingMissionId != null ||
-                                            busyTimerMissionId != null || busyHealth,
-                                        runningSession = timerSessions.firstOrNull {
-                                            it.missionId == progress.mission.id &&
-                                                it.status == TimerStatus.RUNNING
-                                        },
-                                        healthSdkAvailable = healthUiState.sdkAvailable,
-                                        healthGranted = healthUiState.isGranted(
-                                            progress.mission.healthKind,
-                                        ),
-                                        onAddOne = { addProgress(progress.mission.id, 1) },
-                                        onComplete = {
-                                            val remaining =
-                                                (progress.mission.targetQty - progress.currentQty)
-                                                    .coerceAtLeast(0)
-                                            if (remaining > 0) {
-                                                addProgress(progress.mission.id, remaining)
-                                            }
-                                        },
-                                        onStartTimer = { onStartTimerTapped(progress.mission) },
-                                        onCancelTimer = { session -> cancelTimer(session) },
-                                        onRefreshHealth = { refreshHealthOnTap() },
-                                        onRequestHealthPermission = {
-                                            requestHealthPermissionOnTap(progress.mission.healthKind)
-                                        },
-                                    )
-                                }
                             }
                         }
                     }
                 }
             }
+        }
+
+        // Monedas + texto «+N» que vuelan desde el centro de la pantalla
+        // hasta el contador de monedas de la cabecera (celebrateKey/
+        // rewardKey cambian al cobrar). Animación funcional conservada.
+        val flyingCoins = rewardCoins
+        if (flyingCoins != null && flyingCoins > 0) {
+            val progress = remember { Animatable(0f) }
+            LaunchedEffect(rewardKey, celebrateKey) {
+                progress.snapTo(0f)
+                progress.animateTo(1f, animationSpec = tween(durationMillis = 1150))
+                rewardCoins = null
+            }
+            val t = progress.value
+            val startX = maxWidth * 0.50f - 11.dp
+            val startY = maxHeight * 0.55f
+            val endX = maxWidth - 72.dp
+            val endY = PixelSpacing.StepLarge + 2.dp
+            repeat(5) { index ->
+                val localT = (t * 1.35f - index * 0.09f).coerceIn(0f, 1f)
+                val x = startX + (endX - startX) * localT
+                val y = startY + (endY - startY) * localT -
+                    30.dp * sin(localT * PI.toFloat())
+                Icon(
+                    painter = painterResource(R.drawable.ic_lucide_circle_dollar_sign),
+                    contentDescription = null,
+                    tint = PixelColors.PriceGold,
+                    modifier = Modifier
+                        .offset(x = x, y = y)
+                        .size(22.dp)
+                        .graphicsLayer { alpha = 1f - localT * 0.25f },
+                )
+            }
+            Text(
+                text = "+$flyingCoins",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = PixelColors.PriceGold,
+                modifier = Modifier
+                    .offset(
+                        x = startX + 26.dp,
+                        y = startY - 30.dp - 42.dp * t,
+                    )
+                    .graphicsLayer { alpha = 1f - t },
+            )
         }
     }
 
@@ -819,21 +866,40 @@ private fun PunishmentCard(
 ) {
     Surface(
         color = pixelCardColor(),
-        border = BorderStroke(2.dp, pixelErrorText()),
-        shape = RoundedCornerShape(20.dp),
-        shadowElevation = pixelCardElevation(),
+        border = BorderStroke(1.dp, pixelBorderColor()),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = punishment.punishmentName,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = pixelPrimaryText(),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(pixelCardElevatedColor(), RoundedCornerShape(12.dp))
+                        .border(1.dp, pixelBorderColor(), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lucide_hourglass),
+                        contentDescription = null,
+                        tint = PixelColors.TextSecondary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Text(
+                    text = punishment.punishmentName,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pixelPrimaryText(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
             Text(
                 text = "Misión: ${punishment.missionName}",
                 fontSize = 14.sp,
@@ -852,14 +918,15 @@ private fun PunishmentCard(
             )
             if (punishment.reduced) {
                 Surface(
-                    color = PixelColors.GoldAction,
+                    color = pixelCardElevatedColor(),
+                    border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
                 ) {
                     Text(
                         text = "A la mitad",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
+                        color = pixelPrimaryText(),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
@@ -874,7 +941,7 @@ private fun PunishmentCard(
                     enabled = !busy,
                 )
                 if (showShieldButton) {
-                    PixelGoldButton(
+                    PixelTonalButton(
                         text = "Anular con escudo",
                         onClick = onAnnulWithShield,
                         modifier = Modifier
@@ -898,21 +965,40 @@ private fun ResurrectionCard(
 ) {
     Surface(
         color = pixelCardColor(),
-        border = BorderStroke(2.dp, pixelPrimaryColor()),
-        shape = RoundedCornerShape(20.dp),
-        shadowElevation = pixelCardElevation(),
+        border = BorderStroke(1.dp, pixelBorderColor()),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = resurrection.name,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = pixelPrimaryText(),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(pixelCardElevatedColor(), RoundedCornerShape(12.dp))
+                        .border(1.dp, pixelBorderColor(), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lucide_heart_filled),
+                        contentDescription = null,
+                        tint = PixelColors.Danger,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Text(
+                    text = resurrection.name,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pixelPrimaryText(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
             Text(
                 text = "Progreso: ${resurrection.currentQty} de ${resurrection.targetQty}",
                 fontSize = 14.sp,
@@ -951,231 +1037,44 @@ private fun ResurrectionCard(
     }
 }
 
+/**
+ * Acceso neutro de la cabecera: botón elevado con icono Lucide sobre su
+ * etiqueta («Configuración»/«Calendario»/«Estadísticas» caben enteras a
+ * tercios a 411 dp sin elipsis; la semántica del botón es el texto visible).
+ */
 @Composable
-private fun HomeScene(
-    player: Player,
-    celebrateKey: Int,
-    rewardCoins: Int?,
-    rewardKey: Int,
-    onRewardAnimationFinished: () -> Unit,
+private fun HomeAccessButton(
+    iconRes: Int,
+    text: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier = modifier) {
-        val sceneWidth = maxWidth
-        val sceneHeight = maxHeight
-
-        // HUD flotante sobre la franja superior de la escena (el fondo
-        // PLAZA a sangre lo pinta la raíz de HomeScreen detrás de todo).
-        // celebrateKey marca el cobro que dispara el vuelo de monedas de abajo.
-
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        border = pixelSubtleBorder(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = pixelCardElevatedColor(),
+            contentColor = pixelPrimaryText(),
+        ),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+        modifier = modifier.height(60.dp),
+    ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(PixelSpacing.ScreenMargin),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            // Fila 1 del HUD a todo ancho: corazones izquierda y monedas
-            // derecha, ambas píldoras con la misma altura (36 dp) y por tanto
-            // la misma línea base.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    color = pixelGlassColor(),
-                    border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(percent = 50),
-                    shadowElevation = pixelCardElevation(),
-                    modifier = Modifier
-                        .height(PixelSpacing.HudPillHeight)
-                        .semantics {
-                            contentDescription = "Vidas: ${player.lives} de ${GameConfig.maxLives}"
-                        },
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .padding(horizontal = PixelSpacing.StepSmall),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PixelHearts(
-                            lives = player.lives,
-                            maxLives = GameConfig.maxLives,
-                            heartSize = 20.dp,
-                        )
-                    }
-                }
-                CoinCounter(coins = player.coins, streakDays = player.streakDays)
-            }
-            Spacer(modifier = Modifier.height(PixelSpacing.StepSmall))
-            // Fila 2 del HUD a todo ancho: Nivel + barra de XP que ocupa el
-            // resto hasta el margen derecho (sin hueco vacío). La racha ya
-            // no tiene chip de texto aquí: vive en el segmento del fuego de
-            // la píldora de monedas (fila 1), con su semántica completa.
-            // El chip de Nivel va acotado (≤120 dp) con el texto en una línea
-            // y elipsis si no cabe, para que a 320 dp o con la fuente del
-            // sistema ampliada la fila no desborde; el texto completo queda
-            // en la semántica del contenedor. La XP es la única con
-            // weight(1f) y mínimo 32 dp. A 411 dp y fuente ×1.0 ningún texto
-            // llega a su tope y el aspecto se conserva.
-            // El hueco entre elementos es el StepSmall (8 dp) del arreglo.
-            val (xpInLevel, xpNeeded) = xpProgressInLevel(player)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
-            ) {
-                StatChip(text = "Nivel ${player.level}", maxWidth = 120.dp)
-                Surface(
-                    color = pixelGlassColor(),
-                    border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(percent = 50),
-                    shadowElevation = pixelCardElevation(),
-                    modifier = Modifier
-                        .weight(1f)
-                        .widthIn(min = 32.dp)
-                        .height(PixelSpacing.HudChipHeight)
-                        .semantics {
-                            contentDescription = "Experiencia: $xpInLevel de $xpNeeded"
-                        },
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(
-                                horizontal = PixelSpacing.StepSmall,
-                                vertical = PixelSpacing.StepSmall,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PixelProgressBar(
-                            currentQty = xpInLevel,
-                            targetQty = xpNeeded,
-                            completed = false,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Monedas + texto «+N» que vuelan desde el centro de la escena al
-        // contador de monedas (celebrateKey/rewardKey cambian al cobrar).
-        val flyingCoins = rewardCoins
-        if (flyingCoins != null && flyingCoins > 0) {
-            val progress = remember { Animatable(0f) }
-            LaunchedEffect(rewardKey, celebrateKey) {
-                progress.snapTo(0f)
-                progress.animateTo(1f, animationSpec = tween(durationMillis = 1150))
-                onRewardAnimationFinished()
-            }
-            val t = progress.value
-            val startX = sceneWidth * 0.50f - 11.dp
-            val startY = sceneHeight * 0.62f
-            val endX = sceneWidth - 64.dp
-            val endY = PixelSpacing.ScreenMargin + 7.dp
-            repeat(5) { index ->
-                val localT = (t * 1.35f - index * 0.09f).coerceIn(0f, 1f)
-                val x = startX + (endX - startX) * localT
-                val y = startY + (endY - startY) * localT -
-                    30.dp * sin(localT * PI.toFloat())
-                PixelCoin(
-                    modifier = Modifier
-                        .offset(x = x, y = y)
-                        .size(22.dp)
-                        .graphicsLayer { alpha = 1f - localT * 0.25f },
-                )
-            }
-            Text(
-                text = "+$flyingCoins",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = pixelGoldText(),
-                modifier = Modifier
-                    .offset(
-                        x = startX + 26.dp,
-                        y = startY - 30.dp - 42.dp * t,
-                    )
-                    .graphicsLayer { alpha = 1f - t },
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = pixelPrimaryText(),
+                modifier = Modifier.size(20.dp),
             )
-        }
-    }
-}
-
-@Composable
-private fun CoinCounter(coins: Int, streakDays: Int) {
-    // Píldora de monedas con el fuego de la racha dentro (HUD de librería):
-    // moneda `ic_coin` junto a la cifra («Monedas: N» en la semántica del
-    // contenedor) y, a continuación, el segmento de racha `ic_fire` + días
-    // (+ «+X%» si hay bonus) con su semántica completa «Racha: N días».
-    // Acotada a 216 dp con textos en una línea y elipsis: ni el contador ni
-    // la racha empujan la fila fuera a 320 dp / fuente ×1.3.
-    Surface(
-        color = pixelGlassColor(),
-        border = pixelSubtleBorder(),
-        shape = RoundedCornerShape(percent = 50),
-        shadowElevation = pixelCardElevation(),
-        modifier = Modifier
-            .widthIn(max = 216.dp)
-            .height(PixelSpacing.HudPillHeight)
-            .semantics {
-                contentDescription = "Monedas: $coins"
-            },
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(horizontal = PixelSpacing.StepSmall),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                PixelHudCoinIcon(modifier = Modifier.size(19.dp))
-                Text(
-                    text = coins.toString(),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pixelPrimaryText(),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-            PixelStreakSegment(streakDays = streakDays, fontSize = 16.sp)
-        }
-    }
-}
-
-@Composable
-private fun StatChip(text: String, maxWidth: Dp) {
-    Surface(
-        color = pixelGlassColor(),
-        border = pixelSubtleBorder(),
-        shape = RoundedCornerShape(percent = 50),
-        shadowElevation = pixelCardElevation(),
-        // Ancho según contenido pero acotado a [maxWidth]: en pantallas
-        // estrechas o con la fuente ampliada el texto se corta con elipsis
-        // en vez de empujar la fila fuera de pantalla. El texto completo del
-        // chip queda en la descripción del contenedor para accesibilidad.
-        modifier = Modifier
-            .widthIn(max = maxWidth)
-            .height(PixelSpacing.HudChipHeight)
-            .semantics { contentDescription = text },
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center,
-        ) {
             Text(
                 text = text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = pixelPrimaryText(),
+                fontSize = 12.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -1203,18 +1102,6 @@ internal fun xpProgressInLevel(player: Player): Pair<Int, Int> {
     return current to needed
 }
 
-/** Color suave de la loseta del icono de cada misión. */
-private fun missionTileColor(iconKey: String): Color = when (iconKey) {
-    "leaf" -> Color(0xFFE3F4DC)
-    "water" -> Color(0xFFDFF2FF)
-    "book" -> Color(0xFFFFE9E3)
-    "walk" -> Color(0xFFFFF0D9)
-    "heart" -> Color(0xFFFFE3E8)
-    "star", "sun" -> Color(0xFFFFF3C4)
-    "moon" -> Color(0xFFE4E4FF)
-    else -> Color(0xFFFFF3C4)
-}
-
 @Composable
 private fun SectionHeader(label: String) {
     Row(
@@ -1224,15 +1111,15 @@ private fun SectionHeader(label: String) {
     ) {
         Text(
             text = label,
-            fontSize = 18.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = pixelSecondaryText(),
         )
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(4.dp)
-                .background(PixelColors.GoldAction, RoundedCornerShape(percent = 50)),
+                .height(1.dp)
+                .background(pixelBorderColor()),
         )
     }
 }
@@ -1255,15 +1142,9 @@ private fun MissionCard(
     val completed = progress.completed
     val remaining = (mission.targetQty - progress.currentQty).coerceAtLeast(0)
     Surface(
-        // Completada: mismo fondo de tarjeta del tema, borde verde de acción
-        // y check visible en la insignia (el color nunca es el único aviso).
         color = pixelCardColor(),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (completed) pixelGreenActionColor() else pixelBorderColor(),
-        ),
-        shape = RoundedCornerShape(20.dp),
-        shadowElevation = pixelCardElevation(),
+        border = BorderStroke(1.dp, pixelBorderColor()),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -1274,17 +1155,37 @@ private fun MissionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Checkbox cuadrado: vacío con borde secundario y, al
+                // completar, relleno azul de acento con check blanco (el
+                // texto «Completada…»/«Hecha» lo refuerza, nunca solo color).
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
-                        .background(missionTileColor(mission.iconKey), RoundedCornerShape(18.dp))
-                        .padding(8.dp),
+                        .size(28.dp)
+                        .background(
+                            color = if (completed) {
+                                PixelColors.Accent
+                            } else {
+                                Color.Transparent
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                        )
+                        .border(
+                            width = 1.5.dp,
+                            color = if (completed) {
+                                PixelColors.Accent
+                            } else {
+                                PixelColors.TextSecondary
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PixelMissionIcon(
-                        iconKey = mission.iconKey,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    if (completed) {
+                        PixelCheckIcon(
+                            modifier = Modifier.size(16.dp),
+                            color = PixelColors.CardWhite,
+                        )
+                    }
                 }
                 Column(
                     modifier = Modifier.weight(1f),
@@ -1304,7 +1205,7 @@ private fun MissionCard(
                         )
                         if (completed) {
                             Surface(
-                                color = pixelGreenActionColor(),
+                                color = PixelColors.Success,
                                 shape = RoundedCornerShape(percent = 50),
                             ) {
                                 Row(
@@ -1317,13 +1218,13 @@ private fun MissionCard(
                                 ) {
                                     PixelCheckIcon(
                                         modifier = Modifier.size(12.dp),
-                                        color = pixelOnGreenActionColor(),
+                                        color = PixelColors.CardWhite,
                                     )
                                     Text(
                                         text = "Hecha",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = pixelOnGreenActionColor(),
+                                        color = PixelColors.CardWhite,
                                     )
                                 }
                             }
@@ -1340,6 +1241,88 @@ private fun MissionCard(
                         color = pixelSecondaryText(),
                     )
                 }
+
+                // Acción a la derecha según el tipo de verificación (los
+                // mismos botones, textos y estados de habilitación de
+                // siempre, ahora en columna junto al título).
+                when (mission.verifyType) {
+                    VerifyType.MANUAL -> {
+                        Column(
+                            modifier = Modifier.width(104.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            PixelActionButton(
+                                text = "Completar",
+                                onClick = onComplete,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(PixelSpacing.ButtonHeight),
+                                enabled = !busy && !completed,
+                            )
+                            PixelTonalButton(
+                                text = "+1",
+                                onClick = onAddOne,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(PixelSpacing.ButtonHeight),
+                                enabled = !busy && !completed,
+                            )
+                        }
+                    }
+
+                    VerifyType.TIMER -> {
+                        val session = runningSession
+                        if (!completed) {
+                            if (session == null) {
+                                // Sin alto fijo: el kit impone mínimo 48 dp y
+                                // la etiqueta a dos líneas crece sin recortarse.
+                                PixelActionButton(
+                                    text = "Iniciar temporizador (${mission.timerMinutes} min)",
+                                    onClick = onStartTimer,
+                                    modifier = Modifier.width(150.dp),
+                                    enabled = !busy,
+                                    maxLines = 3,
+                                    fontSize = 14.sp,
+                                )
+                            } else {
+                                PixelPrimaryButton(
+                                    text = "Cancelar temporizador",
+                                    onClick = { onCancelTimer(session) },
+                                    modifier = Modifier.width(150.dp),
+                                    enabled = !busy,
+                                    maxLines = 3,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                    }
+
+                    VerifyType.HEALTH_CONNECT -> {
+                        Column(
+                            modifier = Modifier.width(120.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            PixelTonalButton(
+                                text = "Actualizar",
+                                onClick = onRefreshHealth,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(PixelSpacing.ButtonHeight),
+                                enabled = !busy,
+                            )
+                            if (healthSdkAvailable && !healthGranted) {
+                                PixelActionButton(
+                                    text = "Conceder permiso",
+                                    onClick = onRequestHealthPermission,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !busy,
+                                    maxLines = 2,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             PixelProgressBar(
@@ -1355,92 +1338,28 @@ private fun MissionCard(
                     color = pixelGreenText(),
                 )
             }
-            when (mission.verifyType) {
-                VerifyType.MANUAL -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PixelTonalButton(
-                            text = "+1",
-                            onClick = onAddOne,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(PixelSpacing.ButtonHeight),
-                            enabled = !busy && !completed,
-                        )
-                        PixelActionButton(
-                            text = "Completar",
-                            onClick = onComplete,
-                            modifier = Modifier
-                                .weight(1.3f)
-                                .height(PixelSpacing.ButtonHeight),
-                            enabled = !busy && !completed,
-                        )
-                    }
+            if (mission.verifyType == VerifyType.TIMER && !completed) {
+                val session = runningSession
+                if (session != null) {
+                    TimerCountdownText(endsAtEpochMs = session.endsAtEpochMs)
                 }
-
-                VerifyType.TIMER -> {
-                    val session = runningSession
-                    if (!completed) {
-                        if (session == null) {
-                            PixelActionButton(
-                                text = "Iniciar temporizador (${mission.timerMinutes} min)",
-                                onClick = onStartTimer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(PixelSpacing.ButtonHeight),
-                                enabled = !busy,
-                            )
-                        } else {
-                            TimerCountdownText(endsAtEpochMs = session.endsAtEpochMs)
-                            PixelPrimaryButton(
-                                text = "Cancelar temporizador",
-                                onClick = { onCancelTimer(session) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(PixelSpacing.ButtonHeight),
-                                enabled = !busy,
-                            )
-                        }
-                    }
-                }
-
-                VerifyType.HEALTH_CONNECT -> {
+            }
+            if (mission.verifyType == VerifyType.HEALTH_CONNECT) {
+                Text(
+                    text = "Pasos y ejercicio se verifican con Health Connect; " +
+                        "no se pueden marcar a mano.",
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    color = pixelSecondaryText(),
+                )
+                if (!healthSdkAvailable) {
                     Text(
-                        text = "Pasos y ejercicio se verifican con Health Connect; " +
-                            "no se pueden marcar a mano.",
+                        text = "Instala Health Connect desde Play Store " +
+                            "para verificar esta misión",
                         fontSize = 14.sp,
                         lineHeight = 19.sp,
                         color = pixelSecondaryText(),
                     )
-                    if (!healthSdkAvailable) {
-                        Text(
-                            text = "Instala Health Connect desde Play Store " +
-                                "para verificar esta misión",
-                            fontSize = 14.sp,
-                            lineHeight = 19.sp,
-                            color = pixelSecondaryText(),
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PixelTonalButton(
-                            text = "Actualizar",
-                            onClick = onRefreshHealth,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(PixelSpacing.ButtonHeight),
-                            enabled = !busy,
-                        )
-                        if (healthSdkAvailable && !healthGranted) {
-                            PixelGoldButton(
-                                text = "Conceder permiso",
-                                onClick = onRequestHealthPermission,
-                                modifier = Modifier
-                                    .weight(1.3f)
-                                    .height(PixelSpacing.ButtonHeight),
-                                enabled = !busy,
-                                maxLines = 2,
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -1488,10 +1407,19 @@ private fun EmptyMissions(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        PixelMissionIcon(
-            iconKey = "star",
-            modifier = Modifier.size(72.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .background(pixelCardElevatedColor(), RoundedCornerShape(16.dp))
+                .border(1.dp, pixelBorderColor(), RoundedCornerShape(16.dp))
+                .padding(12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            PixelMissionIcon(
+                iconKey = "star",
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "Todavía no tienes misiones",

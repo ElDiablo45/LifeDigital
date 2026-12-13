@@ -46,14 +46,11 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import com.dblife.app.ui.components.PixelBackground
 import com.dblife.app.ui.components.PixelCheckIcon
 import com.dblife.app.ui.components.PixelCrossIcon
-import com.dblife.app.ui.components.PixelScene
-import com.dblife.app.ui.components.pixelGlassColor
 import com.dblife.app.ui.components.pixelSubtleBorder
 import com.dblife.app.ui.components.pixelBorderColor
-import com.dblife.app.ui.components.pixelGreenActionColor
+import com.dblife.app.ui.components.pixelActionColor
 import com.dblife.app.ui.components.pixelScreenColor
 import com.dblife.app.ui.components.pixelSurfaceVariantColor
 import com.dblife.app.ui.components.pixelCardColor
@@ -63,6 +60,7 @@ import com.dblife.app.ui.components.pixelGreenText
 import com.dblife.app.ui.components.pixelErrorText
 import com.dblife.app.ui.components.pixelCardElevation
 import com.dblife.app.ui.components.PixelPrimaryButton
+import com.dblife.app.ui.components.PixelTonalButton
 
 /**
  * Calendario mensual (Fase 5): se abre desde Inicio, junto a Configuración,
@@ -112,18 +110,13 @@ fun CalendarScreen(
         (1..displayedMonth.lengthOfMonth()).map { displayedMonth.atDay(it) }
     val weekRows = monthCells.chunked(7)
 
-    // Escena PLAZA atenuada con velo medio («Aldea viva»): la cabecera y el
-    // aviso van sobre el velo; mes, rejilla y leyenda en un panel de cristal.
+    // Fondo plano profesional: cabecera y aviso sobre el fondo; mes,
+    // rejilla y leyenda en un único panel neutro `surface`.
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(pixelScreenColor()),
     ) {
-        PixelBackground(
-            scene = PixelScene.PLAZA,
-            veilAlpha = 0.5f,
-            modifier = Modifier.fillMaxSize(),
-        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -157,9 +150,9 @@ fun CalendarScreen(
 
         if (errorMessage != null) {
             Surface(
-                color = pixelGlassColor(),
-                border = BorderStroke(2.dp, pixelErrorText()),
-                shape = RoundedCornerShape(20.dp),
+                color = pixelCardColor(),
+                border = BorderStroke(1.dp, pixelErrorText()),
+                shape = RoundedCornerShape(16.dp),
                 shadowElevation = pixelCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -175,9 +168,9 @@ fun CalendarScreen(
 
         // Panel único de cristal: navegación de mes, rejilla y leyenda.
         Surface(
-            color = pixelGlassColor(),
+            color = pixelCardColor(),
             border = pixelSubtleBorder(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(16.dp),
             shadowElevation = pixelCardElevation(),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -191,7 +184,7 @@ fun CalendarScreen(
             horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            PixelPrimaryButton(
+            PixelTonalButton(
                 text = "‹",
                 onClick = { displayedMonth = displayedMonth.minusMonths(1) },
                 modifier = Modifier
@@ -207,7 +200,7 @@ fun CalendarScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
-            PixelPrimaryButton(
+            PixelTonalButton(
                 text = "›",
                 onClick = { displayedMonth = displayedMonth.plusMonths(1) },
                 modifier = Modifier
@@ -357,9 +350,9 @@ fun CalendarScreen(
  */
 @Composable
 private fun calendarDayColor(kind: DayKind): Color = when (kind) {
-    DayKind.PERFECT -> pixelGreenActionColor().copy(alpha = 0.28f)
+    DayKind.PERFECT -> PixelColors.Success.copy(alpha = 0.28f)
     DayKind.IMPERFECT -> pixelErrorText().copy(alpha = 0.22f)
-    DayKind.NONE -> pixelCardColor()
+    DayKind.NONE -> PixelColors.SurfaceElevated
     DayKind.FUTURE -> pixelSurfaceVariantColor().copy(alpha = 0.7f)
 }
 
