@@ -115,10 +115,6 @@ fun pixelOnActionColor(): Color = MaterialTheme.colorScheme.onPrimary
 @Composable
 fun pixelGreenText(): Color = PixelColors.Success
 
-/** Amarillo de precio con moneda en tienda (`PriceGold`, solo precios). */
-@Composable
-fun pixelGoldText(): Color = PixelColors.PriceGold
-
 /** Contenedor deshabilitado del esquema (chips y campos inactivos). */
 @Composable
 fun pixelDisabledContainer(): Color =

@@ -53,6 +53,6 @@
 
 ### Task 3: Verificación paralela y cierre
 
-- [ ] `probador-dispositivo`: emulador Pixel_9 — Inicio (cabecera + scroll de misiones, completar una), Tienda (lista por rarezas, detalle con Compra real si hay saldo), Contrabando (renombre visible), Perfil; font_scale 1.3 en HUD; sin tema claro (uimode night no debe cambiar nada).
-- [ ] `revisor`: estático — esquema único oscuro sin restos de claro/escenas, iconos Lucide sin dependencia, contraste del sistema único cubierto por test, textos intactos salvo «Contrabando», semántica de barra nueva (etiquetas «Contrabando») correcta.
-- [ ] Correcciones, suite verde, commit verificado en `desarrollo` + push (sin `gradle.properties`). Instalar en el Pixel del usuario por WiFi (`adb install -r`) si está alcanzable en el momento.
+- [x] `probador-dispositivo`: emulador Pixel_9 — Inicio (cabecera + scroll de misiones, completar una), Tienda (lista por rarezas, detalle con Compra real si hay saldo), Contrabando (renombre visible), Perfil; font_scale 1.3 en HUD; sin tema claro (uimode night no debe cambiar nada). **PASA** (build previa a B1/micro-fix; menor ×1.3 «Completar» corregido después y verificado con captura temporal).
+- [x] `revisor`: estático — esquema único oscuro sin restos de claro/escenas, iconos Lucide sin dependencia, contraste del sistema único cubierto por test, textos intactos salvo «Contrabando», semántica de barra nueva (etiquetas «Contrabando») correcta. **NO APTO inicial** por B1 (iconos de misión multicolor); **APTO en re-revisión** tras B1/micro-fix.
+- [x] Correcciones, suite verde, commit verificado en `desarrollo` + push (sin `gradle.properties`). Instalar en el Pixel del usuario por WiFi (`adb install -r`) si está alcanzable en el momento.

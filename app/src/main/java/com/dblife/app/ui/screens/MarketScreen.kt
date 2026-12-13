@@ -84,7 +84,6 @@ import com.dblife.app.ui.components.pixelScreenColor
 import com.dblife.app.ui.components.pixelPrimaryText
 import com.dblife.app.ui.components.pixelSecondaryText
 import com.dblife.app.ui.components.pixelGreenText
-import com.dblife.app.ui.components.pixelGoldText
 import com.dblife.app.ui.components.pixelErrorText
 import com.dblife.app.ui.components.pixelSubtleBorder
 import com.dblife.app.ui.components.pixelCardElevation
