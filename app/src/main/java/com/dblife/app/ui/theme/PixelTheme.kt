@@ -61,6 +61,11 @@ object PixelColors {
     val HeartRed = Color(0xFFE63946)
     val HeartDark = Color(0xFFB91E2E)
     val HeartEmpty = Color(0xFFD8C7C0)
+    // Corazón vacío en claro (M1): misma familia cálida oscurecida a
+    // #9A8B7A para superar 3:1 sobre GlassLight (blanco al 0.94) compuesto
+    // sobre SkyTop (mide 3.19:1; #D8C7C0 medía ~1.58:1 ahí. Lo verifica
+    // ThemeContrastTest). En oscuro se conserva HeartEmpty.
+    val HeartEmptyLight = Color(0xFF9A8B7A)
     val CoinGold = Color(0xFFFFC93C)
     val CoinLight = Color(0xFFFFEC8B)
     val CoinDark = Color(0xFFB8860B)
@@ -220,19 +225,12 @@ object PixelSpacing {
     /** Hueco final de scroll para que el último elemento no pegue a la barra inferior. */
     val ScrollEndPadding = 24.dp
 
-    /** Altura total fija de la barra inferior (88 dp, sin saltos entre pestañas). */
-    val BottomBarHeight = 88.dp
+    /** Altura total fija de la barra inferior (64 dp, sin saltos entre pestañas). */
+    val BottomBarHeight = 64.dp
 
-    /** Contenedor del icono de la barra inferior: misma medida en los 3 items. */
+    /** Contenedor del icono de la barra inferior: misma medida en los 4 destinos. */
     val BottomIconWidth = 58.dp
     val BottomIconHeight = 36.dp
-
-    /**
-     * Zona de etiqueta de la barra inferior: dos líneas SIEMPRE (2 × 17 sp de
-     * `lineHeight` + respiro). «Inicio»/«Mercado» (1 línea, arriba del todo de
-     * la zona) y «Mercado negro» (2 líneas) comparten la primera línea de base.
-     */
-    val BottomLabelHeight = 38.dp
 }
 
 /**

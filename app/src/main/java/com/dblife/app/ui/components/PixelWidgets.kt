@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +24,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -41,7 +42,9 @@ import kotlin.math.roundToInt
  * Corazones de librería (Material Symbol `favorite`, drawables locales):
  * llenos con [R.drawable.ic_heart_filled] teñidos del token `HeartRed`;
  * los que faltan, con [R.drawable.ic_heart_empty] (contorno FILL 0) teñidos
- * del token apagado `HeartEmpty` (se leen como corazón, nunca un hueco).
+ * del token apagado por tema (`HeartEmpty` en oscuro, `HeartEmptyLight` en
+ * claro —#D8C7C0 medía ~1.58:1 sobre el cristal claro; el tono claro mide
+ * 3.19:1, ver ThemeContrastTest—; se leen como corazón, nunca un hueco).
  * Decorativos junto a la píldora: la semántica «Vidas: X de 5» vive en el
  * contenedor de cada pantalla, así que estos iconos no aportan descripción.
  */
@@ -52,6 +55,11 @@ fun PixelHearts(
     maxLives: Int = GameConfig.maxLives,
     heartSize: androidx.compose.ui.unit.Dp = 22.dp,
 ) {
+    val emptyTint = if (isSystemInDarkTheme()) {
+        PixelColors.HeartEmpty
+    } else {
+        PixelColors.HeartEmptyLight
+    }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -63,7 +71,7 @@ fun PixelHearts(
                     if (filled) R.drawable.ic_heart_filled else R.drawable.ic_heart_empty,
                 ),
                 contentDescription = null,
-                tint = if (filled) PixelColors.HeartRed else PixelColors.HeartEmpty,
+                tint = if (filled) PixelColors.HeartRed else emptyTint,
                 modifier = Modifier.size(heartSize),
             )
         }
@@ -109,7 +117,11 @@ fun PixelStreakSegment(
 ) {
     val bonus = Levels.streakBonusPercent(streakDays)
     Row(
-        modifier = modifier.semantics { contentDescription = streakFullText(streakDays) },
+        // clearAndSetSemantics: TalkBack lee solo el texto completo de la
+        // racha, sin volver a leer el número suelto de los Text hijos.
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = streakFullText(streakDays)
+        },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

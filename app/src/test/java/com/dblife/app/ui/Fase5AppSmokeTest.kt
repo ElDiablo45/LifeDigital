@@ -353,7 +353,8 @@ class Fase5AppSmokeTest {
 
     /**
      * Captura oscura (rediseño Task 2): con el tema del sistema en noche,
-     * Inicio debe verse legible sin solapes (fila 2 del HUD con Nivel/Racha)
+     * Inicio debe verse legible sin solapes (fila 2 del HUD con Nivel+XP y
+     * la racha en la píldora de monedas)
      * y el Calendario debe mostrar la cabecera del mes; el día perfecto se
      * distingue también por la marca ✓, no solo por el color. Solo captura:
      * la navegación y los textos son los mismos que en el test diurno.

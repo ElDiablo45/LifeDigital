@@ -358,6 +358,13 @@ class ThemeContrastTest {
             "BorderLight/CristalClaro",
             PixelColors.BorderLight, cristalClaro, 3.0,
         )
+        // M1: corazón vacío en claro sobre el cristal claro compuesto
+        // sobre SkyTop. HeartEmpty (#D8C7C0) medía ~1.58:1 ahí;
+        // HeartEmptyLight (#9A8B7A, misma familia oscurecida) mide 3.19:1.
+        assertContraste(
+            "HeartEmptyLight/CristalClaroSobreSkyTop",
+            PixelColors.HeartEmptyLight, cristalClaro, 3.0,
+        )
         // B1 del revisor (Configuración en claro, sobre el velo): la
         // escena WORKSHOP baja hasta SoilDark y el velo es BgLight al
         // 0.65 (`veilAlpha` de ConfigScreen) sobre ese token; encima va

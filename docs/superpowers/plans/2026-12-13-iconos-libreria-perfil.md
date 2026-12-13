@@ -51,6 +51,6 @@
 
 ### Task 3: Verificación paralela y cierre
 
-- [ ] `probador-dispositivo`: emulador oscuro/claro — barra solo iconos con Perfil accesible, HUD (corazones, moneda, fuego), Perfil completo, Mercado; instalar con `adb install -r` por WiFi si el usuario lo pide en el momento (su Pixel ya está vinculado).
-- [ ] `revisor`: estático — drawables sin dependencia nueva, cero hex nuevos fuera de tema/escenas, textos de pantalla intactos, semántica de barra/HUD correcta (fuego anuncia racha completa con bonus), sin regresión de contraste.
-- [ ] Correcciones, suite verde, commit verificado en `desarrollo` + push (sin `gradle.properties`). El rediseño completo de ítems de tienda y tarjetas de misión espera la referencia del usuario (siguiente iteración, no incluida aquí).
+- [x] `probador-dispositivo`: emulador oscuro/claro — barra solo iconos con Perfil accesible, HUD (corazones, moneda, fuego), Perfil completo, Mercado; instalar con `adb install -r` por WiFi si el usuario lo pide en el momento (su Pixel ya está vinculado). **PASA** en emulador con la build previa a las correcciones (Perfil con Mochila equipada verificado; menor: botón Configuración cortado a fuente ×1.3 fuera del HUD).
+- [x] `revisor`: estático — drawables sin dependencia nueva, cero hex nuevos fuera de tema/escenas, textos de pantalla intactos, semántica de barra/HUD correcta (fuego anuncia racha completa con bonus), sin regresión de contraste. **NO APTO inicial** por B1 (`ic_hat` era un martillo); **APTO en re-revisión** tras las correcciones (sombrero propio en Perfil, corazón vacío en claro 3.19:1, limpieza de código muerto).
+- [x] Correcciones, suite verde, commit verificado en `desarrollo` + push (sin `gradle.properties`). El rediseño completo de ítems de tienda y tarjetas de misión espera la referencia del usuario (siguiente iteración, no incluida aquí).

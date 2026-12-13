@@ -331,21 +331,16 @@ private fun EquippedIconTile(content: @Composable () -> Unit) {
 }
 
 /**
- * Icono del accesorio por clave: mochila y sombrero a su drawable de
- * librería, la maceta de la semilla a `ic_seed` y cualquier otro accesorio
- * a su icono de tienda existente ([PixelShopIcon] con su `iconKey`).
+ * Icono del accesorio por clave: mochila a su drawable de librería, la
+ * maceta de la semilla a `ic_seed` y cualquier otro accesorio —incluido el
+ * sombrero (`hat`)— a su icono de tienda existente ([PixelShopIcon] con su
+ * `iconKey`, el sombrero de ala ancha vectorial del Mercado).
  */
 @Composable
 private fun AccessoryIcon(accessoryKey: String, iconKey: String) {
     when (accessoryKey) {
         CosmeticCatalog.BACKPACK -> Icon(
             painter = painterResource(R.drawable.ic_backpack),
-            contentDescription = null,
-            tint = pixelPrimaryText(),
-            modifier = Modifier.size(26.dp),
-        )
-        CosmeticCatalog.HAT -> Icon(
-            painter = painterResource(R.drawable.ic_hat),
             contentDescription = null,
             tint = pixelPrimaryText(),
             modifier = Modifier.size(26.dp),

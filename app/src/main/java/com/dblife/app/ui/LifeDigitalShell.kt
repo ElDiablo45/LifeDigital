@@ -193,7 +193,7 @@ private fun PixelBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp),
+                .height(PixelSpacing.BottomBarHeight),
         ) {
             BottomDestination.entries.forEach { dest ->
                 val selected = dest == current

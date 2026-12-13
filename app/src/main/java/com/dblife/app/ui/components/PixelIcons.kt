@@ -318,13 +318,15 @@ private fun shopLibraryTint(iconKey: String): Color = when (iconKey) {
 
 /**
  * Icono suave de un objeto del mercado (clave del `ShopCatalog` o
- * `flower_pot`). Clave desconocida: escudo azul por defecto.
+ * `flower_pot`). Clave desconocida: escudo azul propio por defecto (el
+ * `else` del Canvas; la clave `shield` ya no pasa por ahí).
  *
  * Los objetos con equivalente directo en la librería (Material Symbols,
  * drawables locales `ic_shield`, `ic_hourglass`, `ic_coffee`, `ic_seed`,
  * `ic_umbrella`, `ic_flask`, `ic_tent`, `ic_dice`, `ic_backpack`) se dibujan
  * con `Icon(painterResource(...))` en el MISMO hueco (misma clave, mismo
- * tamaño y loseta del llamante); el resto sigue con vectorial propio.
+ * tamaño y loseta del llamante, early-return arriba); el resto sigue con
+ * vectorial propio.
  */
 @Composable
 fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
@@ -351,91 +353,6 @@ fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
     }
     Canvas(modifier = modifier) {
         when (iconKey) {
-            "dice" -> {
-                rr(0.14f, 0.14f, 0.72f, 0.72f, 0.16f, Color(0xFFFFFBF2))
-                rrStroke(0.14f, 0.14f, 0.72f, 0.72f, 0.16f, PixelColors.Ink, 0.055f)
-                val dot = PixelColors.ShopPurpleDark
-                circleAt(0.32f, 0.32f, 0.075f, dot)
-                circleAt(0.68f, 0.32f, 0.075f, dot)
-                circleAt(0.50f, 0.50f, 0.075f, PixelColors.HeartRed)
-                circleAt(0.32f, 0.68f, 0.075f, dot)
-                circleAt(0.68f, 0.68f, 0.075f, dot)
-            }
-            "hourglass" -> {
-                rr(0.18f, 0.10f, 0.64f, 0.13f, 0.05f, PixelColors.WoodMid)
-                rr(0.18f, 0.79f, 0.64f, 0.13f, 0.05f, PixelColors.WoodMid)
-                val glass = Path().apply {
-                    moveTo(size.width * 0.28f, size.height * 0.24f)
-                    lineTo(size.width * 0.72f, size.height * 0.24f)
-                    cubicTo(size.width * 0.66f, size.height * 0.42f, size.width * 0.58f, size.height * 0.47f, size.width * 0.57f, size.height * 0.52f)
-                    cubicTo(size.width * 0.58f, size.height * 0.58f, size.width * 0.66f, size.height * 0.63f, size.width * 0.72f, size.height * 0.78f)
-                    lineTo(size.width * 0.28f, size.height * 0.78f)
-                    cubicTo(size.width * 0.34f, size.height * 0.63f, size.width * 0.42f, size.height * 0.58f, size.width * 0.43f, size.height * 0.52f)
-                    cubicTo(size.width * 0.42f, size.height * 0.47f, size.width * 0.34f, size.height * 0.42f, size.width * 0.28f, size.height * 0.24f)
-                    close()
-                }
-                drawPath(glass, Color(0xFFFFF1C9))
-                drawPath(glass, PixelColors.WoodDark, style = Stroke(width = size.width * 0.035f, join = StrokeJoin.Round))
-                // Arena: montón superior/inferior y chorro central.
-                val sandTop = Path().apply {
-                    moveTo(size.width * 0.32f, size.height * 0.27f)
-                    lineTo(size.width * 0.68f, size.height * 0.27f)
-                    cubicTo(size.width * 0.60f, size.height * 0.42f, size.width * 0.54f, size.height * 0.47f, size.width * 0.50f, size.height * 0.50f)
-                    cubicTo(size.width * 0.46f, size.height * 0.47f, size.width * 0.40f, size.height * 0.42f, size.width * 0.32f, size.height * 0.27f)
-                    close()
-                }
-                drawPath(sandTop, PixelColors.CoinGold)
-                line(0.50f, 0.50f, 0.50f, 0.66f, PixelColors.CoinDark, 0.045f)
-                val sandBottom = Path().apply {
-                    moveTo(size.width * 0.34f, size.height * 0.78f)
-                    cubicTo(size.width * 0.44f, size.height * 0.64f, size.width * 0.56f, size.height * 0.64f, size.width * 0.66f, size.height * 0.78f)
-                    close()
-                }
-                drawPath(sandBottom, PixelColors.CoinGold)
-            }
-            "coffee" -> {
-                // Vapor con curvas.
-                listOf(0.38f, 0.58f).forEach { x ->
-                    val steam = Path().apply {
-                        moveTo(size.width * x, size.height * 0.30f)
-                        cubicTo(size.width * (x - 0.07f), size.height * 0.24f, size.width * (x + 0.07f), size.height * 0.19f, size.width * x, size.height * 0.12f)
-                    }
-                    drawPath(
-                        steam, PixelColors.TextMuted.copy(alpha = 0.8f),
-                        style = Stroke(width = size.width * 0.045f, cap = StrokeCap.Round),
-                    )
-                }
-                // Asa.
-                drawArc(
-                    color = PixelColors.Roof,
-                    startAngle = -70f, sweepAngle = 170f,
-                    useCenter = false,
-                    topLeft = Offset(size.width * 0.60f, size.height * 0.40f),
-                    size = Size(size.width * 0.28f, size.height * 0.30f),
-                    style = Stroke(width = size.width * 0.07f, cap = StrokeCap.Round),
-                )
-                // Taza.
-                val cup = Path().apply {
-                    moveTo(size.width * 0.20f, size.height * 0.38f)
-                    lineTo(size.width * 0.74f, size.height * 0.38f)
-                    cubicTo(size.width * 0.72f, size.height * 0.62f, size.width * 0.64f, size.height * 0.74f, size.width * 0.56f, size.height * 0.76f)
-                    lineTo(size.width * 0.38f, size.height * 0.76f)
-                    cubicTo(size.width * 0.30f, size.height * 0.74f, size.width * 0.22f, size.height * 0.62f, size.width * 0.20f, size.height * 0.38f)
-                    close()
-                }
-                drawPath(cup, PixelColors.Roof)
-                drawOval(
-                    Color(0xFF6B3F22),
-                    topLeft = Offset(size.width * 0.23f, size.height * 0.34f),
-                    size = Size(size.width * 0.48f, size.height * 0.10f),
-                )
-                // Platillo.
-                drawOval(
-                    PixelColors.WoodLight,
-                    topLeft = Offset(size.width * 0.18f, size.height * 0.78f),
-                    size = Size(size.width * 0.58f, size.height * 0.10f),
-                )
-            }
             "light_boots" -> {
                 val boot = Path().apply {
                     moveTo(size.width * 0.30f, size.height * 0.12f)
@@ -461,167 +378,6 @@ fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
                 listOf(0.34f, 0.45f, 0.56f).forEach { y ->
                     line(0.36f, y, 0.52f, y + 0.05f, PixelColors.Cream, 0.04f)
                 }
-            }
-            "mystery_seed" -> {
-                // Tiesto de tierra.
-                val pot = Path().apply {
-                    moveTo(size.width * 0.28f, size.height * 0.56f)
-                    lineTo(size.width * 0.72f, size.height * 0.56f)
-                    cubicTo(size.width * 0.70f, size.height * 0.74f, size.width * 0.65f, size.height * 0.84f, size.width * 0.58f, size.height * 0.86f)
-                    lineTo(size.width * 0.42f, size.height * 0.86f)
-                    cubicTo(size.width * 0.35f, size.height * 0.84f, size.width * 0.30f, size.height * 0.74f, size.width * 0.28f, size.height * 0.56f)
-                    close()
-                }
-                drawPath(pot, PixelColors.Soil)
-                rr(0.24f, 0.50f, 0.52f, 0.12f, 0.05f, Color(0xFFA86A3B))
-                drawOval(
-                    PixelColors.SoilDark,
-                    topLeft = Offset(size.width * 0.30f, size.height * 0.50f),
-                    size = Size(size.width * 0.40f, size.height * 0.09f),
-                )
-                // Brote: tallo y dos hojas.
-                val stem = Path().apply {
-                    moveTo(size.width * 0.50f, size.height * 0.52f)
-                    cubicTo(size.width * 0.50f, size.height * 0.40f, size.width * 0.48f, size.height * 0.34f, size.width * 0.50f, size.height * 0.28f)
-                }
-                drawPath(stem, PixelColors.GrassDark, style = Stroke(width = size.width * 0.05f, cap = StrokeCap.Round))
-                withTransform({ rotate(-32f, Offset(size.width * 0.36f, size.height * 0.28f)) }) {
-                    drawOval(
-                        PixelColors.Grass,
-                        topLeft = Offset(size.width * 0.22f, size.height * 0.20f),
-                        size = Size(size.width * 0.28f, size.height * 0.15f),
-                    )
-                }
-                withTransform({ rotate(32f, Offset(size.width * 0.64f, size.height * 0.28f)) }) {
-                    drawOval(
-                        PixelColors.GrassDark,
-                        topLeft = Offset(size.width * 0.50f, size.height * 0.20f),
-                        size = Size(size.width * 0.28f, size.height * 0.15f),
-                    )
-                }
-                circleAt(0.50f, 0.24f, 0.055f, PixelColors.GrassDark)
-            }
-            "shield" -> {
-                val shield = Path().apply {
-                    moveTo(size.width * 0.24f, size.height * 0.14f)
-                    cubicTo(size.width * 0.38f, size.height * 0.22f, size.width * 0.62f, size.height * 0.22f, size.width * 0.76f, size.height * 0.14f)
-                    cubicTo(size.width * 0.76f, size.height * 0.44f, size.width * 0.74f, size.height * 0.68f, size.width * 0.50f, size.height * 0.90f)
-                    cubicTo(size.width * 0.26f, size.height * 0.68f, size.width * 0.24f, size.height * 0.44f, size.width * 0.24f, size.height * 0.14f)
-                    close()
-                }
-                drawPath(shield, PixelColors.CoinDark)
-                val inner = Path().apply {
-                    moveTo(size.width * 0.31f, size.height * 0.21f)
-                    cubicTo(size.width * 0.42f, size.height * 0.27f, size.width * 0.58f, size.height * 0.27f, size.width * 0.69f, size.height * 0.21f)
-                    cubicTo(size.width * 0.69f, size.height * 0.44f, size.width * 0.67f, size.height * 0.63f, size.width * 0.50f, size.height * 0.80f)
-                    cubicTo(size.width * 0.33f, size.height * 0.63f, size.width * 0.31f, size.height * 0.44f, size.width * 0.31f, size.height * 0.21f)
-                    close()
-                }
-                drawPath(inner, Color(0xFF6FA8DC))
-                // Brillo y estrella central.
-                withTransform({ rotate(-18f, Offset(size.width * 0.40f, size.height * 0.40f)) }) {
-                    drawOval(
-                        Color.White.copy(alpha = 0.55f),
-                        topLeft = Offset(size.width * 0.34f, size.height * 0.28f),
-                        size = Size(size.width * 0.10f, size.height * 0.26f),
-                    )
-                }
-                starAt(0.50f, 0.50f, 0.15f, PixelColors.CoinLight)
-            }
-            "streak_umbrella" -> {
-                // Mástil con gancho.
-                val pole = Path().apply {
-                    moveTo(size.width * 0.50f, size.height * 0.16f)
-                    lineTo(size.width * 0.50f, size.height * 0.74f)
-                    cubicTo(size.width * 0.50f, size.height * 0.86f, size.width * 0.38f, size.height * 0.88f, size.width * 0.36f, size.height * 0.78f)
-                }
-                drawPath(pole, PixelColors.WoodDark, style = Stroke(width = size.width * 0.055f, cap = StrokeCap.Round))
-                // Cúpula con festón inferior.
-                val canopy = Path().apply {
-                    moveTo(size.width * 0.10f, size.height * 0.48f)
-                    cubicTo(size.width * 0.10f, size.height * 0.22f, size.width * 0.28f, size.height * 0.10f, size.width * 0.50f, size.height * 0.10f)
-                    cubicTo(size.width * 0.72f, size.height * 0.10f, size.width * 0.90f, size.height * 0.22f, size.width * 0.90f, size.height * 0.48f)
-                    cubicTo(size.width * 0.82f, size.height * 0.40f, size.width * 0.74f, size.height * 0.40f, size.width * 0.70f, size.height * 0.48f)
-                    cubicTo(size.width * 0.60f, size.height * 0.40f, size.width * 0.52f, size.height * 0.40f, size.width * 0.50f, size.height * 0.48f)
-                    cubicTo(size.width * 0.48f, size.height * 0.40f, size.width * 0.40f, size.height * 0.40f, size.width * 0.30f, size.height * 0.48f)
-                    cubicTo(size.width * 0.26f, size.height * 0.40f, size.width * 0.18f, size.height * 0.40f, size.width * 0.10f, size.height * 0.48f)
-                    close()
-                }
-                drawPath(canopy, PixelColors.ShirtTeal)
-                val panel = Path().apply {
-                    moveTo(size.width * 0.50f, size.height * 0.10f)
-                    cubicTo(size.width * 0.42f, size.height * 0.24f, size.width * 0.40f, size.height * 0.36f, size.width * 0.40f, size.height * 0.46f)
-                    cubicTo(size.width * 0.46f, size.height * 0.41f, size.width * 0.54f, size.height * 0.41f, size.width * 0.60f, size.height * 0.46f)
-                    cubicTo(size.width * 0.60f, size.height * 0.36f, size.width * 0.58f, size.height * 0.24f, size.width * 0.50f, size.height * 0.10f)
-                    close()
-                }
-                drawPath(panel, Color(0xFF7FD1C5))
-                line(0.50f, 0.10f, 0.50f, 0.06f, PixelColors.WoodDark, 0.05f)
-                circleAt(0.50f, 0.48f, 0.045f, PixelColors.WoodDark)
-            }
-            "life_flask" -> {
-                rr(0.41f, 0.08f, 0.18f, 0.13f, 0.04f, Color(0xFFD9A05B))
-                rr(0.39f, 0.20f, 0.22f, 0.20f, 0.05f, Color(0xFFA8E6D5))
-                circleAt(0.50f, 0.64f, 0.29f, Color(0xFFA8E6D5))
-                // Líquido rojo con superficie ondulada.
-                val liquid = Path().apply {
-                    moveTo(size.width * 0.23f, size.height * 0.58f)
-                    cubicTo(size.width * 0.34f, size.height * 0.52f, size.width * 0.42f, size.height * 0.63f, size.width * 0.50f, size.height * 0.60f)
-                    cubicTo(size.width * 0.58f, size.height * 0.57f, size.width * 0.66f, size.height * 0.52f, size.width * 0.77f, size.height * 0.58f)
-                    cubicTo(size.width * 0.78f, size.height * 0.78f, size.width * 0.66f, size.height * 0.93f, size.width * 0.50f, size.height * 0.93f)
-                    cubicTo(size.width * 0.34f, size.height * 0.93f, size.width * 0.22f, size.height * 0.78f, size.width * 0.23f, size.height * 0.58f)
-                    close()
-                }
-                drawPath(liquid, PixelColors.HeartRed)
-                // Contorno y brillo.
-                drawCircle(
-                    PixelColors.ShirtDark,
-                    radius = size.width * 0.29f,
-                    center = Offset(size.width * 0.50f, size.height * 0.64f),
-                    style = Stroke(width = size.width * 0.035f),
-                )
-                withTransform({ rotate(-20f, Offset(size.width * 0.38f, size.height * 0.58f)) }) {
-                    drawOval(
-                        Color.White.copy(alpha = 0.7f),
-                        topLeft = Offset(size.width * 0.33f, size.height * 0.46f),
-                        size = Size(size.width * 0.09f, size.height * 0.22f),
-                    )
-                }
-                drawPath(heartPath(0.50f, 0.72f, 0.26f, 0.22f), Color.White.copy(alpha = 0.85f))
-            }
-            "camping_day" -> {
-                // Bandera en la cúspide.
-                line(0.50f, 0.08f, 0.50f, 0.20f, PixelColors.WoodDark, 0.04f)
-                val flag = Path().apply {
-                    moveTo(size.width * 0.50f, size.height * 0.08f)
-                    lineTo(size.width * 0.68f, size.height * 0.13f)
-                    lineTo(size.width * 0.50f, size.height * 0.19f)
-                    close()
-                }
-                drawPath(flag, PixelColors.HeartRed)
-                // Tienda.
-                val tent = Path().apply {
-                    moveTo(size.width * 0.50f, size.height * 0.20f)
-                    lineTo(size.width * 0.88f, size.height * 0.82f)
-                    lineTo(size.width * 0.12f, size.height * 0.82f)
-                    close()
-                }
-                drawPath(tent, Color(0xFFF2994A))
-                val shade = Path().apply {
-                    moveTo(size.width * 0.50f, size.height * 0.20f)
-                    lineTo(size.width * 0.88f, size.height * 0.82f)
-                    lineTo(size.width * 0.50f, size.height * 0.82f)
-                    close()
-                }
-                drawPath(shade, PixelColors.Roof)
-                val door = Path().apply {
-                    moveTo(size.width * 0.50f, size.height * 0.48f)
-                    lineTo(size.width * 0.68f, size.height * 0.82f)
-                    lineTo(size.width * 0.32f, size.height * 0.82f)
-                    close()
-                }
-                drawPath(door, PixelColors.NightPurpleDark)
-                line(0.07f, 0.86f, 0.93f, 0.86f, PixelColors.GrassDark, 0.05f)
             }
             "flower_pot" -> {
                 // Flor: cinco pétalos y centro.
@@ -661,21 +417,6 @@ fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
                 drawPath(pot, PixelColors.Roof)
                 rr(0.23f, 0.60f, 0.54f, 0.12f, 0.05f, Color(0xFFD2691E))
                 circleAt(0.50f, 0.78f, 0.045f, PixelColors.Cream)
-            }
-            "backpack" -> {
-                // Asas de la tapa.
-                line(0.36f, 0.20f, 0.36f, 0.10f, PixelColors.WoodDark, 0.05f)
-                line(0.64f, 0.20f, 0.64f, 0.10f, PixelColors.WoodDark, 0.05f)
-                line(0.36f, 0.10f, 0.64f, 0.10f, PixelColors.WoodDark, 0.05f)
-                // Cuerpo con tapa y bolsillo delantero.
-                rr(0.22f, 0.18f, 0.56f, 0.70f, 0.10f, Color(0xFF7A9B4E))
-                rr(0.22f, 0.18f, 0.56f, 0.30f, 0.10f, Color(0xFF9DBE6B))
-                line(0.22f, 0.48f, 0.78f, 0.48f, PixelColors.WoodDark, 0.045f)
-                rr(0.34f, 0.54f, 0.32f, 0.26f, 0.06f, Color(0xFFB8543A))
-                circleAt(0.50f, 0.62f, 0.045f, PixelColors.CoinGold)
-                // Correas laterales.
-                line(0.28f, 0.30f, 0.28f, 0.80f, PixelColors.WoodDark, 0.04f)
-                line(0.72f, 0.30f, 0.72f, 0.80f, PixelColors.WoodDark, 0.04f)
             }
             "hat" -> {
                 // Sombrero de explorador: ala ancha, cúpula baja y banda.
@@ -777,7 +518,8 @@ fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
                 circleAt(0.64f, 0.24f, 0.035f, PixelColors.CoinGold)
             }
             else -> {
-                // Escudo por defecto (misma lectura que «shield»).
+                // Escudo propio de reserva para claves desconocidas
+                // («shield» ya sale por el early-return de librería).
                 val shield = Path().apply {
                     moveTo(size.width * 0.24f, size.height * 0.14f)
                     cubicTo(size.width * 0.38f, size.height * 0.22f, size.width * 0.62f, size.height * 0.22f, size.width * 0.76f, size.height * 0.14f)
