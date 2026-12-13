@@ -780,7 +780,7 @@ fun HomeScreen(
                 Icon(
                     painter = painterResource(R.drawable.ic_lucide_circle_dollar_sign),
                     contentDescription = null,
-                    tint = PixelColors.PriceGold,
+                    tint = PixelColors.TextPrimary,
                     modifier = Modifier
                         .offset(x = x, y = y)
                         .size(22.dp)
@@ -791,7 +791,7 @@ fun HomeScreen(
                 text = "+$flyingCoins",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.PriceGold,
+                color = PixelColors.TextPrimary,
                 modifier = Modifier
                     .offset(
                         x = startX + 26.dp,

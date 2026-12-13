@@ -32,88 +32,44 @@ import com.dblife.app.R
  * [Accent], [AccentText], [PriceGold], [Danger] y [Success]; los de rareza
  * se conservan con sus hex del spec anterior y solo tiñen la loseta del
  * icono de tienda (borde + resplandor) y su etiqueta. Las familias de
- * color de los dibujos propios que quedan (iconos de misión/tienda en
- * canvas) se conservan tal cual.
+ * color de los dibujos propios que quedan (iconos de tienda/atuendos en
+ * canvas) se conservan tal cual; los iconos de misión son Lucide de
+ * línea fina y ya no usan paleta propia.
  */
 object PixelColors {
-    val SkyTop = Color(0xFF7EC8E3)
-    val SkyMid = Color(0xFFA8DCF0)
-    val SkyLow = Color(0xFFFFE3B3)
-    val NightTop = Color(0xFF1E2545)
-    val NightMid = Color(0xFF2E3358)
-    val NightLow = Color(0xFF4A4A6B)
-    val Sun = Color(0xFFFFD23F)
-    val SunLight = Color(0xFFFFEC8B)
-    val Cloud = Color(0xFFFFFFFF)
-    val Moon = Color(0xFFF4F1DE)
     val Grass = Color(0xFF7BC950)
     val GrassDark = Color(0xFF4E944F)
-    val GrassPalette = Color(0xFF98D97A)
-    val Soil = Color(0xFF8B5A2B)
-    val SoilDark = Color(0xFF6B3F22)
-    val WoodDark = Color(0xFF5D3A1A)
-    val WoodMid = Color(0xFF8B5A2B)
     val WoodLight = Color(0xFFC48A4A)
-    val WoodPale = Color(0xFFE8B87A)
     val Cream = Color(0xFFFFF3D6)
     val Parchment = Color(0xFFFFEDC2)
-    val CardBg = Color(0xFFFFF8E7)
     val Roof = Color(0xFFB8543A)
-    val RoofDark = Color(0xFF8E3B28)
-    val HouseWall = Color(0xFFFFE8C9)
-    val Window = Color(0xFFFFD23F)
     val Ink = Color(0xFF3E2723)
-    val HeartRed = Color(0xFFE63946)
-    val HeartDark = Color(0xFFB91E2E)
-    val HeartEmpty = Color(0xFFD8C7C0)
     val CoinGold = Color(0xFFFFC93C)
     val CoinLight = Color(0xFFFFEC8B)
-    val CoinDark = Color(0xFFB8860B)
-    val GreenAction = Color(0xFF4E944F)
-    val GreenDark = Color(0xFF386B38)
     val GoldAction = Color(0xFFF2B234)
     val Skin = Color(0xFFFFC99B)
-    val SkinDark = Color(0xFFE8A87C)
-    val HairBrown = Color(0xFF6B3F22)
-    val ShirtTeal = Color(0xFF2A9D8F)
-    val ShirtDark = Color(0xFF1F7A6E)
-    val PantsBrown = Color(0xFF7A4A21)
     val BootsDark = Color(0xFF4A2E17)
-    val NightPurple = Color(0xFF3D2C5A)
-    val NightPurpleDark = Color(0xFF241A38)
-    val ErrorRed = Color(0xFFB91E2E)
-    val DisabledBg = Color(0xFFCFC4B0)
-    val DisabledInk = Color(0xFF7A6A58)
 
-    // Lenguaje de tienda móvil (fondo morado, píldoras, dorado y verde).
+    // Tokens de tienda que aún usan los dibujos propios (atuendos) y el esquema.
     val ShopPurpleTop = Color(0xFF6C2BD9)
-    val ShopPurpleBottom = Color(0xFF4C1D95)
     val ShopPurpleDark = Color(0xFF2A0E5C)
-    val ShopPurpleDeep = Color(0xFF1B0738)
     val ShopGold = Color(0xFFF6C445)
-    val ShopGoldDark = Color(0xFFB8860B)
-    val ShopGreenTop = Color(0xFF7ED957)
-    val ShopGreenBottom = Color(0xFF3FA34D)
-    val SoftLavenderBg = Color(0xFFF2EFFF)
     val CardWhite = Color(0xFFFFFFFF)
-    val InkSoft = Color(0xFF4A3560)
 
     // Texto apagado del esquema único profesional (spec §2): solo para
     // texto grande/pesado (≥14sp bold) o secundario grande; para el resto
-    // se usa TextSecondary. Los trazos decorativos de PixelIcons lo siguen
-    // usando como gris apagado.
+    // se usa TextSecondary.
     val TextMuted = Color(0xFF8E8E96)
 
     // Tienda por rarezas (spec §9, tabla literal del usuario): color del
     // borde + resplandor de la loseta del icono y de la etiqueta de cada
-    // rareza en la UI profesional, y la tinta oscura de los chips
-    // (≥4.5:1 sobre los cinco colores; verifica ThemeContrastTest).
+    // rareza en la UI profesional (los pares de contraste como texto
+    // sobre Surface/SurfaceElevated los verifica ThemeContrastTest).
     val RarityBasico = Color(0xFFC9CBD6)
     val RarityComun = Color(0xFF22C55E)
     val RarityRara = Color(0xFF3B82F6)
     val RarityEpica = Color(0xFFA855F7)
     val RarityLegendaria = Color(0xFFF97316)
-    val RarityChipInk = Color(0xFF14100A)
 
     // ── Esquema único oscuro profesional (spec UI profesional §2) ──
     // Tokens canónicos para código nuevo (Task 2 en adelante). Los pares

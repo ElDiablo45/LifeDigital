@@ -235,7 +235,9 @@ private fun PlayerCard(player: Player) {
     }
 }
 
-/** Sección «Equipado»: atuendo con `ic_clothes` y accesorio por clave. */
+/** Sección «Equipado»: atuendo con icono de línea fina (`ic_lucide_shirt`,
+ * o `ic_lucide_hard_hat` para el caballero, la misma imagen que en Tienda)
+ * y accesorio por clave. */
 @Composable
 private fun EquippedCard(cosmetics: CosmeticState) {
     val outfitTitle = CosmeticCatalog.item(cosmetics.equippedClothes)?.title
@@ -263,7 +265,13 @@ private fun EquippedCard(cosmetics: CosmeticState) {
             ) {
                 EquippedIconTile {
                     Icon(
-                        painter = painterResource(R.drawable.ic_lucide_shirt),
+                        painter = painterResource(
+                            if (cosmetics.equippedClothes == CosmeticCatalog.KNIGHT) {
+                                R.drawable.ic_lucide_hard_hat
+                            } else {
+                                R.drawable.ic_lucide_shirt
+                            },
+                        ),
                         contentDescription = null,
                         tint = pixelPrimaryText(),
                         modifier = Modifier.size(26.dp),
@@ -328,7 +336,7 @@ private fun EquippedIconTile(content: @Composable () -> Unit) {
 
 /**
  * Icono del accesorio por clave: mochila a su drawable de librería, la
- * maceta de la semilla a `ic_seed` y cualquier otro accesorio —incluido el
+ * maceta de la flor a `ic_lucide_sprout` y cualquier otro accesorio —incluido el
  * sombrero (`hat`)— a su icono de tienda existente ([PixelShopIcon] con su
  * `iconKey`, el sombrero de ala ancha vectorial del Mercado).
  */

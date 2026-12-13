@@ -278,7 +278,7 @@ fun CalendarScreen(
                         ) {
                             // El número lleva siempre la tinta primaria: con
                             // el color por tipo el contraste caía por debajo
-                            // de 4.5:1 en claro sobre los tintes de la celda.
+                            // de 4.5:1 sobre los tintes de la celda en el tema único oscuro.
                             // El tipo se sigue distinguiendo por el tinte de
                             // fondo y por la marca ✓/✕ en su color.
                             Text(
@@ -346,7 +346,7 @@ fun CalendarScreen(
 
 /**
  * Fondo de una celda según su valoración del día, con tokens del tema:
- * tinte verde/rojo de acción sobre el fondo de pantalla en ambos temas.
+ * tinte verde/rojo de acción sobre el fondo oscuro del tema único.
  */
 @Composable
 private fun calendarDayColor(kind: DayKind): Color = when (kind) {
