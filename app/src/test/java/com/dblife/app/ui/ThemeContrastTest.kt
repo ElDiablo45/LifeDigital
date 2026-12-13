@@ -438,5 +438,28 @@ class ThemeContrastTest {
             "ShopGold/ShopCardBottom",
             PixelColors.ShopGold, PixelColors.ShopCardBottom, 4.5,
         )
+        // Error mostrado dentro del detalle oscuro (mismo en ambos temas).
+        assertContraste(
+            "ErrorDark/ShopCardBottom",
+            PixelColors.ErrorDark, PixelColors.ShopCardBottom, 4.5,
+        )
+        // Deshabilitado sobre la carta (DarkCardActionButton): ambos
+        // tintes son translúcidos, así que se mide el par efectivo
+        // compuesto — la píldora sobre el extremo claro de la carta y el
+        // texto sobre esa píldora ya compuesta.
+        val contenedorDeshabilitado = compuesto(
+            PixelColors.ShopCardDisabledContainer,
+            PixelColors.ShopCardBottom,
+            PixelColors.ShopCardDisabledContainer.alpha,
+        )
+        val textoDeshabilitado = compuesto(
+            PixelColors.ShopCardDisabledContent,
+            contenedorDeshabilitado,
+            PixelColors.ShopCardDisabledContent.alpha,
+        )
+        assertContraste(
+            "ShopCardDisabledContentEfectivo/ShopCardDisabledContainerEfectivo",
+            textoDeshabilitado, contenedorDeshabilitado, 4.5,
+        )
     }
 }

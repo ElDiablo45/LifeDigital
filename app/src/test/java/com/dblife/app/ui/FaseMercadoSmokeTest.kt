@@ -386,6 +386,12 @@ class FaseMercadoSmokeTest {
             { existeTexto("Compra realizada: Café del granjero.") },
             "que se confirme la compra del café",
         )
+        // M5: al comprar desde el detalle, el detalle se cierra (su
+        // descripción, solo presente ahí dentro, abandona el árbol).
+        esperar(
+            { !existeTexto("Doble de experiencia hasta el fin del día de activación.") },
+            "que el detalle del café se cierre tras la compra",
+        )
         esperar(
             { existeTexto("Café del granjero: 1") },
             "que el café aparezca en el inventario",

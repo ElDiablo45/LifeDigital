@@ -636,6 +636,7 @@ fun MarketScreen(
                     rarity = shopRarityForKey(item.key),
                     isNew = isNewShopItem(item.key),
                     onClick = {
+                        errorMessage = null
                         selectedDetail = ShopDetailSelection.ShopItemDetail(item.key)
                     },
                 )
@@ -675,6 +676,7 @@ fun MarketScreen(
                     rarity = shopRarityForKey(def.key),
                     isNew = false,
                     onClick = {
+                        errorMessage = null
                         selectedDetail = ShopDetailSelection.CosmeticDetail(def.key)
                     },
                 )
@@ -1030,8 +1032,8 @@ private fun DarkCardActionButton(
         enabled = enabled,
         containerColor = containerColor,
         contentColor = contentColor,
-        disabledContainerColor = Color.White.copy(alpha = 0.16f),
-        disabledContentColor = Color.White.copy(alpha = 0.70f),
+        disabledContainerColor = PixelColors.ShopCardDisabledContainer,
+        disabledContentColor = PixelColors.ShopCardDisabledContent,
     )
 }
 
@@ -1058,14 +1060,14 @@ private fun WhiteShopIcon(iconKey: String, modifier: Modifier = Modifier) {
         Icon(
             painter = painterResource(libraryIcon),
             contentDescription = null,
-            tint = Color.White,
+            tint = PixelColors.CardWhite,
             modifier = modifier,
         )
         return
     }
     Box(
         modifier = modifier.graphicsLayer {
-            colorFilter = ColorFilter.tint(Color.White, BlendMode.SrcIn)
+            colorFilter = ColorFilter.tint(PixelColors.CardWhite, BlendMode.SrcIn)
         },
     ) {
         PixelShopIcon(iconKey = iconKey, modifier = Modifier.fillMaxSize())
@@ -1131,7 +1133,7 @@ private fun CloseDetailButton(onClick: () -> Unit) {
                 .semantics { contentDescription = "Cerrar" },
             contentAlignment = Alignment.Center,
         ) {
-            PixelCrossIcon(modifier = Modifier.size(20.dp), color = Color.White)
+            PixelCrossIcon(modifier = Modifier.size(20.dp), color = PixelColors.CardWhite)
         }
     }
 }
@@ -1188,7 +1190,7 @@ private fun RarityListRow(
                         fontSize = 18.sp,
                         lineHeight = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = PixelColors.CardWhite,
                         maxLines = 2,
                     )
                     Row(
@@ -1285,7 +1287,7 @@ private fun ShopDetailDialog(
                         fontSize = 23.sp,
                         lineHeight = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = PixelColors.CardWhite,
                     )
                     Text(
                         text = item.description,
@@ -1391,7 +1393,7 @@ private fun CosmeticDetailDialog(
                         fontSize = 23.sp,
                         lineHeight = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = PixelColors.CardWhite,
                     )
                     Text(
                         text = def.description,
@@ -1450,7 +1452,7 @@ private fun CosmeticDetailDialog(
                                         .height(PixelSpacing.ButtonHeight),
                                     enabled = false,
                                     containerColor = PixelColors.CardDarkElevated,
-                                    contentColor = Color.White,
+                                    contentColor = PixelColors.CardWhite,
                                 )
                             }
                             else -> {
@@ -1526,7 +1528,7 @@ private fun InventoryRow(
                         },
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = PixelColors.CardWhite,
                     )
                     if (isAdorn) {
                         Surface(

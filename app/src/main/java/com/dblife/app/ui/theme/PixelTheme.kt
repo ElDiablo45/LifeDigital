@@ -114,6 +114,14 @@ object PixelColors {
     val ShopCardTop = Color(0xFF12121C)
     val ShopCardBottom = Color(0xFF1B1B2A)
 
+    // Deshabilitado de los botones sobre la carta oscura (DarkCardActionButton
+    // de MarketScreen): tintes claros translúcidos para que la píldora y su
+    // texto se sigan viendo en ambos temas. Su par efectivo sobre
+    // ShopCardBottom lo verifica ThemeContrastTest (mismos valores que
+    // antes: blanco al 0.16 de contenedor y al 0.70 de contenido).
+    val ShopCardDisabledContainer = CardWhite.copy(alpha = 0.16f)
+    val ShopCardDisabledContent = CardWhite.copy(alpha = 0.70f)
+
     // Rediseño oscuro/claro (spec §2): tokens semánticos por tema. Los de
     // juego existentes arriba se conservan; las pantallas pasan a leer
     // estos tokens y/o MaterialTheme.colorScheme.
