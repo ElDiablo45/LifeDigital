@@ -182,6 +182,13 @@ class Fase3AppSmokeTest {
         return clickDesdeNodo(nodo)
     }
 
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        val nodo = allNodes().firstOrNull { descDe(it).contains(descripcion) } ?: return false
+        return clickDesdeNodo(nodo)
+    }
+
     /** Clic en la última coincidencia (p. ej. «Editar» del capricho tras el de la misión). */
     private fun clickUltimoPorTexto(texto: String): Boolean {
         pump()
@@ -318,7 +325,7 @@ class Fase3AppSmokeTest {
         )
 
         // Mercado negro: oferta del día habilitada, compra y vale pendiente.
-        assertTrue("click en la pestaña Mercado negro", clickPorTexto("Mercado\nnegro"))
+        assertTrue("click en la pestaña Mercado negro", clickPorDescripcion("Mercado negro"))
         esperar(
             { existeTexto("PRUEBA hamburguesa") },
             "que la oferta de hoy sea el capricho creado",
@@ -344,7 +351,7 @@ class Fase3AppSmokeTest {
         captura("fase3-3-disfrutado")
 
         // Extra: el diálogo de edición del capricho se abre y se cancela.
-        assertTrue("click en Inicio", clickPorTexto("Inicio"))
+        assertTrue("click en Inicio", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar({ existeTexto("Añadir capricho") }, "que se vea Configuración")

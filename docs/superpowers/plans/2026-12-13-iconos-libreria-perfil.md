@@ -47,7 +47,7 @@
 - [ ] **Step 1:** Barra solo iconos con los 4 destinos y semántica por destino; actualiza los taps de barra en los humos a `contentDescription` sin cambiar el resto de aserciones.
 - [ ] **Step 2:** `ProfileScreen` básica según la interfaz anterior, conectada en el shell con vuelta (`BackHandler` coherente con el resto: volver a Inicio).
 - [ ] **Step 3:** Suite verde (135 tests) y capturas nuevas de Perfil (claro y, si el harness lo permite con night, oscuro) + barra en Inicio: cuatro iconos sin letras, pastilla activa legible, Perfil con equipado visible.
-- [ ] **Step 4: Informe** (sin commit).
+- [x] **Step 4: Informe** (sin commit). **Hecha**: barra solo iconos (Inicio/Mercado/Mercado negro/Perfil, sin texto visible, nombres y `selected` en semántica), `ProfileScreen` con tarjeta del jugador, «Equipado» y accesos reutilizando flags del shell; humos con taps por `contentDescription` y paso de Perfil en Fase 5 (135 tests).
 
 ### Task 3: Verificación paralela y cierre
 

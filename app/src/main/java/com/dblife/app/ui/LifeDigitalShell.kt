@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,17 +28,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dblife.app.LifeDigitalApp
 import com.dblife.app.ui.components.BottomDestination
 import com.dblife.app.ui.components.PixelBottomIcon
@@ -50,16 +44,21 @@ import com.dblife.app.ui.screens.CalendarScreen
 import com.dblife.app.ui.screens.ConfigScreen
 import com.dblife.app.ui.screens.HomeScreen
 import com.dblife.app.ui.screens.MarketScreen
+import com.dblife.app.ui.screens.ProfileScreen
 import com.dblife.app.ui.screens.StatsScreen
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import com.dblife.app.ui.components.pixelScreenColor
-import com.dblife.app.ui.components.pixelSecondaryText
 import com.dblife.app.ui.components.pixelCardElevation
 
 /**
- * Shell principal: barra inferior pixel con 3 destinos en español
- * (Inicio, Mercado, Mercado negro) con iconos dibujados en Canvas.
+ * Shell principal: barra inferior flotante solo iconos con 4 destinos en
+ * español (Inicio, Mercado, Mercado negro, Perfil) usando los Material
+ * Symbols de librería (`ic_nav_home`, `ic_nav_store`, `ic_nav_moon`,
+ * `ic_nav_person` vía [PixelBottomIcon]). Sin texto visible de destino: el
+ * nombre de cada destino vive en su `contentDescription` exacto y el
+ * estado seleccionado en la semántica (rol Tab + `selected`, pastilla
+ * activa `secondaryContainer`).
  * Obtiene el repositorio del contenedor manual de `LifeDigitalApp`.
  */
 @Composable
@@ -69,26 +68,37 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
         (context.applicationContext as LifeDigitalApp).container.repository
     }
     var destinationOrdinal by rememberSaveable { mutableIntStateOf(0) }
-    val destination = BottomDestination.entries[destinationOrdinal.coerceIn(0, 2)]
+    val destination = BottomDestination.entries[
+        destinationOrdinal.coerceIn(0, BottomDestination.entries.lastIndex)
+    ]
     fun selectDestination(dest: BottomDestination) {
         destinationOrdinal = dest.ordinal
     }
-    // Configuración no es una 4ª pestaña: se abre desde Inicio y la shell
-    // conserva el destino elegido al volver. Calendario y Estadísticas
-    // (Fase 5) siguen el mismo patrón: se abren desde Inicio, ocultan la
-    // barra inferior y vuelven con «Volver» o con el Atrás del sistema.
+    // Configuración no es una pestaña: se abre desde Inicio (y desde Perfil)
+    // y la shell conserva el destino elegido al volver. Calendario y
+    // Estadísticas (Fase 5) siguen el mismo patrón: se abren desde Inicio o
+    // desde Perfil, ocultan la barra inferior y vuelven con «Volver» o con
+    // el Atrás del sistema.
     var showConfig by rememberSaveable { mutableStateOf(false) }
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     var showStatistics by rememberSaveable { mutableStateOf(false) }
     val showOverlay = showConfig || showCalendar || showStatistics
 
-    // El botón Atrás del sistema sale de estas pantallas a Inicio, no de la app.
+    // El botón Atrás del sistema sale de estas pantallas al destino que las
+    // abrió (Inicio o Perfil), no de la app.
     BackHandler(enabled = showOverlay) {
         when {
             showConfig -> showConfig = false
             showCalendar -> showCalendar = false
             showStatistics -> showStatistics = false
         }
+    }
+    // Perfil es un destino de la barra: su Atrás vuelve a Inicio (los
+    // overlays abiertos desde Perfil conservan su propio Atrás arriba).
+    BackHandler(
+        enabled = !showOverlay && destination == BottomDestination.PROFILE,
+    ) {
+        selectDestination(BottomDestination.HOME)
     }
 
     Scaffold(
@@ -133,6 +143,12 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
                     )
                     BottomDestination.MARKET -> MarketScreen(repository = repository)
                     BottomDestination.BLACK_MARKET -> BlackMarketScreen(repository = repository)
+                    BottomDestination.PROFILE -> ProfileScreen(
+                        repository = repository,
+                        onOpenStats = { showStatistics = true },
+                        onOpenCalendar = { showCalendar = true },
+                        onOpenConfig = { showConfig = true },
+                    )
                 }
             }
         }
@@ -140,15 +156,19 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
 }
 
 /**
- * Barra inferior flotante «Aldea viva» (Task 3): píldora de cristal despegada
- * del borde — margen lateral [PixelSpacing.ScreenMargin], 12 dp sobre el inset
- * de navegación del sistema (`navigationBarsPadding`), radio 24 dp, fondo
+ * Barra inferior flotante solo iconos («Aldea viva» + actualización §8):
+ * píldora de cristal despegada del borde — margen lateral
+ * [PixelSpacing.ScreenMargin], 12 dp sobre el inset de navegación del
+ * sistema (`navigationBarsPadding`), radio 24 dp, fondo
  * [PixelColors.GlassDark]/[PixelColors.GlassLight] según tema y borde 1 dp
  * `outline`. Al vivir en el `bottomBar` del [Scaffold], su alto total
  * (barra + respiro inferior + inset) ya entra en el padding del contenido:
- * nada queda oculto tras la píldora. Las alturas de [PixelSpacing] de los
- * items no cambian; destinos, textos y semántica M3 (rol Tab + `selected`,
- * icono y etiqueta siempre visibles) se conservan.
+ * nada queda oculto tras la píldora. Sin texto visible de destino: icono de
+ * librería de 26 dp sobre la pastilla activa `secondaryContainer` (58×36 dp,
+ * la misma en los 4 items), target clicable a todo alto (64 dp ≥ 48 dp) y
+ * semántica M3 por destino (rol Tab + `selected` + `contentDescription`
+ * exacto). Cada item pesa igual (`weight(1f)`): a 411 dp cada target mide
+ * ~94 dp y a 320 dp ~72 dp, sin salirse nunca de la píldora.
  */
 @Composable
 private fun PixelBottomBar(
@@ -173,7 +193,7 @@ private fun PixelBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(PixelSpacing.BottomBarHeight),
+                .height(64.dp),
         ) {
             BottomDestination.entries.forEach { dest ->
                 val selected = dest == current
@@ -189,8 +209,10 @@ private fun PixelBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    // Pastilla activa M3 `secondaryContainer` alrededor del icono
-                    // suave: el contenedor mide lo mismo en los 3 items.
+                    // Pastilla activa M3 `secondaryContainer` alrededor del
+                    // icono: el contenedor mide lo mismo en los 4 items y el
+                    // icono se tiñe con el par `onSecondaryContainer` /
+                    // `onSurfaceVariant` dentro de [PixelBottomIcon].
                     Box(
                         modifier = Modifier
                             .size(
@@ -207,47 +229,10 @@ private fun PixelBottomBar(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        // El icono se dibuja siempre con su paleta de reposo
-                        // (tinta `onSurface` + dorado del tema): su paleta de
-                        // seleccionado (blanco/dorado, pensada para la antigua
-                        // pastilla `primary`) quedaría casi invisible sobre la
-                        // `secondaryContainer` clara. La selección se lee en la
-                        // pastilla, en la etiqueta `onSecondaryContainer` y en
-                        // la semántica `selected`.
                         PixelBottomIcon(
                             destination = dest,
-                            selected = false,
+                            selected = selected,
                             modifier = Modifier.size(26.dp),
-                        )
-                    }
-                    // «Mercado negro» en dos líneas centradas para que no se
-                    // trunque en pantallas estrechas (411 dp).
-                    val labelText = if (dest == BottomDestination.BLACK_MARKET) {
-                        "Mercado\nnegro"
-                    } else {
-                        dest.label
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    // Zona de etiqueta de DOS líneas CONSTANTE en los 3 items:
-                    // la altura total del contenido (icono + hueco + zona) es
-                    // idéntica siempre, sin saltos entre pestañas. El texto va
-                    // pegado arriba de la zona, así «Inicio»/«Mercado» (1 línea)
-                    // comparten la primera línea de base con «Mercado negro».
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(PixelSpacing.BottomLabelHeight)
-                            .padding(horizontal = 2.dp),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        Text(
-                            text = labelText,
-                            fontSize = 14.sp,
-                            lineHeight = 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (selected) scheme.onSecondaryContainer else pixelSecondaryText(),
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
                         )
                     }
                 }

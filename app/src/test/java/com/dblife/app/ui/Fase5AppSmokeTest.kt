@@ -174,6 +174,13 @@ class Fase5AppSmokeTest {
         return clickDesdeNodo(nodo)
     }
 
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        val nodo = allNodes().firstOrNull { descDe(it).contains(descripcion) } ?: return false
+        return clickDesdeNodo(nodo)
+    }
+
     /** Pulsa el primer nodo con [texto] que no esté deshabilitado. */
     private fun clickPrimerHabilitadoPorTexto(texto: String): Boolean {
         pump()
@@ -317,7 +324,7 @@ class Fase5AppSmokeTest {
 
         // 4) Mercado → «Ropa y estilo»: «Mochila» con «Nivel 2» y el
         // «Comprar» deshabilitado (nivel 1 y saldo 10).
-        assertTrue("click en Mercado", clickPorTexto("Mercado"))
+        assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Tienda del pueblo") }, "que se abra el Mercado")
         esperar({ existeTexto("Ropa y estilo") }, "que se vea la sección «Ropa y estilo»")
         esperar({ existeTexto("Mochila") }, "que la tarjeta «Mochila» exista")
@@ -332,6 +339,13 @@ class Fase5AppSmokeTest {
 
         desplazar(4000f)
         captura("fase5-2-ropa")
+
+        // 5) Perfil desde la barra solo iconos, por `contentDescription`:
+        // título «Perfil» y sección «Equipado» visibles.
+        assertTrue("click en Perfil", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Perfil") }, "que se abra Perfil con su título")
+        esperar({ existeTexto("Equipado") }, "que Perfil muestre la sección «Equipado»")
+        captura("fase5-3-perfil")
 
         val fallo = allNodes().flatMap { textosDe(it) }.distinct()
         if (fallo.isEmpty()) fail("La app no muestra ningún texto")
@@ -357,5 +371,12 @@ class Fase5AppSmokeTest {
         esperar({ existeTexto(mesEsperado) }, "que la cabecera del mes se vea en oscuro («$mesEsperado»)")
         esperar({ existeTexto("Perfecto") }, "que la leyenda de perfecto se vea en oscuro")
         captura("fase5-oscuro-1-calendario")
+
+        assertTrue("click en Volver (Calendario oscuro)", clickPorTexto("Volver"))
+        esperar({ existeTexto("Tus misiones") }, "que se vuelva a Inicio en oscuro")
+        assertTrue("click en Perfil (oscuro)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Perfil") }, "que se abra Perfil en oscuro")
+        esperar({ existeTexto("Equipado") }, "que Perfil muestre «Equipado» en oscuro")
+        captura("fase5-oscuro-2-perfil")
     }
 }

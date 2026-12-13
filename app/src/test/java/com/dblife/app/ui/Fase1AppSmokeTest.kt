@@ -178,6 +178,23 @@ class Fase1AppSmokeTest {
         return false
     }
 
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        var actual: SemanticsNode? = allNodes().firstOrNull { descDe(it).contains(descripcion) }
+            ?: return false
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Disabled)) return false
+            if (actual.config.contains(SemanticsActions.OnClick)) {
+                val handled = actual.config[SemanticsActions.OnClick].action?.invoke() ?: false
+                pump()
+                return handled
+            }
+            actual = actual.parent
+        }
+        return false
+    }
+
     private fun escribirEnCampo(texto: String): Boolean {
         pump()
         val node = allNodes().firstOrNull {
@@ -256,7 +273,7 @@ class Fase1AppSmokeTest {
             allNodes().none { descDe(it).contains("Monedas: 20") },
         )
 
-        assertTrue("click en Mercado", clickPorTexto("Mercado"))
+        assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Escudo") }, "que Mercado muestre el Escudo de la Fase 2")
         captura("3-mercado")
 

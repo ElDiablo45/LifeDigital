@@ -792,11 +792,12 @@ fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Destino de la barra inferior. */
+/** Destino de la barra inferior. [label] es el `contentDescription` exacto. */
 enum class BottomDestination(val label: String) {
     HOME("Inicio"),
     MARKET("Mercado"),
     BLACK_MARKET("Mercado negro"),
+    PROFILE("Perfil"),
 }
 
 /**
@@ -855,67 +856,32 @@ fun PixelCrossIcon(
     }
 }
 
-/** Icono suave de la barra inferior (casa, puesto, luna nocturna). */
+/**
+ * Icono de la barra inferior: Material Symbols Rounded de librería como
+ * vector drawables locales (`ic_nav_home`, `ic_nav_store`, `ic_nav_moon`,
+ * `ic_nav_person`), teñidos con los pares M3 de la pastilla activa: el
+ * seleccionado va `onSecondaryContainer` sobre `secondaryContainer` y el
+ * resto `onSurfaceVariant` sobre el cristal. Decorativo: el nombre
+ * accesible de cada destino («Inicio», «Mercado», «Mercado negro»,
+ * «Perfil») vive en la semántica del item de la barra, no aquí.
+ */
 @Composable
 fun PixelBottomIcon(
     destination: BottomDestination,
     selected: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // Paleta por tema para la pastilla activa violeta: seleccionado = trazo
-    // claro sobre `primary`; sin seleccionar = trazo del tema sobre la barra.
     val scheme = MaterialTheme.colorScheme
-    val primary = if (selected) PixelColors.CardWhite else scheme.onSurface
-    val accent = if (selected) PixelColors.ShopGold else pixelGoldText()
-    val soft = accent
-    val doorColor = if (selected) scheme.primary else scheme.surface
-    Canvas(modifier = modifier) {
-        when (destination) {
-            BottomDestination.HOME -> {
-                val roof = Path().apply {
-                    moveTo(size.width * 0.50f, size.height * 0.10f)
-                    lineTo(size.width * 0.92f, size.height * 0.44f)
-                    lineTo(size.width * 0.08f, size.height * 0.44f)
-                    close()
-                }
-                drawPath(roof, accent)
-                rr(0.20f, 0.42f, 0.60f, 0.52f, 0.08f, primary)
-                rr(0.38f, 0.62f, 0.24f, 0.32f, 0.06f, doorColor)
-                circleAt(0.68f, 0.58f, 0.07f, accent)
-            }
-            BottomDestination.MARKET -> {
-                // Toldo festoneado con franjas.
-                val awning = Path().apply {
-                    moveTo(size.width * 0.08f, size.height * 0.14f)
-                    lineTo(size.width * 0.92f, size.height * 0.14f)
-                    lineTo(size.width * 0.92f, size.height * 0.38f)
-                    cubicTo(size.width * 0.82f, size.height * 0.28f, size.width * 0.74f, size.height * 0.28f, size.width * 0.67f, size.height * 0.38f)
-                    cubicTo(size.width * 0.58f, size.height * 0.28f, size.width * 0.50f, size.height * 0.28f, size.width * 0.42f, size.height * 0.38f)
-                    cubicTo(size.width * 0.33f, size.height * 0.28f, size.width * 0.26f, size.height * 0.28f, size.width * 0.17f, size.height * 0.38f)
-                    cubicTo(size.width * 0.12f, size.height * 0.28f, size.width * 0.08f, size.height * 0.28f, size.width * 0.08f, size.height * 0.38f)
-                    close()
-                }
-                drawPath(awning, accent)
-                listOf(0.25f, 0.50f, 0.75f).forEach { x ->
-                    line(x, 0.15f, x, 0.35f, primary, 0.07f)
-                }
-                // Postes, mostrador y mercancía.
-                line(0.17f, 0.38f, 0.17f, 0.88f, primary, 0.06f)
-                line(0.83f, 0.38f, 0.83f, 0.88f, primary, 0.06f)
-                rr(0.12f, 0.66f, 0.76f, 0.24f, 0.07f, primary)
-                circleAt(0.38f, 0.58f, 0.08f, soft)
-                circleAt(0.52f, 0.54f, 0.08f, accent)
-                circleAt(0.66f, 0.58f, 0.08f, soft)
-            }
-            BottomDestination.BLACK_MARKET -> {
-                // Media luna grande con estrella: lectura nocturna inmediata.
-                crescent(
-                    0.44f, 0.52f, 0.36f,
-                    if (selected) PixelColors.CardWhite else accent,
-                    cutDx = 0.17f, cutDy = -0.09f, cutR = 0.29f,
-                )
-                starAt(0.82f, 0.26f, 0.12f, if (selected) PixelColors.ShopGold else scheme.onSurface)
-            }
-        }
+    val drawable = when (destination) {
+        BottomDestination.HOME -> R.drawable.ic_nav_home
+        BottomDestination.MARKET -> R.drawable.ic_nav_store
+        BottomDestination.BLACK_MARKET -> R.drawable.ic_nav_moon
+        BottomDestination.PROFILE -> R.drawable.ic_nav_person
     }
+    Icon(
+        painter = painterResource(drawable),
+        contentDescription = null,
+        tint = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        modifier = modifier,
+    )
 }

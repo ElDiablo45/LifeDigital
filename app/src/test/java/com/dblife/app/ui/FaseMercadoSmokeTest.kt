@@ -165,6 +165,23 @@ class FaseMercadoSmokeTest {
         return false
     }
 
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        var actual: SemanticsNode? = allNodes().firstOrNull { descDe(it).contains(descripcion) }
+            ?: return false
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Disabled)) return false
+            if (actual.config.contains(SemanticsActions.OnClick)) {
+                val handled = actual.config[SemanticsActions.OnClick].action?.invoke() ?: false
+                pump()
+                return handled
+            }
+            actual = actual.parent
+        }
+        return false
+    }
+
     /** Pulsa el primer nodo con [texto] que no esté deshabilitado. */
     private fun clickPrimerHabilitadoPorTexto(texto: String): Boolean {
         pump()
@@ -321,7 +338,7 @@ class FaseMercadoSmokeTest {
         crearYCompletarDiaria("PRUEBA-dos", 20)
         crearYCompletarDiaria("PRUEBA-tres", 30)
 
-        assertTrue("click en Mercado", clickPorTexto("Mercado"))
+        assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Tienda del pueblo") }, "que se abra la nueva tienda")
         esperar({ existeTexto("Escudo") }, "que el banner muestre el Escudo")
 

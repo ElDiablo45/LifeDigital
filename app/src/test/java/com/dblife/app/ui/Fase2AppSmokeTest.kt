@@ -124,6 +124,13 @@ class Fase2AppSmokeTest {
             emptyList()
         }
 
+    private fun descDe(n: SemanticsNode): List<String> =
+        if (n.config.contains(SemanticsProperties.ContentDescription)) {
+            n.config[SemanticsProperties.ContentDescription]
+        } else {
+            emptyList()
+        }
+
     private fun pump() {
         ShadowLooper.idleMainLooper()
         composeRule.mainClock.advanceTimeByFrame()
@@ -156,6 +163,23 @@ class Fase2AppSmokeTest {
     private fun clickPorTexto(texto: String): Boolean {
         pump()
         var actual: SemanticsNode? = allNodes().firstOrNull { textosDe(it).contains(texto) }
+            ?: return false
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Disabled)) return false
+            if (actual.config.contains(SemanticsActions.OnClick)) {
+                val handled = actual.config[SemanticsActions.OnClick].action?.invoke() ?: false
+                pump()
+                return handled
+            }
+            actual = actual.parent
+        }
+        return false
+    }
+
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        var actual: SemanticsNode? = allNodes().firstOrNull { descDe(it).contains(descripcion) }
             ?: return false
         while (actual != null) {
             if (actual.config.contains(SemanticsProperties.Disabled)) return false
@@ -256,7 +280,7 @@ class Fase2AppSmokeTest {
         // Mercado real (rediseño tienda): Escudo en el banner destacado sin
         // scroll, Frasco en la rejilla con precios y límites, e inventario
         // vacío porque sus filas solo aparecen con stock > 0.
-        assertTrue("click en Mercado", clickPorTexto("Mercado"))
+        assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Escudo") }, "que el Mercado muestre «Escudo» en el banner")
         assertTrue("debe verse la cinta «Tienda del pueblo»", existeTexto("Tienda del pueblo"))
         assertTrue("debe verse «Frasco de vida» en la rejilla", existeTexto("Frasco de vida"))

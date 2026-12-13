@@ -1187,9 +1187,11 @@ private fun StatChip(text: String, maxWidth: Dp) {
 /**
  * XP dentro del nivel actual y XP necesaria para el siguiente, con la misma
  * curva que `Levels` en dominio (solo lectura, sin tocarlo): el nivel `n`
- * necesita `100 * n^1,5` XP y los umbrales son acumulados.
+ * necesita `100 * n^1,5` XP y los umbrales son acumulados. `internal` para
+ * reutilizar exactamente este cálculo (y su semántica «Experiencia: X de Y»)
+ * en la tarjeta del jugador de Perfil, sin duplicar la curva.
  */
-private fun xpProgressInLevel(player: Player): Pair<Int, Int> {
+internal fun xpProgressInLevel(player: Player): Pair<Int, Int> {
     fun neededFor(level: Int): Int = (100 * level.toDouble().pow(1.5)).roundToInt()
     val level = player.level.coerceAtLeast(1)
     var startOfLevel = 0
