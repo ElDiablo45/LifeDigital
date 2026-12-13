@@ -1,0 +1,35 @@
+<!-- ic_lucide_flask_conical - Lucide "flask-conical" (trazo fino elementos: path, path, path).
+     Origen: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/flask-conical.svg
+     (Lucide, licencia ISC), viewBox 0 0 24 24, stroke-width 2, linecap/linejoin round.
+     Convertido a vector drawable (viewport 24): path/circle/rect pasan a pathData;
+     strokeColor/fillColor #FF000000 neutro y fill transparente salvo la variante
+     rellena, para que el tint de Compose (Icon, SrcIn) mande sobre el trazo.
+     Nombre Lucide con guión; en recurso Android va con guion bajo.
+     -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M6.453 15h11.094" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8.5 2h7" />
+</vector>

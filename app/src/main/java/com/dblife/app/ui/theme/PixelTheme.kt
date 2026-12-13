@@ -1,13 +1,11 @@
 package com.dblife.app.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -24,11 +22,18 @@ import androidx.core.view.WindowCompat
 import com.dblife.app.R
 
 /**
- * Paleta cálida de pueblo/granja y de tienda móvil (arte original para dbLife).
+ * Tokens de color de la app.
  *
- * Los nombres `Pixel*` se conservan como compatibilidad de imports: la UI ya
- * no dibuja píxeles ni usa la fuente pixel; el acabado es el de una tienda de
- * juego móvil (morado vibrante, dorado, verde y tarjetas claras).
+ * Los nombres `Pixel*` se conservan como compatibilidad de imports. El
+ * esquema de interfaz es el **único oscuro profesional** del spec
+ * `2026-12-13-ui-profesional-design.md` §2 (sin tema claro ni seguimiento
+ * del sistema): los tokens canónicos limpios son [Background], [Surface],
+ * [SurfaceElevated], [Border], [TextPrimary], [TextSecondary], [TextMuted],
+ * [Accent], [AccentText], [PriceGold], [Danger] y [Success]; los de rareza
+ * se conservan con sus hex del spec anterior y solo tiñen la loseta del
+ * icono de tienda (borde + resplandor) y su etiqueta. El resto de familias
+ * (escenas, juego, tienda anterior) se conservan hasta la Task 2 de esa
+ * misma implementación, que retira las escenas y migra las pantallas.
  */
 object PixelColors {
     val SkyTop = Color(0xFF7EC8E3)
@@ -61,10 +66,9 @@ object PixelColors {
     val HeartRed = Color(0xFFE63946)
     val HeartDark = Color(0xFFB91E2E)
     val HeartEmpty = Color(0xFFD8C7C0)
-    // Corazón vacío en claro (M1): misma familia cálida oscurecida a
-    // #9A8B7A para superar 3:1 sobre GlassLight (blanco al 0.94) compuesto
-    // sobre SkyTop (mide 3.19:1; #D8C7C0 medía ~1.58:1 ahí. Lo verifica
-    // ThemeContrastTest). En oscuro se conserva HeartEmpty.
+    // Corazón vacío en claro (M1): familia cálida oscurecida #9A8B7A.
+    // PixelWidgets aún lo lee en su rama clara hasta la Task 2 (con el
+    // tema único esa rama ya no aparece en la app); no borrar todavía.
     val HeartEmptyLight = Color(0xFF9A8B7A)
     val CoinGold = Color(0xFFFFC93C)
     val CoinLight = Color(0xFFFFEC8B)
@@ -97,14 +101,19 @@ object PixelColors {
     val SoftLavenderBg = Color(0xFFF2EFFF)
     val CardWhite = Color(0xFFFFFFFF)
     val InkSoft = Color(0xFF4A3560)
-    val TextMuted = Color(0xFF7A6A8A)
+
+    // Texto apagado del esquema único profesional (spec §2): solo para
+    // texto grande/pesado (≥14sp bold) o secundario grande; para el resto
+    // se usa TextSecondary. Los trazos decorativos de PixelIcons lo siguen
+    // usando como gris apagado.
+    val TextMuted = Color(0xFF8E8E96)
 
     // Tienda por rarezas (spec §9, tabla literal del usuario): color de
     // borde/resplandor y de chip de cada rareza, el degradado casi negro
-    // azulado de la carta oscura (mismo en ambos temas) y la tinta oscura
-    // de los chips (≥4.5:1 sobre los cinco colores; verifica
-    // ThemeContrastTest). El texto blanco y el precio dorado de la carta
-    // se miden sobre el extremo claro del degradado (ShopCardBottom).
+    // azulado de la carta oscura de la iteración anterior (se retira en la
+    // Task 2 de la UI profesional, que deja las tarjetas neutras) y la
+    // tinta oscura de los chips (≥4.5:1 sobre los cinco colores; verifica
+    // ThemeContrastTest).
     val RarityBasico = Color(0xFFC9CBD6)
     val RarityComun = Color(0xFF22C55E)
     val RarityRara = Color(0xFF3B82F6)
@@ -115,86 +124,71 @@ object PixelColors {
     val ShopCardBottom = Color(0xFF1B1B2A)
 
     // Deshabilitado de los botones sobre la carta oscura (DarkCardActionButton
-    // de MarketScreen): tintes claros translúcidos para que la píldora y su
-    // texto se sigan viendo en ambos temas. Su par efectivo sobre
-    // ShopCardBottom lo verifica ThemeContrastTest (mismos valores que
-    // antes: blanco al 0.16 de contenedor y al 0.70 de contenido).
+    // de MarketScreen, hasta la Task 2): tintes claros translúcidos para
+    // que la píldora y su texto se sigan viendo (blanco al 0.16 de
+    // contenedor y al 0.70 de contenido).
     val ShopCardDisabledContainer = CardWhite.copy(alpha = 0.16f)
     val ShopCardDisabledContent = CardWhite.copy(alpha = 0.70f)
 
-    // Rediseño oscuro/claro (spec §2): tokens semánticos por tema. Los de
-    // juego existentes arriba se conservan; las pantallas pasan a leer
-    // estos tokens y/o MaterialTheme.colorScheme.
-    val BgDark = Color(0xFF0D0D17)
-    val SurfaceDark = Color(0xFF14121F)
-    val CardDark = Color(0xFF1C1A2B)
-    val CardDarkElevated = Color(0xFF262238)
+    // ── Esquema único oscuro profesional (spec UI profesional §2) ──
+    // Tokens canónicos para código nuevo (Task 2 en adelante). Los pares
+    // de texto de este sistema los verifica ThemeContrastTest (≥4.5:1).
+    // Nota sobre Border: #262628 sobre Background mide ~1.31:1 y sobre
+    // Surface ~1.22:1; es el borde fino decorativo de panel del mockup
+    // aprobado (1 dp), no un borde interactivo con significado, por lo
+    // que no se le exige el 3.0:1 de los bordes interactivos.
+    val Background = Color(0xFF0A0A0B)
+    val Surface = Color(0xFF141416)
+    val SurfaceElevated = Color(0xFF1B1B1E)
+    val Border = Color(0xFF262628)
+    val TextPrimary = Color(0xFFF5F5F5)
+    val TextSecondary = Color(0xFFA1A1AA)
+    // TextMuted (#8E8E96) está definido más arriba, junto a los tokens de
+    // tienda: ver su comentario (solo texto grande/pesado).
+    val Accent = Color(0xFF2563EB)
+    val AccentText = Color(0xFF60A5FA)
+    val PriceGold = Color(0xFFFACC15)
+    val Danger = Color(0xFFF2555A)
+    // Mismo hex que RarityComun por decisión del spec §2 («Nuevo»,
+    // completadas): token semántico propio, no alias de rareza.
+    val Success = Color(0xFF22C55E)
 
-    // Desviación del valor de la tabla del spec §2 (#322E4D medía 1.50:1
-    // sobre BgDark): aclarado en la misma familia para superar el mínimo
-    // 3.0:1 de bordes con significado (ThemeContrastTest lo verifica).
-    // Segundo ajuste (Aldea viva Task 2): #6E6A8F medía 2.38:1 contra la
-    // escena nocturna NightMid detrás del cristal; aclarado a #8480A0
-    // (3.22:1 contra NightMid, 5.13:1 contra BgDark, ratios del test).
-    val BorderDark = Color(0xFF8480A0)
-    val TextDarkPrimary = Color(0xFFF2F1F8)
-    val TextDarkSecondary = Color(0xFFA7A3BC)
-    val TextDarkDisabled = Color(0xFF6E6A82)
+    // Alias de compatibilidad con los nombres del tema dual anterior.
+    // Solo se conservan los que las pantallas/componentes actuales aún
+    // leen fuera de PixelTheme (la Task 2 los migra a los canónicos y
+    // los retira): BgDark (PixelBackground), CardDark y CardDarkElevated
+    // (PixelKit, MarketScreen), TextDarkSecondary y ErrorDark
+    // (MarketScreen). Los demás nombres oscuros solo los usaba este
+    // archivo (grep en app/src) y se han retirado con el esquema dual.
+    val BgDark = Background
+    val CardDark = Surface
+    val CardDarkElevated = SurfaceElevated
+    val TextDarkSecondary = TextSecondary
+    val ErrorDark = Danger
 
-    /** Primario oscuro del esquema oscuro (botón principal violeta, spec §2). */
-    val PrimaryDark = Color(0xFF7C3AED)
-
-    /** Error del esquema oscuro (danger #F2555A del spec §2). */
-    val ErrorDark = Color(0xFFF2555A)
-
-    /** Error del esquema claro (danger #C62636 del spec §2). */
-    val ErrorLight = Color(0xFFC62636)
-
-    val BgLight = Color(0xFFF4F2FF)
-
-    // Desviación del valor de la tabla del spec §2 (#DDD6F3 medía 1.40:1
-    // sobre blanco): oscurecido en la misma familia lavanda para superar
-    // el mínimo 3.0:1 de bordes con significado (ThemeContrastTest).
-    // Segundo ajuste (Aldea viva Task 2): #8F84B8 medía 1.83:1 contra el
-    // cielo SkyTop detrás del cristal; oscurecido a #645C81 (3.32:1 contra
-    // SkyTop, 6.20:1 contra blanco, ratios del test).
-    val BorderLight = Color(0xFF645C81)
-    val TextLightPrimary = Color(0xFF241A38)
-    val TextLightSecondary = Color(0xFF5E5480)
-    // Ajuste B2 del revisor: #9A6B00 sobre GlassLight compuesto sobre
-    // NightLow (Mercado negro en claro) medía ~4.28:1; #8F6200 sube a
-    // ~4.89:1 ahí y ~5.36:1 sobre blanco opaco (ThemeContrastTest).
+    // Tokens claros aún leídos fuera de este archivo hasta la Task 2
+    // (grep confirma usos en LifeDigitalShell/PixelKit/PixelWidgets, que
+    // todavía ramifican con isSystemInDarkTheme): NO borrar todavía.
+    // El resto de tokens claros (BgLight, BorderLight, TextLightPrimary,
+    // TextLightSecondary, ErrorLight, los contenedores *Light de M3) solo
+    // los usaban este archivo y ThemeContrastTest, ya reescrito: se han
+    // retirado con el esquema claro.
     val GoldTextLight = Color(0xFF8F6200)
     val GreenLight = Color(0xFF2E7D46)
 
-    // Botón verde de acción en oscuro (spec §2): relleno #57D977 con texto
-    // oscuro #06130B (10.49:1 verificado en ThemeContrastTest). En claro se
-    // usa GreenLight con blanco (5.07:1). Tokens de tema, no hex por pantalla.
+    // Botón verde de acción (PixelKit hasta la Task 2): relleno #57D977
+    // con texto oscuro #06130B. En la rama clara heredada se usa
+    // GreenLight con blanco (ver arriba).
     val GreenActionDark = Color(0xFF57D977)
     val GreenActionDarkText = Color(0xFF06130B)
 
-    // Cristal de los paneles «Aldea viva» (Task 2): superficie del tema con
-    // el alpha del spec §2 (0.92 oscuro / 0.94 claro), para componer sobre
-    // la escena. Tokens de tema, no hex ni alphas sueltos en pantallas.
-    val GlassDark = SurfaceDark.copy(alpha = 0.92f)
+    // Cristal «Aldea viva» (LifeDigitalShell/PixelKit hasta la Task 2):
+    // superficie del tema con alpha, para componer sobre la escena.
+    val GlassDark = Surface.copy(alpha = 0.92f)
     val GlassLight = CardWhite.copy(alpha = 0.94f)
 
-    // Roles contenedor M3 claros (Task 2): tintes pálidos de la familia de
-    // cada acento (violeta de marca, verde de acción, rojo de peligro); el
-    // dorado de juego vive como terciario en ambos temas (GoldAction de
-    // base, ShopGold como contenedor, tinta Ink encima en ambos: ver test).
-    val PrimaryContainerLight = Color(0xFFEADDFF)
-    val SecondaryContainerLight = Color(0xFFD9EEDB)
-    val OnSecondaryContainerLight = Color(0xFF1B3A24)
-    val ErrorContainerLight = Color(0xFFF9DEDC)
-    val OnErrorContainerLight = Color(0xFF410E0B)
-    val SurfaceContainerHighLight = Color(0xFFE7E1FF)
-
-    // Roles contenedor M3 oscuros (Task 2): SecondaryDark es el lila claro
-    // que ya era `secondary` en el esquema oscuro (onSecondary = BgDark);
-    // su contenedor es un violeta apagado de la misma familia.
-    val SecondaryDark = Color(0xFFA78BFA)
-    val SecondaryContainerDark = Color(0xFF352E5B)
+    // Contenedor de error del esquema único (rol M3 errorContainer):
+    // rojo oscuro apagado con texto claro encima, solo interno al tema.
     val ErrorContainerDark = Color(0xFF601410)
     val OnErrorContainerDark = Color(0xFFF9DEDC)
 }
@@ -347,76 +341,60 @@ private val SoftTypography = Typography(
 )
 
 /**
- * Esquema claro: evolución de la tienda lavanda, refinado con los tokens
- * claros del spec §2 (mismo esqueleto que el esquema anterior).
+ * Esquema único oscuro profesional (spec UI profesional §2): siempre el
+ * mismo, sin variante clara ni seguimiento del sistema.
+ *
+ * Mapeo de roles: [Accent] (#2563EB) es `primary`/`primaryContainer`
+ * (botón principal sólido con texto blanco: `onPrimary`/`onPrimaryContainer`,
+ * par ≥4.5:1 verificado en ThemeContrastTest); [AccentText] (#60A5FA) es
+ * `secondary` (texto e indicadores de acento sobre fondo oscuro, el rol
+ * que `pixelAccentText()` ya leía en su rama oscura). El terciario dorado
+ * de juego se conserva tal cual hasta la Task 2 ([PriceGold] es el token
+ * de precio de tienda, no un rol M3). El borde [Border] (#262628) es el
+ * borde fino de panel aprobado en el mockup (decorativo, ~1.3:1).
  */
-private val SoftLightColorScheme = lightColorScheme(
-    primary = PixelColors.ShopPurpleTop,
-    onPrimary = PixelColors.Cream,
-    primaryContainer = PixelColors.PrimaryContainerLight,
-    onPrimaryContainer = PixelColors.TextLightPrimary,
-    secondary = PixelColors.GreenLight,
-    onSecondary = PixelColors.CardWhite,
-    secondaryContainer = PixelColors.SecondaryContainerLight,
-    onSecondaryContainer = PixelColors.OnSecondaryContainerLight,
-    tertiary = PixelColors.GoldAction,
-    onTertiary = PixelColors.Ink,
-    tertiaryContainer = PixelColors.ShopGold,
-    onTertiaryContainer = PixelColors.Ink,
-    background = PixelColors.BgLight,
-    onBackground = PixelColors.TextLightPrimary,
-    surface = PixelColors.CardWhite,
-    onSurface = PixelColors.TextLightPrimary,
-    surfaceVariant = PixelColors.BgLight,
-    onSurfaceVariant = PixelColors.TextLightSecondary,
-    surfaceContainerLow = PixelColors.BgLight,
-    surfaceContainer = PixelColors.SoftLavenderBg,
-    surfaceContainerHigh = PixelColors.SurfaceContainerHighLight,
-    outline = PixelColors.BorderLight,
-    outlineVariant = PixelColors.BorderLight,
-    error = PixelColors.ErrorLight,
-    onError = PixelColors.CardWhite,
-    errorContainer = PixelColors.ErrorContainerLight,
-    onErrorContainer = PixelColors.OnErrorContainerLight,
-)
-
-/**
- * Esquema oscuro sobrio con acentos de juego (spec §2): base casi negra
- * azulada, tarjetas un paso más claras y violeta de marca como acento.
- */
-private val SoftDarkColorScheme = darkColorScheme(
-    primary = PixelColors.PrimaryDark,
+private val ProfessionalColorScheme = darkColorScheme(
+    primary = PixelColors.Accent,
     onPrimary = PixelColors.CardWhite,
-    primaryContainer = PixelColors.CardDarkElevated,
-    onPrimaryContainer = PixelColors.TextDarkPrimary,
-    secondary = PixelColors.SecondaryDark,
-    onSecondary = PixelColors.BgDark,
-    secondaryContainer = PixelColors.SecondaryContainerDark,
-    onSecondaryContainer = PixelColors.TextDarkPrimary,
+    primaryContainer = PixelColors.Accent,
+    onPrimaryContainer = PixelColors.CardWhite,
+    secondary = PixelColors.AccentText,
+    onSecondary = PixelColors.Background,
+    secondaryContainer = PixelColors.SurfaceElevated,
+    onSecondaryContainer = PixelColors.TextPrimary,
     tertiary = PixelColors.GoldAction,
     onTertiary = PixelColors.Ink,
     tertiaryContainer = PixelColors.ShopGold,
     onTertiaryContainer = PixelColors.Ink,
-    background = PixelColors.BgDark,
-    onBackground = PixelColors.TextDarkPrimary,
-    surface = PixelColors.SurfaceDark,
-    onSurface = PixelColors.TextDarkPrimary,
-    surfaceVariant = PixelColors.CardDark,
-    onSurfaceVariant = PixelColors.TextDarkSecondary,
-    surfaceContainerLow = PixelColors.SurfaceDark,
-    surfaceContainer = PixelColors.CardDark,
-    surfaceContainerHigh = PixelColors.CardDarkElevated,
-    outline = PixelColors.BorderDark,
-    outlineVariant = PixelColors.BorderDark,
-    error = PixelColors.ErrorDark,
-    onError = PixelColors.BgDark,
+    background = PixelColors.Background,
+    onBackground = PixelColors.TextPrimary,
+    surface = PixelColors.Surface,
+    onSurface = PixelColors.TextPrimary,
+    surfaceVariant = PixelColors.SurfaceElevated,
+    onSurfaceVariant = PixelColors.TextSecondary,
+    surfaceDim = PixelColors.Background,
+    surfaceBright = PixelColors.SurfaceElevated,
+    surfaceContainerLowest = PixelColors.Background,
+    surfaceContainerLow = PixelColors.Surface,
+    surfaceContainer = PixelColors.Surface,
+    surfaceContainerHigh = PixelColors.SurfaceElevated,
+    surfaceContainerHighest = PixelColors.SurfaceElevated,
+    outline = PixelColors.Border,
+    outlineVariant = PixelColors.Border,
+    error = PixelColors.Danger,
+    onError = PixelColors.Background,
     errorContainer = PixelColors.ErrorContainerDark,
     onErrorContainer = PixelColors.OnErrorContainerDark,
+    inverseSurface = PixelColors.TextPrimary,
+    inverseOnSurface = PixelColors.Background,
+    inversePrimary = PixelColors.Accent,
 )
 
 @Composable
 fun PixelTheme(content: @Composable () -> Unit) {
-    val darkTheme = isSystemInDarkTheme()
+    // Tema único oscuro profesional: nunca se consulta el tema del sistema
+    // (sin isSystemInDarkTheme); la barra de estado lleva siempre iconos
+    // claros sobre el fondo oscuro.
     val view = LocalView.current
     val activity = LocalContext.current as? Activity
     if (!view.isInEditMode && activity != null) {
@@ -424,11 +402,11 @@ fun PixelTheme(content: @Composable () -> Unit) {
             val window = activity.window
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             WindowCompat.getInsetsController(window, view)
-                .isAppearanceLightStatusBars = !darkTheme
+                .isAppearanceLightStatusBars = false
         }
     }
     MaterialTheme(
-        colorScheme = if (darkTheme) SoftDarkColorScheme else SoftLightColorScheme,
+        colorScheme = ProfessionalColorScheme,
         typography = SoftTypography,
         shapes = SoftShapes,
         content = content,
