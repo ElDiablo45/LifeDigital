@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.dblife.app.LifeDigitalApp
+import com.dblife.app.system.update.UpdateChecker
+import com.dblife.app.system.update.UpdateFetcher
 import com.dblife.app.ui.theme.LocalPixelBreathing
 import com.dblife.app.ui.theme.PixelTheme
 import kotlinx.coroutines.flow.first
@@ -61,7 +63,12 @@ class OnboardingSmokeTest {
                 CompositionLocalProvider(
                     LocalPixelBreathing provides false,
                 ) {
-                    LifeDigitalShell()
+                    // Fetcher nulo inyectado: al terminar el asistente el
+                    // shell chequea actualizaciones y este humo no debe
+                    // tocar la red real (sin cambios de comportamiento).
+                    LifeDigitalShell(
+                        updateChecker = UpdateChecker(UpdateFetcher { null }),
+                    )
                 }
             }
         }

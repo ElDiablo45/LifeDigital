@@ -24,8 +24,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.R
 import com.dblife.app.core.GameConfig
@@ -153,10 +156,27 @@ fun ProfileScreen(
     }
 }
 
-/** Tarjeta del jugador: Nivel/XP, monedas y racha, y corazones. */
+/** Tarjeta del jugador: Nivel/XP, monedas y racha, corazones y versión de la app. */
 @Composable
 private fun PlayerCard(player: Player) {
     val (xpInLevel, xpNeeded) = xpProgressInLevel(player)
+    // Versión instalada visible (sistema de versiones, spec §1): leída del
+    // PackageManager —BuildConfig no se genera en este proyecto (AGP 8.13
+    // sin `buildFeatures.buildConfig`)—; si no se puede leer, la línea se
+    // omite sin tocar nada más de la tarjeta.
+    val context = LocalContext.current
+    val installedVersion = remember(context) {
+        try {
+            val packageInfo =
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            Pair(
+                packageInfo.versionName.orEmpty(),
+                PackageInfoCompat.getLongVersionCode(packageInfo).toInt(),
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
     Surface(
         color = pixelCardColor(),
         border = pixelSubtleBorder(),
@@ -244,6 +264,19 @@ private fun PlayerCard(player: Player) {
                     lives = player.lives,
                     maxLives = GameConfig.maxLives,
                     heartSize = 22.dp,
+                )
+            }
+            // Pie de la tarjeta: versión visible de la app instalada.
+            val version = installedVersion
+            if (version != null && version.first.isNotBlank()) {
+                Text(
+                    text = "dbLife v${version.first} · código ${version.second}",
+                    fontSize = 14.sp,
+                    color = pixelSecondaryText(),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
