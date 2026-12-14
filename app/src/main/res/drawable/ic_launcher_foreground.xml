@@ -1,14 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Casita pixel original: tejado, pared, puerta y ventana. Sin suavizado (formas rectangulares). -->
+<!-- Brote blanco (Lucide "sprout", ISC) centrado en la zona segura del icono
+     adaptativo (108dp), sobre el azul de marca del fondo. El grupo escala el
+     glifo de 24 a ~66dp de viewport para que la máscara del launcher
+     (círculo/squircle) nunca lo recorte. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#8D5524" android:pathData="M18,44 L54,18 L90,44 L84,44 L54,24 L24,44 Z" />
-    <path android:fillColor="#F2C078" android:pathData="M28,44 L80,44 L80,84 L28,84 Z" />
-    <path android:fillColor="#6B3A14" android:pathData="M48,84 L48,62 L60,62 L60,84 Z" />
-    <path android:fillColor="#FFF3B0" android:pathData="M34,52 L42,52 L42,60 L34,60 Z" />
-    <path android:fillColor="#FFF3B0" android:pathData="M66,52 L74,52 L74,60 L66,60 Z" />
-    <path android:fillColor="#5E8C31" android:pathData="M14,84 L94,84 L94,92 L14,92 Z" />
+    <group
+        android:translateX="21"
+        android:translateY="21"
+        android:scaleX="2.75"
+        android:scaleY="2.75">
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M5 21h14" />
+    </group>
 </vector>
