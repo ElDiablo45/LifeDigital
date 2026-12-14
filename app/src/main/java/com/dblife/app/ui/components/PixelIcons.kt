@@ -91,12 +91,18 @@ private fun DrawScope.starAt(cx: Float, cy: Float, r: Float, color: Color) {
 // ---------------------------------------------------------------------------
 
 /**
- * Icono de línea fina de una misión (Lucide como vector drawables locales,
- * tint neutro del tema: `onSurfaceVariant`; la firma no lleva color).
+ * Icono de línea fina de una misión (Lucide como vector drawables locales).
+ * Tint neutro del tema por defecto (`onSurfaceVariant`); el llamante puede
+ * pasar uno explícito (p. ej. blanco sobre la loseta de una misión
+ * completada en Inicio).
  * Clave desconocida: estrella de línea (`ic_lucide_star`), misma que `star`.
  */
 @Composable
-fun PixelMissionIcon(iconKey: String, modifier: Modifier = Modifier) {
+fun PixelMissionIcon(
+    iconKey: String,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+) {
     val drawable = when (iconKey) {
         "leaf" -> R.drawable.ic_lucide_sprout
         "water" -> R.drawable.ic_lucide_droplet
@@ -111,7 +117,7 @@ fun PixelMissionIcon(iconKey: String, modifier: Modifier = Modifier) {
     Icon(
         painter = painterResource(drawable),
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
     )
 }

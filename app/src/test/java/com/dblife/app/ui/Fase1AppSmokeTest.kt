@@ -259,9 +259,17 @@ class Fase1AppSmokeTest {
         assertTrue("la misión debe verse Hecha", existeTexto("Hecha"))
         captura("2-completada")
 
-        // Una sola vez de verdad: el botón queda deshabilitado y un segundo
-        // intento no puede volver a pagar (el contador sigue en 10, no en 20).
-        assertTrue("Completar debe quedar deshabilitado al completar", estaDeshabilitado("Completar"))
+        // Una sola vez de verdad: la fila completada ya no muestra botones
+        // de acción, así que no hay segundo intento posible (el contador
+        // sigue en 10, no en 20).
+        assertTrue(
+            "al completar no se muestra «Completar» en la fila",
+            !existeTexto("Completar"),
+        )
+        assertTrue(
+            "al completar tampoco se muestra «+1» en la fila",
+            !existeTexto("+1"),
+        )
         assertTrue("el segundo intento no debe aceptarse", !clickPorTexto("Completar"))
         pump()
         assertTrue(

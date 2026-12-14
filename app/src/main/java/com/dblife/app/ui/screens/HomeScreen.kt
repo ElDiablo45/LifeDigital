@@ -2,7 +2,6 @@ package com.dblife.app.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -41,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -721,7 +721,15 @@ fun HomeScreen(
                     // ahora; total = nº de misiones de la frecuencia.
                     if (missions.isNotEmpty()) {
                         orderedFrequencies.forEach { frequency ->
-                            val sectionMissions = grouped[frequency].orEmpty()
+                            val rawSectionMissions = grouped[frequency].orEmpty()
+                            // Orden solo de presentación en Inicio: primero
+                            // las pendientes y al final las completadas de
+                            // la sección. Estable (filter conserva el orden
+                            // relativo dentro de cada grupo); el dominio y
+                            // el repositorio no cambian.
+                            val sectionMissions =
+                                rawSectionMissions.filter { !it.completed } +
+                                    rawSectionMissions.filter { it.completed }
                             item(key = "header-$frequency") {
                                 SectionHeader(
                                     label = sectionLabel(frequency),
@@ -1149,25 +1157,58 @@ private fun MissionCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Loseta inicial de la fila: el icono propio de la misión
-                // (el elegido al crearla) en loseta neutra. Al completarla,
-                // el icono se sustituye por un check blanco Lucide dentro
-                // de un círculo `Success` verde; la píldora «Hecha» y los
-                // textos «Completada…» de la fila se conservan (nunca solo
-                // color). Ambos iconos son decorativos: la semántica de la
-                // fila completada sigue siendo su texto completo.
+                // (el elegido al crearla). Pendiente: loseta neutra con el
+                // icono en tint del tema. Completada: el MISMO icono propio
+                // en blanco sobre la loseta oscura, con borde `Success` y
+                // resplandor suave verde (halo translúcido + sombra
+                // tintada, el patrón de las losetas de rareza de tienda).
+                // La píldora «Hecha» y los textos «Completada…» de la fila
+                // se conservan (nunca solo color). Ambos iconos son
+                // decorativos: la semántica de la fila completada sigue
+                // siendo su texto completo.
                 if (completed) {
+                    val tileShape = RoundedCornerShape(12.dp)
                     Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(PixelColors.Success, CircleShape),
+                        modifier = Modifier.size(48.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_lucide_check),
-                            contentDescription = null,
-                            tint = PixelColors.CardWhite,
-                            modifier = Modifier.size(22.dp),
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    PixelColors.Success.copy(alpha = 0.20f),
+                                    RoundedCornerShape(16.dp),
+                                ),
                         )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .padding(4.dp)
+                                .background(
+                                    PixelColors.Success.copy(alpha = 0.28f),
+                                    tileShape,
+                                ),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = tileShape,
+                                    ambientColor = PixelColors.Success,
+                                    spotColor = PixelColors.Success,
+                                )
+                                .background(pixelCardElevatedColor(), tileShape)
+                                .border(1.5.dp, PixelColors.Success, tileShape)
+                                .padding(8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PixelMissionIcon(
+                                iconKey = mission.iconKey,
+                                modifier = Modifier.fillMaxSize(),
+                                tint = PixelColors.CardWhite,
+                            )
+                        }
                     }
                 } else {
                     Box(
@@ -1241,7 +1282,10 @@ private fun MissionCard(
 
                 // Acción a la derecha según el tipo de verificación (los
                 // mismos botones, textos y estados de habilitación de
-                // siempre, ahora en columna junto al título).
+                // siempre, ahora en columna junto al título). En una fila
+                // completada no hay columna de botones: quedan la píldora
+                // «Hecha», los textos de cobro y la barra verde.
+                if (!completed) {
                 when (mission.verifyType) {
                     VerifyType.MANUAL -> {
                         Column(
@@ -1257,7 +1301,7 @@ private fun MissionCard(
                                 text = "Completar",
                                 onClick = onComplete,
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !busy && !completed,
+                                enabled = !busy,
                                 maxLines = 2,
                             )
                             PixelTonalButton(
@@ -1266,14 +1310,13 @@ private fun MissionCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(PixelSpacing.ButtonHeight),
-                                enabled = !busy && !completed,
+                                enabled = !busy,
                             )
                         }
                     }
 
                     VerifyType.TIMER -> {
                         val session = runningSession
-                        if (!completed) {
                             if (session == null) {
                                 // Sin alto fijo: el kit impone mínimo 48 dp y
                                 // la etiqueta a dos líneas crece sin recortarse.
@@ -1295,7 +1338,6 @@ private fun MissionCard(
                                     fontSize = 14.sp,
                                 )
                             }
-                        }
                     }
 
                     VerifyType.HEALTH_CONNECT -> {
@@ -1326,6 +1368,7 @@ private fun MissionCard(
                             }
                         }
                     }
+                }
                 }
             }
 
