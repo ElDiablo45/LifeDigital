@@ -32,7 +32,7 @@
 - [ ] **Step 1: Tests (rojo)**: repo con BD en memoria — por defecto `characterImagePath` emite `null`; guardar una ruta y releerla; poner `null` (quitar) y releer `null`; migración 6→7 con BD en fichero (datos de jugador/misión previos conservados, `settings` vacía o con null) y cadena 1→7.
 - [ ] **Step 2:** Implementa entidad/DAO/migración/repo siguiendo el patrón de `CosmeticState` (singleton, upsert). Las mutaciones siguen el patrón del repo (liquidación previa si esa es la convención de las mutaciones de estado; si `setCharacterImagePath` es ajuste cosmético sin efecto de juego, documéntalo en el KDoc y sé consistente con `equipCosmetic`).
 - [ ] **Step 3:** Suite de datos/dominio verde (`--tests "com.dblife.app.data.*" --tests "com.dblife.app.domain.*"` + completa sin regresiones en humos: la interfaz nueva no rompe firmas existentes). Registra `MIGRATION_6_7` en los tests de migración antiguos solo si hace falta compilarlos (como en la v6) y repórtalo.
-- [ ] **Step 4: Informe** (sin commit).
+- [x] **Step 4: Informe** (sin commit). **Hecha**: tabla `settings` singleton (BD v7, cadena 1→…→7), `characterImagePath`/`setCharacterImagePath` con liquidación previa (decisión documentada y fijada por test), 6 tests nuevos (142 en total) y migraciones antiguas registradas sin cambiar aserciones.
 
 ### Task 2: UI — hueco de personaje, sección en Configuración, icono y contadores (interfaz-pixel)
 

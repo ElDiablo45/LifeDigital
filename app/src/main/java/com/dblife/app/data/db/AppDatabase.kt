@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.dblife.app.data.dao.AppSettingsDao
 import com.dblife.app.data.dao.BlackCouponDao
 import com.dblife.app.data.dao.BlackItemDao
 import com.dblife.app.data.dao.BlackOfferDao
@@ -20,6 +21,7 @@ import com.dblife.app.data.dao.PurchaseLogDao
 import com.dblife.app.data.dao.ReminderDao
 import com.dblife.app.data.dao.ResurrectionDao
 import com.dblife.app.data.dao.TimerSessionDao
+import com.dblife.app.data.entity.AppSettingsEntity
 import com.dblife.app.data.entity.BlackCouponEntity
 import com.dblife.app.data.entity.BlackItemDefEntity
 import com.dblife.app.data.entity.BlackOfferEntity
@@ -38,7 +40,7 @@ import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
 import com.dblife.app.data.entity.TimerSessionEntity
 
-/** Base de datos Room (Fase 5: personalización cosmética, versión 6). */
+/** Base de datos Room (v7: ruta de la imagen del personaje del usuario). */
 @Database(
     entities = [
         PlayerStateEntity::class,
@@ -58,8 +60,9 @@ import com.dblife.app.data.entity.TimerSessionEntity
         TimerSessionEntity::class,
         ReminderEntity::class,
         CosmeticStateEntity::class,
+        AppSettingsEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -79,6 +82,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun timerSessionDao(): TimerSessionDao
     abstract fun reminderDao(): ReminderDao
     abstract fun cosmeticStateDao(): CosmeticStateDao
+    abstract fun appSettingsDao(): AppSettingsDao
 }
 
 /**
@@ -249,7 +253,7 @@ val MIGRATION_4_5: Migration = object : Migration(4, 5) {
  * Fase 4 se conservan). Crea vacía la tabla singleton `cosmetic_state` con
  * el atuendo inicial `rogue` por defecto y sin accesorio. El CREATE TABLE
  * reproduce exactamente el esquema que Room espera para la v6. La cadena
- * completa queda 1 → 2 → 3 → 4 → 5 → 6.
+ * completa queda 1 → 2 → 3 → 4 → 5 → 6 → 7.
  */
 val MIGRATION_5_6: Migration = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -257,6 +261,23 @@ val MIGRATION_5_6: Migration = object : Migration(5, 6) {
             "CREATE TABLE IF NOT EXISTS `cosmetic_state` (`id` INTEGER NOT NULL, " +
                 "`equippedClothes` TEXT NOT NULL DEFAULT 'rogue', " +
                 "`equippedAccessory` TEXT, PRIMARY KEY(`id`))",
+        )
+    }
+}
+
+/**
+ * Migración explícita 6 → 7 (sin fallback destructivo: los datos previos se
+ * conservan). Crea vacía la tabla singleton `settings` con la ruta de la
+ * imagen del personaje (`characterImagePath`, null hasta que el usuario
+ * coloque una imagen o la fila se cree al guardar). El CREATE TABLE
+ * reproduce exactamente el esquema que Room espera para la v7. La cadena
+ * completa queda 1 → 2 → 3 → 4 → 5 → 6 → 7.
+ */
+val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `settings` (`id` INTEGER NOT NULL, " +
+                "`characterImagePath` TEXT, PRIMARY KEY(`id`))",
         )
     }
 }

@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.dblife.app.core.Clock
 import com.dblife.app.core.GameConfig
 import com.dblife.app.data.db.AppDatabase
+import com.dblife.app.data.entity.AppSettingsEntity
 import com.dblife.app.data.entity.BlackCouponEntity
 import com.dblife.app.data.entity.BlackItemDefEntity
 import com.dblife.app.data.entity.BlackOfferEntity
@@ -115,6 +116,7 @@ class RoomGameRepository(
     private val timerSessionDao = database.timerSessionDao()
     private val reminderDao = database.reminderDao()
     private val cosmeticStateDao = database.cosmeticStateDao()
+    private val appSettingsDao = database.appSettingsDao()
 
     override val player: Flow<Player> = playerDao
         .observePlayer()
@@ -198,6 +200,11 @@ class RoomGameRepository(
     override val cosmetics: Flow<CosmeticState> = cosmeticStateDao
         .observeCosmetics()
         .map { entity -> entity?.toDomain() ?: CosmeticState() }
+
+    // Sin fila en `settings` todavía, la ruta del personaje es null.
+    override val characterImagePath: Flow<String?> = appSettingsDao
+        .observeSettings()
+        .map { entity -> entity?.characterImagePath }
 
     override val reminders: Flow<List<Reminder>> = combine(
         reminderDao.observeReminders(),
@@ -1426,6 +1433,22 @@ class RoomGameRepository(
             if (current.equippedAccessory == null) return@withTransaction false
             cosmeticStateDao.upsertCosmetics(current.copy(equippedAccessory = null))
             true
+        }
+    }
+
+    /**
+     * Ajuste cosmético sin efecto de juego (la imagen del personaje no toca
+     * monedas, vidas ni periodos). Aun así sigue la convención del repo para
+     * las mutaciones de estado, como [equipCosmetic]/[unequipAccessory]:
+     * liquida primero los periodos vencidos en su propia transacción y luego
+     * guarda la ruta (upsert singleton; null quita la imagen) en otra.
+     */
+    override suspend fun setCharacterImagePath(path: String?) {
+        settleElapsedPeriods()
+        database.withTransaction {
+            appSettingsDao.upsertSettings(
+                AppSettingsEntity(characterImagePath = path),
+            )
         }
     }
 

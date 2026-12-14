@@ -423,4 +423,26 @@ interface GameRepository {
      * con la misma semántica pura que `missionStatistics` de Stats.kt.
      */
     suspend fun statistics(): List<MissionStatistics>
+
+    // ------------------------------------------------------------------
+    // Imagen del personaje del usuario (BD v7)
+    // ------------------------------------------------------------------
+
+    /**
+     * Ruta absoluta (almacenamiento interno) de la imagen que el usuario ha
+     * colocado como personaje en Inicio, o null si no ha puesto ninguna.
+     * Sin fila en `settings` todavía también emite null.
+     */
+    val characterImagePath: Flow<String?>
+
+    /**
+     * Guarda (upsert de la fila singleton) la ruta de la imagen del
+     * personaje, o la quita si [path] es null. Es un ajuste cosmético sin
+     * efecto de juego (no crea/edita misiones, castigos, caprichos ni la
+     * resurrección, así que no está sujeto al lunes→martes) y se puede
+     * cambiar cualquier día. Como las demás mutaciones de estado (p. ej.
+     * [equipCosmetic]), liquida primero los periodos vencidos
+     * ([settleElapsedPeriods]) y escribe en una transacción.
+     */
+    suspend fun setCharacterImagePath(path: String?)
 }
