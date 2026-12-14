@@ -40,7 +40,7 @@ import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
 import com.dblife.app.data.entity.TimerSessionEntity
 
-/** Base de datos Room (v7: ruta de la imagen del personaje del usuario). */
+/** Base de datos Room (v8: nombre del jugador en `player_state.displayName`). */
 @Database(
     entities = [
         PlayerStateEntity::class,
@@ -62,7 +62,7 @@ import com.dblife.app.data.entity.TimerSessionEntity
         CosmeticStateEntity::class,
         AppSettingsEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -278,6 +278,22 @@ val MIGRATION_6_7: Migration = object : Migration(6, 7) {
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `settings` (`id` INTEGER NOT NULL, " +
                 "`characterImagePath` TEXT, PRIMARY KEY(`id`))",
+        )
+    }
+}
+
+/**
+ * Migración explícita 7 → 8 (sin fallback destructivo: los datos previos se
+ * conservan). Añade `player_state.displayName` como última columna (así
+ * queda en la entidad), TEXT NOT NULL con defecto `''`: las partidas
+ * anteriores quedan con el nombre vacío hasta que el asistente de
+ * configuración inicial lo rellene. Room valida el esquema tras migrar.
+ * La cadena completa queda 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8.
+ */
+val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `player_state` ADD COLUMN `displayName` TEXT NOT NULL DEFAULT ''",
         )
     }
 }

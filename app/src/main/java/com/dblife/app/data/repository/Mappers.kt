@@ -43,6 +43,7 @@ internal fun PlayerStateEntity.toDomain(): Player = Player(
     lives = lives,
     streakDays = streakDays,
     setupCompleted = setupCompleted,
+    displayName = displayName,
 )
 
 /** Mapping entidad Room → dominio. */

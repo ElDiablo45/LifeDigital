@@ -29,7 +29,7 @@
 
 - [ ] **Step 1: Tests (rojo)**: por defecto `displayName == ""`; guardar «Alex» recorta espacios y persiste/relee; nombre vacío/blancos lanza IllegalArgumentException sin tocar la BD; migración 7→8 con fichero real (datos v7 conservados, displayName vacío) y cadena 1→8 si el patrón lo permite.
 - [ ] **Step 2:** Implementa modelo/entidad/migración/repo siguiendo el patrón de columnas añadidas en fases anteriores (default `''` en SQL y en dominio).
-- [ ] **Step 3:** Suite datos/dominio verde y completa sin regresiones (143 tests + nuevos). Informe (sin commit).
+- [x] **Step 3:** Suite datos/dominio verde y completa sin regresiones (150 tests). Informe (sin commit). **Hecha**: BD v8 con `displayName`, setter con trim+validación+liquidación previa documentada, migración registrada en los tests antiguos sin tocar aserciones.
 
 ### Task 2: Asistente de configuración inicial (interfaz-pixel)
 

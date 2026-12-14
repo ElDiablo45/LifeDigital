@@ -60,4 +60,8 @@ interface PlayerDao {
     /** Marca la configuración inicial como terminada (usar dentro de una transacción). */
     @Query("UPDATE player_state SET setupCompleted = 1 WHERE id = :id")
     suspend fun markSetupCompleted(id: Int): Int
+
+    /** Fija el nombre del jugador ya recortado y validado (dentro de tx). */
+    @Query("UPDATE player_state SET displayName = :displayName WHERE id = :id")
+    suspend fun setDisplayName(id: Int, displayName: String): Int
 }

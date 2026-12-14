@@ -19,6 +19,13 @@ data class PlayerStateEntity(
      * el esquema que Room espera.
      */
     @ColumnInfo(defaultValue = "0") val setupCompleted: Boolean = false,
+    /**
+     * Configuración inicial guiada (BD v8): nombre con el que el jugador
+     * quiere ser llamado. El `defaultValue` SQL (`''`) es imprescindible
+     * para que la migración 7→8 (`DEFAULT ''`) coincida con el esquema que
+     * Room espera; las partidas anteriores quedan con nombre vacío.
+     */
+    @ColumnInfo(defaultValue = "''") val displayName: String = "",
 ) {
     companion object {
         const val PLAYER_ID: Int = 1

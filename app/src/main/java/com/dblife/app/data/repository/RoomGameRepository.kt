@@ -1928,6 +1928,27 @@ class RoomGameRepository(
     }
 
     /**
+     * Nombre del jugador (BD v8): ajuste sin efecto de juego, como la ruta
+     * de la imagen del personaje. Sigue la convención del repo para las
+     * mutaciones de estado ([equipCosmetic], [setCharacterImagePath]):
+     * valida primero y, si el nombre es válido, liquida los periodos
+     * vencidos en su propia transacción y guarda el nombre recortado en
+     * otra. Validar antes de liquidar garantiza el «sin tocar la BD» del
+     * nombre vacío (el mismo orden que [createMission]/[addPunishment]).
+     */
+    override suspend fun setPlayerDisplayName(name: String) {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotEmpty()) {
+            "El nombre del jugador no puede estar vacío."
+        }
+        settleElapsedPeriods()
+        database.withTransaction {
+            ensurePlayer()
+            playerDao.setDisplayName(PlayerStateEntity.PLAYER_ID, trimmedName)
+        }
+    }
+
+    /**
      * Decide cuándo se aplica una edición. Sin setup: inmediato. Con setup:
      * solo el lunes, programado para el martes (mañana, `hoy + 1`). Otro
      * día tras el setup: error en español para que la UI lo muestre.
@@ -2121,6 +2142,7 @@ class RoomGameRepository(
         lives = GameConfig.maxLives,
         streakDays = DEFAULT_STREAK_DAYS,
         setupCompleted = false,
+        displayName = "",
     )
 
     /** Asegura la fila de resurrección con los valores por defecto y la devuelve. */
@@ -2149,6 +2171,7 @@ class RoomGameRepository(
         lives = GameConfig.maxLives,
         streakDays = DEFAULT_STREAK_DAYS,
         setupCompleted = false,
+        displayName = "",
     )
 
     private fun defaultResurrection(): ResurrectionMission = ResurrectionMission(

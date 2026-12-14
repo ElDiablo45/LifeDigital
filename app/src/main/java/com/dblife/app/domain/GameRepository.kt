@@ -445,4 +445,28 @@ interface GameRepository {
      * ([settleElapsedPeriods]) y escribe en una transacción.
      */
     suspend fun setCharacterImagePath(path: String?)
+
+    // ------------------------------------------------------------------
+    // Nombre del jugador (BD v8, configuración inicial guiada)
+    // ------------------------------------------------------------------
+
+    /**
+     * Guarda el nombre con el que se llamará al jugador
+     * ([Player.displayName]): recorta los espacios y persiste el nombre
+     * recortado. Es un ajuste sin efecto de juego (no crea/edita misiones,
+     * castigos, caprichos ni la resurrección, así que no está sujeto al
+     * lunes→martes) y se puede cambiar cualquier día; el asistente de
+     * configuración inicial lo pide con `setupCompleted == false`.
+     *
+     * Decisión de liquidación (como en [setCharacterImagePath] y
+     * `equipCosmetic`): tras validar, liquida primero los periodos vencidos
+     * ([settleElapsedPeriods]) y escribe en una transacción. La validación
+     * va ANTES de liquidar, como en [createMission]/[addPunishment]: si el
+     * nombre queda vacío tras el recorte, lanza sin tocar la BD (ni siquiera
+     * la liquidación previa llega a ejecutarse).
+     *
+     * @throws IllegalArgumentException si el nombre está vacío tras `trim`.
+     *         Texto de error en español.
+     */
+    suspend fun setPlayerDisplayName(name: String)
 }
