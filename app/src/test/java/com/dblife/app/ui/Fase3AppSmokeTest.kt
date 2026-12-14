@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.dblife.app.ui.theme.LocalPixelBreathing
-import com.dblife.app.ui.theme.LocalUse3DCharacter
 import com.dblife.app.ui.theme.PixelTheme
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -32,7 +31,7 @@ import java.io.FileOutputStream
  * Prueba de humo de la Fase 3 sin emulador ni móvil físico (Robolectric,
  * mismo patrón directo por semántica que Fase 1/2): crea en Configuración
  * el capricho «PRUEBA hamburguesa» (5 monedas), completa una diaria para
- * tener monedas, abre el Mercado negro, comprueba la oferta del día, compra,
+ * tener monedas, abre Contrabando, comprueba la oferta del día, compra,
  * marca el vale disfrutado y abre el diálogo de edición del capricho.
  * Guarda capturas fase3-*.png en build/test-screenshots/.
  */
@@ -50,7 +49,6 @@ class Fase3AppSmokeTest {
             PixelTheme {
                 CompositionLocalProvider(
                     LocalPixelBreathing provides false,
-                    LocalUse3DCharacter provides false,
                 ) {
                     LifeDigitalShell()
                 }
@@ -184,6 +182,13 @@ class Fase3AppSmokeTest {
         return clickDesdeNodo(nodo)
     }
 
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        val nodo = allNodes().firstOrNull { descDe(it).contains(descripcion) } ?: return false
+        return clickDesdeNodo(nodo)
+    }
+
     /** Clic en la última coincidencia (p. ej. «Editar» del capricho tras el de la misión). */
     private fun clickUltimoPorTexto(texto: String): Boolean {
         pump()
@@ -275,9 +280,11 @@ class Fase3AppSmokeTest {
         pump()
 
         // Configuración: capricho «PRUEBA hamburguesa», 5 monedas, semanal.
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar(
-            { existeTexto("Caprichos del mercado negro") },
+            { existeTexto("Caprichos del contrabando") },
             "que se abra Configuración con la sección de caprichos",
         )
         esperar({ existeTexto("Añadir capricho") }, "que se vea el formulario de caprichos")
@@ -307,6 +314,7 @@ class Fase3AppSmokeTest {
         desplazarLista(-2300f)
         esperar({ existeTexto("Volver") }, "que el botón Volver vuelva a verse")
         assertTrue("click en Volver", clickPorTexto("Volver"))
+        assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")
         assertTrue("click en Nueva misión", clickPorTexto("+ Nueva misión"))
         esperar({ existeTexto("Guardar") }, "que se abra el diálogo de nueva misión")
@@ -319,8 +327,8 @@ class Fase3AppSmokeTest {
             "que el contador pase a 10 monedas",
         )
 
-        // Mercado negro: oferta del día habilitada, compra y vale pendiente.
-        assertTrue("click en la pestaña Mercado negro", clickPorTexto("Mercado\nnegro"))
+        // Contrabando: oferta del día habilitada, compra y vale pendiente.
+        assertTrue("click en la pestaña Contrabando", clickPorDescripcion("Contrabando"))
         esperar(
             { existeTexto("PRUEBA hamburguesa") },
             "que la oferta de hoy sea el capricho creado",
@@ -346,8 +354,10 @@ class Fase3AppSmokeTest {
         captura("fase3-3-disfrutado")
 
         // Extra: el diálogo de edición del capricho se abre y se cancela.
-        assertTrue("click en Inicio", clickPorTexto("Inicio"))
+        assertTrue("click en Inicio", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar({ existeTexto("Añadir capricho") }, "que se vea Configuración")
         desplazarLista(2300f)

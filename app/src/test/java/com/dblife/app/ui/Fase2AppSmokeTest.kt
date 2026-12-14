@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.dblife.app.ui.theme.LocalPixelBreathing
-import com.dblife.app.ui.theme.LocalUse3DCharacter
 import com.dblife.app.ui.theme.PixelTheme
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -33,8 +32,8 @@ import java.io.FileOutputStream
  * mismo patrón directo por semántica que Fase 1): abre la shell real,
  * entra en Configuración, añade un reto castigo, vuelve a Inicio, crea una
  * misión enlazada a ese reto, comprueba que la tarjeta de resurrección NO
- * aparece con vidas > 0 y que el Mercado muestra el Escudo del banner, el
- * Frasco en la rejilla con precios y el inventario vacío (sin filas a 0).
+ * aparece con vidas > 0 y que el Mercado muestra las filas del Escudo y el
+ * Frasco con precios y rarezas, y el inventario vacío (sin filas a 0).
  * Guarda capturas fase2-*.png en build/test-screenshots/.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -51,7 +50,6 @@ class Fase2AppSmokeTest {
             PixelTheme {
                 CompositionLocalProvider(
                     LocalPixelBreathing provides false,
-                    LocalUse3DCharacter provides false,
                 ) {
                     LifeDigitalShell()
                 }
@@ -126,6 +124,13 @@ class Fase2AppSmokeTest {
             emptyList()
         }
 
+    private fun descDe(n: SemanticsNode): List<String> =
+        if (n.config.contains(SemanticsProperties.ContentDescription)) {
+            n.config[SemanticsProperties.ContentDescription]
+        } else {
+            emptyList()
+        }
+
     private fun pump() {
         ShadowLooper.idleMainLooper()
         composeRule.mainClock.advanceTimeByFrame()
@@ -158,6 +163,23 @@ class Fase2AppSmokeTest {
     private fun clickPorTexto(texto: String): Boolean {
         pump()
         var actual: SemanticsNode? = allNodes().firstOrNull { textosDe(it).contains(texto) }
+            ?: return false
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Disabled)) return false
+            if (actual.config.contains(SemanticsActions.OnClick)) {
+                val handled = actual.config[SemanticsActions.OnClick].action?.invoke() ?: false
+                pump()
+                return handled
+            }
+            actual = actual.parent
+        }
+        return false
+    }
+
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        var actual: SemanticsNode? = allNodes().firstOrNull { descDe(it).contains(descripcion) }
             ?: return false
         while (actual != null) {
             if (actual.config.contains(SemanticsProperties.Disabled)) return false
@@ -214,7 +236,10 @@ class Fase2AppSmokeTest {
     fun retoMisionConRetoYMercadoConInventario() {
         pump()
         captura("fase2-0-inicio")
-        assertTrue("Debe verse el botón de configuración", existeTexto("Configuración"))
+        assertTrue(
+            "Inicio ya no muestra el botón de configuración (solo está en Perfil)",
+            !existeTexto("Configuración"),
+        )
         assertTrue(
             "Sin perder vidas no debe aparecer la tarjeta de resurrección",
             allNodes().none { textosDe(it).contains("Misión de resurrección") },
@@ -223,6 +248,8 @@ class Fase2AppSmokeTest {
         // Configuración: añadir «PRUEBA caminar 1 km» como reto castigo.
         // El primer campo SetText de esta pantalla es el del reto (la misión
         // de resurrección va en una sección posterior).
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar({ existeTexto("Añadir reto") }, "que se abra Configuración")
         captura("fase2-1-configuracion")
@@ -236,8 +263,11 @@ class Fase2AppSmokeTest {
         )
         captura("fase2-2-reto-creado")
 
-        // Volver a Inicio y crear «PRUEBA beber» con ese reto elegido.
+        // Volver a Inicio (Configuración se abrió desde Perfil: «Volver»
+        // aterriza en Perfil y la barra lleva a Inicio) y crear «PRUEBA
+        // beber» con ese reto elegido.
         assertTrue("click en Volver", clickPorTexto("Volver"))
+        assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")
         assertTrue("click en Nueva misión", clickPorTexto("+ Nueva misión"))
         esperar({ existeTexto("Guardar") }, "que se abra el diálogo de nueva misión")
@@ -255,16 +285,16 @@ class Fase2AppSmokeTest {
             allNodes().none { textosDe(it).contains("Misión de resurrección") },
         )
 
-        // Mercado real (rediseño tienda): Escudo en el banner destacado sin
-        // scroll, Frasco en la rejilla con precios y límites, e inventario
-        // vacío porque sus filas solo aparecen con stock > 0.
-        assertTrue("click en Mercado", clickPorTexto("Mercado"))
-        esperar({ existeTexto("Escudo") }, "que el Mercado muestre «Escudo» en el banner")
+        // Mercado real (tienda por rarezas): Escudo y Frasco como filas de
+        // la lista con sus precios y chips de rareza, e inventario vacío
+        // porque sus filas solo aparecen con stock > 0.
+        assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
+        esperar({ existeTexto("Escudo") }, "que el Mercado muestre la fila «Escudo»")
         assertTrue("debe verse la cinta «Tienda del pueblo»", existeTexto("Tienda del pueblo"))
-        assertTrue("debe verse «Frasco de vida» en la rejilla", existeTexto("Frasco de vida"))
+        assertTrue("debe verse «Frasco de vida» en la lista", existeTexto("Frasco de vida"))
         assertTrue("precio del escudo visible", existeTexto("40 monedas"))
         assertTrue("precio del frasco visible", existeTexto("60 monedas"))
-        assertTrue("insignia de límite semanal visible", existeTexto("2/semana"))
+        assertTrue("chip de rareza del frasco visible", existeTexto("Épica"))
         assertTrue("debe verse la sección «Inventario»", existeTexto("Inventario"))
         assertTrue(
             "sin stock no hay fila de escudos",

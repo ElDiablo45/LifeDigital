@@ -1,0 +1,20 @@
+<!-- ic_lucide_check - Lucide "check" (trazo fino elementos: path).
+     Origen: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/check.svg
+     (Lucide, licencia ISC), viewBox 0 0 24 24, stroke-width 2, linecap/linejoin round.
+     Convertido a vector drawable (viewport 24): path/circle/rect pasan a pathData;
+     strokeColor/fillColor #FF000000 neutro y fill transparente salvo la variante
+     rellena, para que el tint de Compose (Icon, SrcIn) mande sobre el trazo.
+     -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M20 6 9 17l-5-5" />
+</vector>

@@ -1,89 +1,107 @@
 package com.dblife.app.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import com.dblife.app.R
 
 /**
- * Paleta cálida de pueblo/granja y de tienda móvil (arte original para dbLife).
+ * Tokens de color de la app.
  *
- * Los nombres `Pixel*` se conservan como compatibilidad de imports: la UI ya
- * no dibuja píxeles ni usa la fuente pixel; el acabado es el de una tienda de
- * juego móvil (morado vibrante, dorado, verde y tarjetas claras).
+ * Los nombres `Pixel*` se conservan como compatibilidad de imports. El
+ * esquema de interfaz es el **único oscuro profesional** del spec
+ * `2026-12-13-ui-profesional-design.md` §2 (sin tema claro ni seguimiento
+ * del sistema): los tokens canónicos limpios son [Background], [Surface],
+ * [SurfaceElevated], [Border], [TextPrimary], [TextSecondary], [TextMuted],
+ * [Accent], [AccentText], [PriceGold], [Danger] y [Success]; los de rareza
+ * se conservan con sus hex del spec anterior y solo tiñen la loseta del
+ * icono de tienda (borde + resplandor) y su etiqueta. Las familias de
+ * color de los dibujos propios que quedan (iconos de tienda/atuendos en
+ * canvas) se conservan tal cual; los iconos de misión son Lucide de
+ * línea fina y ya no usan paleta propia.
  */
 object PixelColors {
-    val SkyTop = Color(0xFF7EC8E3)
-    val SkyMid = Color(0xFFA8DCF0)
-    val SkyLow = Color(0xFFFFE3B3)
-    val NightTop = Color(0xFF1E2545)
-    val NightMid = Color(0xFF2E3358)
-    val NightLow = Color(0xFF4A4A6B)
-    val Sun = Color(0xFFFFD23F)
-    val SunLight = Color(0xFFFFEC8B)
-    val Cloud = Color(0xFFFFFFFF)
-    val Moon = Color(0xFFF4F1DE)
     val Grass = Color(0xFF7BC950)
     val GrassDark = Color(0xFF4E944F)
-    val GrassPalette = Color(0xFF98D97A)
-    val Soil = Color(0xFF8B5A2B)
-    val SoilDark = Color(0xFF6B3F22)
-    val WoodDark = Color(0xFF5D3A1A)
-    val WoodMid = Color(0xFF8B5A2B)
     val WoodLight = Color(0xFFC48A4A)
-    val WoodPale = Color(0xFFE8B87A)
     val Cream = Color(0xFFFFF3D6)
     val Parchment = Color(0xFFFFEDC2)
-    val CardBg = Color(0xFFFFF8E7)
     val Roof = Color(0xFFB8543A)
-    val RoofDark = Color(0xFF8E3B28)
-    val HouseWall = Color(0xFFFFE8C9)
-    val Window = Color(0xFFFFD23F)
     val Ink = Color(0xFF3E2723)
-    val HeartRed = Color(0xFFE63946)
-    val HeartDark = Color(0xFFB91E2E)
-    val HeartEmpty = Color(0xFFD8C7C0)
     val CoinGold = Color(0xFFFFC93C)
     val CoinLight = Color(0xFFFFEC8B)
-    val CoinDark = Color(0xFFB8860B)
-    val GreenAction = Color(0xFF4E944F)
-    val GreenDark = Color(0xFF386B38)
     val GoldAction = Color(0xFFF2B234)
     val Skin = Color(0xFFFFC99B)
-    val SkinDark = Color(0xFFE8A87C)
-    val HairBrown = Color(0xFF6B3F22)
-    val ShirtTeal = Color(0xFF2A9D8F)
-    val ShirtDark = Color(0xFF1F7A6E)
-    val PantsBrown = Color(0xFF7A4A21)
     val BootsDark = Color(0xFF4A2E17)
-    val NightPurple = Color(0xFF3D2C5A)
-    val NightPurpleDark = Color(0xFF241A38)
-    val ErrorRed = Color(0xFFB91E2E)
-    val DisabledBg = Color(0xFFCFC4B0)
-    val DisabledInk = Color(0xFF7A6A58)
 
-    // Lenguaje de tienda móvil (fondo morado, píldoras, dorado y verde).
+    // Tokens de tienda que aún usan los dibujos propios (atuendos) y el esquema.
     val ShopPurpleTop = Color(0xFF6C2BD9)
-    val ShopPurpleBottom = Color(0xFF4C1D95)
     val ShopPurpleDark = Color(0xFF2A0E5C)
-    val ShopPurpleDeep = Color(0xFF1B0738)
     val ShopGold = Color(0xFFF6C445)
-    val ShopGoldDark = Color(0xFFB8860B)
-    val ShopGreenTop = Color(0xFF7ED957)
-    val ShopGreenBottom = Color(0xFF3FA34D)
-    val SoftLavenderBg = Color(0xFFF2EFFF)
     val CardWhite = Color(0xFFFFFFFF)
-    val InkSoft = Color(0xFF4A3560)
-    val TextMuted = Color(0xFF7A6A8A)
+
+    // Texto apagado del esquema único profesional (spec §2): solo para
+    // texto grande/pesado (≥14sp bold) o secundario grande; para el resto
+    // se usa TextSecondary.
+    val TextMuted = Color(0xFF8E8E96)
+
+    // Tienda por rarezas (spec §9, tabla literal del usuario): color del
+    // borde + resplandor de la loseta del icono y de la etiqueta de cada
+    // rareza en la UI profesional (los pares de contraste como texto
+    // sobre Surface/SurfaceElevated los verifica ThemeContrastTest).
+    val RarityBasico = Color(0xFFC9CBD6)
+    val RarityComun = Color(0xFF22C55E)
+    val RarityRara = Color(0xFF3B82F6)
+    val RarityEpica = Color(0xFFA855F7)
+    val RarityLegendaria = Color(0xFFF97316)
+
+    // ── Esquema único oscuro profesional (spec UI profesional §2) ──
+    // Tokens canónicos para código nuevo (Task 2 en adelante). Los pares
+    // de texto de este sistema los verifica ThemeContrastTest (≥4.5:1).
+    // Nota sobre Border: #262628 sobre Background mide ~1.31:1 y sobre
+    // Surface ~1.22:1; es el borde fino decorativo de panel del mockup
+    // aprobado (1 dp), no un borde interactivo con significado, por lo
+    // que no se le exige el 3.0:1 de los bordes interactivos.
+    val Background = Color(0xFF0A0A0B)
+    val Surface = Color(0xFF141416)
+    val SurfaceElevated = Color(0xFF1B1B1E)
+    val Border = Color(0xFF262628)
+    val TextPrimary = Color(0xFFF5F5F5)
+    val TextSecondary = Color(0xFFA1A1AA)
+    // TextMuted (#8E8E96) está definido más arriba, junto a los tokens de
+    // tienda: ver su comentario (solo texto grande/pesado).
+    val Accent = Color(0xFF2563EB)
+    val AccentText = Color(0xFF60A5FA)
+    val PriceGold = Color(0xFFFACC15)
+    val Danger = Color(0xFFF2555A)
+    // Mismo hex que RarityComun por decisión del spec §2 («Nuevo»,
+    // completadas): token semántico propio, no alias de rareza.
+    val Success = Color(0xFF22C55E)
+
+    // Fondo de la barra inferior pegada (spec §3: #0E0E10, un tono entre
+    // Background y Surface para separarla del fondo con el borde fino).
+    val BarBackground = Color(0xFF0E0E10)
+
+    // Contenedor de error del esquema único (rol M3 errorContainer):
+    // rojo oscuro apagado con texto claro encima, solo interno al tema.
+    val ErrorContainerDark = Color(0xFF601410)
+    val OnErrorContainerDark = Color(0xFFF9DEDC)
 }
 
 /**
@@ -135,38 +153,27 @@ object PixelSpacing {
     /** Hueco final de scroll para que el último elemento no pegue a la barra inferior. */
     val ScrollEndPadding = 24.dp
 
-    /** Altura total fija de la barra inferior (88 dp, sin saltos entre pestañas). */
-    val BottomBarHeight = 88.dp
-
-    /** Contenedor del icono de la barra inferior: misma medida en los 3 items. */
-    val BottomIconWidth = 58.dp
-    val BottomIconHeight = 36.dp
-
-    /**
-     * Zona de etiqueta de la barra inferior: dos líneas SIEMPRE (2 × 17 sp de
-     * `lineHeight` + respiro). «Inicio»/«Mercado» (1 línea, arriba del todo de
-     * la zona) y «Mercado negro» (2 líneas) comparten la primera línea de base.
-     */
-    val BottomLabelHeight = 38.dp
+    /** Altura total fija de la barra inferior (64 dp, sin saltos entre pestañas). */
+    val BottomBarHeight = 64.dp
 }
 
 /**
- * Alias histórico: ya no es una fuente pixel. Todo el texto usa la tipografía
- * del sistema (`FontFamily.Default`, Roboto), que incluye á é í ó ú ü ñ ¡ ¿.
+ * Nunito completa (400/600/700/800/900) en res/font, latin-ext verificada:
+ * incluye á é í ó ú ü ñ ¡ ¿. Alias histórico: ya no es una fuente pixel.
  */
-val PixelFontFamily: FontFamily = FontFamily.Default
+val PixelFontFamily: FontFamily = FontFamily(
+    Font(R.font.nunito_regular, FontWeight.Normal),
+    Font(R.font.nunito_semibold, FontWeight.SemiBold),
+    Font(R.font.nunito_bold, FontWeight.Bold),
+    Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
+    Font(R.font.nunito_black, FontWeight.Black),
+)
 
 /**
  * Activa/desactiva las animaciones infinitas antiguas (respirar). Se conserva
  * por compatibilidad con los tests Robolectric, que la apagan.
  */
 val LocalPixelBreathing = staticCompositionLocalOf { true }
-
-/**
- * Activa el personaje 3D principal (SceneView/Filament). El componente 3D
- * sigue apartado y sin montar en ninguna pantalla; los tests lo apagan.
- */
-val LocalUse3DCharacter = staticCompositionLocalOf { true }
 
 /** Esquinas generosas de tienda móvil para los componentes Material. */
 private val SoftShapes = Shapes(
@@ -240,28 +247,73 @@ private val SoftTypography = Typography(
     ),
 )
 
-private val SoftColorScheme = lightColorScheme(
-    primary = PixelColors.ShopPurpleTop,
-    onPrimary = PixelColors.Cream,
-    primaryContainer = PixelColors.GoldAction,
-    onPrimaryContainer = PixelColors.Ink,
-    secondary = PixelColors.GreenAction,
-    onSecondary = PixelColors.Cream,
-    background = PixelColors.Parchment,
-    onBackground = PixelColors.Ink,
-    surface = PixelColors.CardWhite,
-    onSurface = PixelColors.Ink,
-    surfaceVariant = PixelColors.SoftLavenderBg,
-    onSurfaceVariant = PixelColors.InkSoft,
-    outline = PixelColors.ShopGoldDark,
-    error = PixelColors.ErrorRed,
-    onError = PixelColors.Cream,
+/**
+ * Esquema único oscuro profesional (spec UI profesional §2): siempre el
+ * mismo, sin variante clara ni seguimiento del sistema.
+ *
+ * Mapeo de roles: [Accent] (#2563EB) es `primary`/`primaryContainer`
+ * (botón principal sólido con texto blanco: `onPrimary`/`onPrimaryContainer`,
+ * par ≥4.5:1 verificado en ThemeContrastTest); [AccentText] (#60A5FA) es
+ * `secondary` (texto e indicadores de acento sobre fondo oscuro, el rol
+ * que `pixelAccentText()` ya leía en su rama oscura). El terciario dorado
+ * de juego se conserva tal cual hasta la Task 2 ([PriceGold] es el token
+ * de precio de tienda, no un rol M3). El borde [Border] (#262628) es el
+ * borde fino de panel aprobado en el mockup (decorativo, ~1.3:1).
+ */
+private val ProfessionalColorScheme = darkColorScheme(
+    primary = PixelColors.Accent,
+    onPrimary = PixelColors.CardWhite,
+    primaryContainer = PixelColors.Accent,
+    onPrimaryContainer = PixelColors.CardWhite,
+    secondary = PixelColors.AccentText,
+    onSecondary = PixelColors.Background,
+    secondaryContainer = PixelColors.SurfaceElevated,
+    onSecondaryContainer = PixelColors.TextPrimary,
+    tertiary = PixelColors.GoldAction,
+    onTertiary = PixelColors.Ink,
+    tertiaryContainer = PixelColors.ShopGold,
+    onTertiaryContainer = PixelColors.Ink,
+    background = PixelColors.Background,
+    onBackground = PixelColors.TextPrimary,
+    surface = PixelColors.Surface,
+    onSurface = PixelColors.TextPrimary,
+    surfaceVariant = PixelColors.SurfaceElevated,
+    onSurfaceVariant = PixelColors.TextSecondary,
+    surfaceDim = PixelColors.Background,
+    surfaceBright = PixelColors.SurfaceElevated,
+    surfaceContainerLowest = PixelColors.Background,
+    surfaceContainerLow = PixelColors.Surface,
+    surfaceContainer = PixelColors.Surface,
+    surfaceContainerHigh = PixelColors.SurfaceElevated,
+    surfaceContainerHighest = PixelColors.SurfaceElevated,
+    outline = PixelColors.Border,
+    outlineVariant = PixelColors.Border,
+    error = PixelColors.Danger,
+    onError = PixelColors.Background,
+    errorContainer = PixelColors.ErrorContainerDark,
+    onErrorContainer = PixelColors.OnErrorContainerDark,
+    inverseSurface = PixelColors.TextPrimary,
+    inverseOnSurface = PixelColors.Background,
+    inversePrimary = PixelColors.Accent,
 )
 
 @Composable
 fun PixelTheme(content: @Composable () -> Unit) {
+    // Tema único oscuro profesional: nunca se consulta el tema del sistema;
+    // la barra de estado lleva siempre iconos
+    // claros sobre el fondo oscuro.
+    val view = LocalView.current
+    val activity = LocalContext.current as? Activity
+    if (!view.isInEditMode && activity != null) {
+        SideEffect {
+            val window = activity.window
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            WindowCompat.getInsetsController(window, view)
+                .isAppearanceLightStatusBars = false
+        }
+    }
     MaterialTheme(
-        colorScheme = SoftColorScheme,
+        colorScheme = ProfessionalColorScheme,
         typography = SoftTypography,
         shapes = SoftShapes,
         content = content,

@@ -51,6 +51,15 @@ object GameConfig {
     /** Experiencia (XP) por completar una misión mensual. */
     const val xpMonthly: Int = 100
 
+    /**
+     * Fase 5: puntos porcentuales de bonus de monedas por cada 7 días de
+     * racha (7–13 días ⇒ +10 %, 14–20 ⇒ +20 %, …). Provisional, como el resto.
+     */
+    const val streakBonusStepPercent: Int = 10
+
+    /** Fase 5: bonus máximo de monedas por racha (+50 % desde los 35 días). */
+    const val maxStreakBonusPercent: Int = 50
+
     /** Experiencia (XP) por completar una misión de la frecuencia dada. */
     fun xpForFrequency(frequency: MissionFrequency): Int = when (frequency) {
         MissionFrequency.DAILY -> xpDaily

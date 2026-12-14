@@ -318,6 +318,185 @@ data class MissionProgressState(
     val alreadyRewarded: Boolean,
 )
 
+/** Hueco cosmético que ocupa una prenda o accesorio (Fase 5). */
+enum class CosmeticSlot {
+    CLOTHES,
+    ACCESSORY,
+}
+
+/**
+ * Cosmético comprable/equipable (Fase 5): precios y niveles provisionales
+ * (economía apartada) fijados en [CosmeticCatalog]. La ropa lleva además
+ * [modelAsset] (modelo glTF del avatar); los accesorios no tienen modelo
+ * propio y su [iconKey] coincide con su [key].
+ */
+data class CosmeticDef(
+    val key: String,
+    val title: String,
+    val description: String,
+    val priceCoins: Int,
+    val requiredLevel: Int,
+    val slot: CosmeticSlot,
+    val iconKey: String,
+    val modelAsset: String?,
+)
+
+/**
+ * Catálogo cosmético de la Fase 5. No forma parte del Mercado semanal: sus
+ * compras no tienen límite semanal y exigen nivel. El atuendo `rogue` es el
+ * inicial (precio 0, se posee desde el principio). La maceta `flower_pot`
+ * de la semilla misteriosa no está entre los comprables, pero sí es
+ * equipable como accesorio si está en el inventario (ver [equippableDef]).
+ */
+object CosmeticCatalog {
+    const val ROGUE: String = "rogue"
+    const val KNIGHT: String = "knight"
+    const val BARBARIAN: String = "barbarian"
+    const val MAGE: String = "mage"
+    const val BACKPACK: String = "backpack"
+    const val HAT: String = "hat"
+
+    val items: List<CosmeticDef> = listOf(
+        CosmeticDef(
+            key = ROGUE,
+            title = "Pícaro",
+            description = "El atuendo con el que empiezas: sencillo, rápido y ya tuyo.",
+            priceCoins = 0,
+            requiredLevel = 1,
+            slot = CosmeticSlot.CLOTHES,
+            iconKey = ROGUE,
+            modelAsset = "models/Rogue.glb",
+        ),
+        CosmeticDef(
+            key = KNIGHT,
+            title = "Caballero",
+            description = "Armadura y capa de caballero para patrullar el pueblo.",
+            priceCoins = 150,
+            requiredLevel = 3,
+            slot = CosmeticSlot.CLOTHES,
+            iconKey = KNIGHT,
+            modelAsset = "models/Knight.glb",
+        ),
+        CosmeticDef(
+            key = BARBARIAN,
+            title = "Bárbaro",
+            description = "Pieles y músculos: ropa de bárbaro para los días de esfuerzo.",
+            priceCoins = 250,
+            requiredLevel = 4,
+            slot = CosmeticSlot.CLOTHES,
+            iconKey = BARBARIAN,
+            modelAsset = "models/Barbarian.glb",
+        ),
+        CosmeticDef(
+            key = MAGE,
+            title = "Mago",
+            description = "Túnica y sombrero de mago para misiones de mucha cabeza.",
+            priceCoins = 350,
+            requiredLevel = 5,
+            slot = CosmeticSlot.CLOTHES,
+            iconKey = MAGE,
+            modelAsset = "models/Mage.glb",
+        ),
+        CosmeticDef(
+            key = BACKPACK,
+            title = "Mochila",
+            description = "Mochila de explorador para llevar las semillas y el almuerzo.",
+            priceCoins = 80,
+            requiredLevel = 2,
+            slot = CosmeticSlot.ACCESSORY,
+            iconKey = BACKPACK,
+            modelAsset = null,
+        ),
+        CosmeticDef(
+            key = HAT,
+            title = "Sombrero de explorador",
+            description = "Sombrero de explorador para caminar bajo el sol del pueblo.",
+            priceCoins = 200,
+            requiredLevel = 4,
+            slot = CosmeticSlot.ACCESSORY,
+            iconKey = HAT,
+            modelAsset = null,
+        ),
+    )
+
+    /** Cosméticos que se pueden comprar (todos menos el atuendo inicial `rogue`). */
+    val purchasableItems: List<CosmeticDef> = items.filter { it.priceCoins > 0 }
+
+    /** Ficha de la maceta de la semilla: no comprable, pero equipable como accesorio. */
+    val flowerPotDef: CosmeticDef = CosmeticDef(
+        key = ShopCatalog.FLOWER_POT,
+        title = "Maceta",
+        description = "La maceta que floreció de tu semilla misteriosa.",
+        priceCoins = 0,
+        requiredLevel = 1,
+        slot = CosmeticSlot.ACCESSORY,
+        iconKey = ShopCatalog.FLOWER_POT,
+        modelAsset = null,
+    )
+
+    fun item(key: String): CosmeticDef? = items.firstOrNull { it.key == key }
+
+    /** Definición equipable de una clave: el catálogo o, si toca, la maceta de la semilla. */
+    fun equippableDef(key: String): CosmeticDef? =
+        item(key) ?: if (key == ShopCatalog.FLOWER_POT) flowerPotDef else null
+
+    /** Hueco que ocupa una clave equipable (la maceta cuenta como accesorio), o null. */
+    fun slotFor(key: String): CosmeticSlot? = equippableDef(key)?.slot
+}
+
+/** Personalización equipada del jugador (Fase 5; fila singleton en Room). */
+data class CosmeticState(
+    val equippedClothes: String = CosmeticCatalog.ROGUE,
+    val equippedAccessory: String? = null,
+)
+
+/** Cómo se pinta un día en el calendario de la Fase 5. */
+enum class DayKind {
+    /** Todas las diarias creadas en/antes de ese día, completadas ese día. */
+    PERFECT,
+
+    /** Había diarias ese día y no se completaron todas (incluidos días sin liquidar aún). */
+    IMPERFECT,
+
+    /** Todavía no había ninguna diaria creada en o antes de ese día. */
+    NONE,
+
+    /** Día posterior a hoy. */
+    FUTURE,
+}
+
+/** Un día del calendario mensual con su valoración. */
+data class CalendarDay(
+    val date: LocalDate,
+    val kind: DayKind,
+)
+
+/**
+ * Registro mínimo de completado que necesita [missionStatistics]: una fila
+ * por periodo ya recompensado o no, con su [periodKey] en el formato de
+ * [Periods] según la frecuencia de la misión.
+ */
+data class CompletionRecord(
+    val missionId: Long,
+    val periodKey: String,
+    val rewarded: Boolean,
+)
+
+/**
+ * Estadística por misión (Fase 5): totales y rachas por periodos
+ * consecutivos completados según la frecuencia de la misión (ver
+ * [missionStatistics] en Stats.kt).
+ */
+data class MissionStatistics(
+    val missionId: Long,
+    val missionName: String,
+    val frequency: MissionFrequency,
+    val totalCompletions: Int,
+    val currentStreakPeriods: Int,
+    val bestStreakPeriods: Int,
+    val lastCompletedPeriodKey: String?,
+)
+
 /** Resultado de sumar progreso a una misión en un periodo. */
 data class CompletionOutcome(
     val newQty: Int,

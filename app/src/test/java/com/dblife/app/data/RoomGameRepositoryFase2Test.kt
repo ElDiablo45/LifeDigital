@@ -9,6 +9,8 @@ import com.dblife.app.data.db.MIGRATION_1_2
 import com.dblife.app.data.db.MIGRATION_2_3
 import com.dblife.app.data.db.MIGRATION_3_4
 import com.dblife.app.data.db.MIGRATION_4_5
+import com.dblife.app.data.db.MIGRATION_5_6
+import com.dblife.app.data.db.MIGRATION_6_7
 import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.ChangeScheduling
 import com.dblife.app.domain.MissionFrequency
@@ -542,7 +544,7 @@ class RoomGameRepositoryFase2Test {
 
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
             // Rediseño del Mercado: la BD es v4, la cadena completa es 1 → 2 → 3 → 4.
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {

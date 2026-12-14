@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.dblife.app.ui.theme.LocalPixelBreathing
-import com.dblife.app.ui.theme.LocalUse3DCharacter
 import com.dblife.app.ui.theme.PixelTheme
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -54,7 +53,6 @@ class Fase1AppSmokeTest {
             PixelTheme {
                 CompositionLocalProvider(
                     LocalPixelBreathing provides false,
-                    LocalUse3DCharacter provides false,
                 ) {
                     LifeDigitalShell()
                 }
@@ -180,6 +178,23 @@ class Fase1AppSmokeTest {
         return false
     }
 
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        var actual: SemanticsNode? = allNodes().firstOrNull { descDe(it).contains(descripcion) }
+            ?: return false
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Disabled)) return false
+            if (actual.config.contains(SemanticsActions.OnClick)) {
+                val handled = actual.config[SemanticsActions.OnClick].action?.invoke() ?: false
+                pump()
+                return handled
+            }
+            actual = actual.parent
+        }
+        return false
+    }
+
     private fun escribirEnCampo(texto: String): Boolean {
         pump()
         val node = allNodes().firstOrNull {
@@ -244,9 +259,17 @@ class Fase1AppSmokeTest {
         assertTrue("la misión debe verse Hecha", existeTexto("Hecha"))
         captura("2-completada")
 
-        // Una sola vez de verdad: el botón queda deshabilitado y un segundo
-        // intento no puede volver a pagar (el contador sigue en 10, no en 20).
-        assertTrue("Completar debe quedar deshabilitado al completar", estaDeshabilitado("Completar"))
+        // Una sola vez de verdad: la fila completada ya no muestra botones
+        // de acción, así que no hay segundo intento posible (el contador
+        // sigue en 10, no en 20).
+        assertTrue(
+            "al completar no se muestra «Completar» en la fila",
+            !existeTexto("Completar"),
+        )
+        assertTrue(
+            "al completar tampoco se muestra «+1» en la fila",
+            !existeTexto("+1"),
+        )
         assertTrue("el segundo intento no debe aceptarse", !clickPorTexto("Completar"))
         pump()
         assertTrue(
@@ -258,7 +281,7 @@ class Fase1AppSmokeTest {
             allNodes().none { descDe(it).contains("Monedas: 20") },
         )
 
-        assertTrue("click en Mercado", clickPorTexto("Mercado"))
+        assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Escudo") }, "que Mercado muestre el Escudo de la Fase 2")
         captura("3-mercado")
 

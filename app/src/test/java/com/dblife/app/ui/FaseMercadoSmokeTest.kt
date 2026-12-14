@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.dblife.app.ui.theme.LocalPixelBreathing
-import com.dblife.app.ui.theme.LocalUse3DCharacter
 import com.dblife.app.ui.theme.PixelTheme
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -32,9 +31,10 @@ import java.io.FileOutputStream
  * Prueba de humo del Mercado rediseñado (tienda) sin emulador ni móvil
  * físico (Robolectric, mismo patrón directo por semántica que Fase 1/2):
  * crea y completa 3 misiones diarias hasta reunir 30 monedas, abre el
- * Mercado, comprueba las 9 tarjetas con precio y límite semanal, compra el
- * Café del granjero (25), lo activa desde el inventario y verifica la
- * tira de efectos («Café activo»). Capturas mercado-*.png.
+ * Mercado, comprueba las 9 filas por rareza con su precio, toca la fila
+ * del Café del granjero (25) para abrir su detalle (con el límite
+ * semanal), lo compra desde dentro, lo activa desde el inventario y
+ * verifica la tira de efectos («Café activo»). Capturas mercado-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -50,7 +50,6 @@ class FaseMercadoSmokeTest {
             PixelTheme {
                 CompositionLocalProvider(
                     LocalPixelBreathing provides false,
-                    LocalUse3DCharacter provides false,
                 ) {
                     LifeDigitalShell()
                 }
@@ -154,6 +153,23 @@ class FaseMercadoSmokeTest {
     private fun clickPorTexto(texto: String): Boolean {
         pump()
         var actual: SemanticsNode? = allNodes().firstOrNull { textosDe(it).contains(texto) }
+            ?: return false
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Disabled)) return false
+            if (actual.config.contains(SemanticsActions.OnClick)) {
+                val handled = actual.config[SemanticsActions.OnClick].action?.invoke() ?: false
+                pump()
+                return handled
+            }
+            actual = actual.parent
+        }
+        return false
+    }
+
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        var actual: SemanticsNode? = allNodes().firstOrNull { descDe(it).contains(descripcion) }
             ?: return false
         while (actual != null) {
             if (actual.config.contains(SemanticsProperties.Disabled)) return false
@@ -299,19 +315,20 @@ class FaseMercadoSmokeTest {
         )
     }
 
-    /** La tarjeta del título muestra [precio] y [limite] antes de su «Comprar». */
-    private fun verificarTarjeta(titulo: String, precio: String, limite: String) {
+    /**
+     * La fila del título muestra [precio] y el chip de [rareza] en su
+     * semántica fusionada «<título>, <rareza>, <precio> monedas» (el
+     * límite semanal se comprueba en el detalle, al tocar la fila).
+     */
+    private fun verificarTarjeta(titulo: String, precio: String, rareza: String) {
         pump()
-        val nodes = allNodes()
-        val indice = nodes.indexOfFirst { textosDe(it).contains(titulo) }
-        assertTrue("debe existir la tarjeta «$titulo»", indice >= 0)
-        val textos = mutableListOf<String>()
-        for (i in indice until nodes.size) {
-            textos.addAll(textosDe(nodes[i]))
-            if (textosDe(nodes[i]).contains("Comprar")) break
-        }
-        assertTrue("«$titulo» debe mostrar «$precio» (vistos: $textos)", textos.contains(precio))
-        assertTrue("«$titulo» debe mostrar «$limite» (vistos: $textos)", textos.contains(limite))
+        assertTrue("debe existir la fila «$titulo»", existeTexto(titulo))
+        assertTrue(
+            "«$titulo» debe ser la fila «$titulo, $rareza, $precio»",
+            allNodes().any { nodo ->
+                descDe(nodo).any { it.contains("$titulo, $rareza, $precio") }
+            },
+        )
     }
 
     @Test
@@ -323,31 +340,45 @@ class FaseMercadoSmokeTest {
         crearYCompletarDiaria("PRUEBA-dos", 20)
         crearYCompletarDiaria("PRUEBA-tres", 30)
 
-        assertTrue("click en Mercado", clickPorTexto("Mercado"))
+        assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Tienda del pueblo") }, "que se abra la nueva tienda")
-        esperar({ existeTexto("Escudo") }, "que el banner muestre el Escudo")
+        esperar({ existeTexto("Escudo") }, "que la fila del Escudo aparezca en la lista")
 
-        // Los 9 objetos con su precio y su límite semanal según el catálogo.
-        verificarTarjeta("Dado del destino", "15 monedas", "2/semana")
-        verificarTarjeta("Reloj de arena", "20 monedas", "2/semana")
-        verificarTarjeta("Café del granjero", "25 monedas", "2/semana")
-        verificarTarjeta("Botas ligeras", "25 monedas", "2/semana")
-        verificarTarjeta("Semilla misteriosa", "35 monedas", "1/semana")
-        verificarTarjeta("Escudo", "40 monedas", "2/semana")
-        verificarTarjeta("Paraguas de racha", "50 monedas", "1/semana")
-        verificarTarjeta("Frasco de vida", "60 monedas", "2/semana")
-        verificarTarjeta("Día de acampada", "80 monedas", "1/semana")
-
-        // El «Comprar» de la tarjeta del Café está habilitado con 30 monedas.
-        val botonCafe = nodoComprarTrasTitulo("Café del granjero")
-        assertTrue("debe localizarse el «Comprar» del café", botonCafe != null)
-        assertTrue(
-            "el «Comprar» del café NO debe estar deshabilitado",
-            !estaDeshabilitado(botonCafe!!),
-        )
+        // Los 9 objetos con su rareza y su precio según el catálogo.
+        verificarTarjeta("Dado del destino", "15 monedas", "Básico")
+        verificarTarjeta("Reloj de arena", "20 monedas", "Básico")
+        verificarTarjeta("Café del granjero", "25 monedas", "Común")
+        verificarTarjeta("Botas ligeras", "25 monedas", "Común")
+        verificarTarjeta("Semilla misteriosa", "35 monedas", "Rara")
+        verificarTarjeta("Escudo", "40 monedas", "Rara")
+        verificarTarjeta("Paraguas de racha", "50 monedas", "Épica")
+        verificarTarjeta("Frasco de vida", "60 monedas", "Épica")
+        verificarTarjeta("Día de acampada", "80 monedas", "Legendaria")
 
         desplazar(1150f)
         captura("mercado-0-tienda")
+
+        // Tocar la fila abre el detalle (misma carta grande): descripción,
+        // límite semanal y el «Comprar» dentro, habilitado con 30 monedas.
+        assertTrue(
+            "click en la fila del café",
+            clickPorDescripcion("Café del granjero, Común, 25 monedas"),
+        )
+        esperar(
+            { existeTexto("Doble de experiencia hasta el fin del día de activación.") },
+            "que se abra el detalle del café con su descripción",
+        )
+        esperar(
+            { existeTexto("2/semana") },
+            "que el detalle del café muestre su límite semanal",
+        )
+        captura("mercado-0b-detalle-cafe")
+        val botonCafe = nodoComprarTrasTitulo("Café del granjero")
+        assertTrue("debe localizarse el «Comprar» del detalle del café", botonCafe != null)
+        assertTrue(
+            "el «Comprar» del detalle del café NO debe estar deshabilitado",
+            !estaDeshabilitado(botonCafe!!),
+        )
 
         assertTrue("click en Comprar del café", clickNodo(botonCafe))
         esperar({ existeTexto("Monedas: 5") }, "que el contador baje a 5 monedas")
@@ -355,12 +386,18 @@ class FaseMercadoSmokeTest {
             { existeTexto("Compra realizada: Café del granjero.") },
             "que se confirme la compra del café",
         )
+        // M5: al comprar desde el detalle, el detalle se cierra (su
+        // descripción, solo presente ahí dentro, abandona el árbol).
+        esperar(
+            { !existeTexto("Doble de experiencia hasta el fin del día de activación.") },
+            "que el detalle del café se cierre tras la compra",
+        )
         esperar(
             { existeTexto("Café del granjero: 1") },
             "que el café aparezca en el inventario",
         )
 
-        desplazar(2600f)
+        desplazar(7000f)
         captura("mercado-1-comprado")
 
         assertTrue(

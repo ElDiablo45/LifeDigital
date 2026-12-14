@@ -4,9 +4,11 @@ import androidx.room.withTransaction
 import com.dblife.app.core.Clock
 import com.dblife.app.core.GameConfig
 import com.dblife.app.data.db.AppDatabase
+import com.dblife.app.data.entity.AppSettingsEntity
 import com.dblife.app.data.entity.BlackCouponEntity
 import com.dblife.app.data.entity.BlackItemDefEntity
 import com.dblife.app.data.entity.BlackOfferEntity
+import com.dblife.app.data.entity.CosmeticStateEntity
 import com.dblife.app.data.entity.EffectStateEntity
 import com.dblife.app.data.entity.InventoryItemEntity
 import com.dblife.app.data.entity.MissionCompletionEntity
@@ -24,8 +26,14 @@ import com.dblife.app.domain.BlackCoupon
 import com.dblife.app.domain.BlackItemDef
 import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.BlackOffer
+import com.dblife.app.domain.CalendarDay
 import com.dblife.app.domain.ChangeScheduling
 import com.dblife.app.domain.CompletionOutcome
+import com.dblife.app.domain.CompletionRecord
+import com.dblife.app.domain.CosmeticCatalog
+import com.dblife.app.domain.CosmeticSlot
+import com.dblife.app.domain.CosmeticState
+import com.dblife.app.domain.DayKind
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.HealthDataSource
 import com.dblife.app.domain.HealthKind
@@ -39,6 +47,8 @@ import com.dblife.app.domain.MissionCreateResult
 import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.MissionProgress
 import com.dblife.app.domain.MissionProgressState
+import com.dblife.app.domain.MissionStatistics
+import com.dblife.app.domain.missionStatistics
 import com.dblife.app.domain.NoOpHealthDataSource
 import com.dblife.app.domain.NoOpReminderScheduler
 import com.dblife.app.domain.PendingPunishment
@@ -61,6 +71,7 @@ import kotlinx.coroutines.flow.map
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.math.BigInteger
 import java.security.MessageDigest
@@ -68,7 +79,7 @@ import java.util.UUID
 import kotlin.random.Random
 
 /**
- * Repositorio Room del juego (Fases 1, 2, 3 y 4).
+ * Repositorio Room del juego (Fases 1, 2, 3, 4 y 5).
  *
  * Idempotencia: cada mutación corre en UNA transacción Room y empieza
  * liquidando los periodos vencidos ([settleElapsedPeriods], en su propia
@@ -104,6 +115,8 @@ class RoomGameRepository(
     private val effectStateDao = database.effectStateDao()
     private val timerSessionDao = database.timerSessionDao()
     private val reminderDao = database.reminderDao()
+    private val cosmeticStateDao = database.cosmeticStateDao()
+    private val appSettingsDao = database.appSettingsDao()
 
     override val player: Flow<Player> = playerDao
         .observePlayer()
@@ -183,6 +196,15 @@ class RoomGameRepository(
     override val timerSessions: Flow<List<TimerSession>> = timerSessionDao
         .observeSessions()
         .map { entities -> entities.map { it.toDomain() } }
+
+    override val cosmetics: Flow<CosmeticState> = cosmeticStateDao
+        .observeCosmetics()
+        .map { entity -> entity?.toDomain() ?: CosmeticState() }
+
+    // Sin fila en `settings` todavía, la ruta del personaje es null.
+    override val characterImagePath: Flow<String?> = appSettingsDao
+        .observeSettings()
+        .map { entity -> entity?.characterImagePath }
 
     override val reminders: Flow<List<Reminder>> = combine(
         reminderDao.observeReminders(),
@@ -640,15 +662,26 @@ class RoomGameRepository(
             alreadyRewarded = existing?.rewarded ?: false,
         )
 
+        ensurePlayer()
+
+        // Fase 5: bonus de racha sobre las MONEDAS, aplicado una sola vez
+        // aquí, en el núcleo único que comparten el marcado manual, el fin
+        // del temporizador y la sincronización de salud. La racha se lee del
+        // jugador dentro de esta misma transacción: la liquidación previa
+        // ([settleElapsedPeriods], en su propia transacción) ya la dejó al
+        // día. El XP NO se multiplica por la racha (solo el café lo duplica).
+        val streakDays = playerDao.getPlayer()?.streakDays ?: DEFAULT_STREAK_DAYS
+        val bonusPercent = Levels.streakBonusPercent(streakDays)
+        val baseCoins = GameConfig.rewardCoins(mission.frequency)
+        val rewardCoins = baseCoins * (100 + bonusPercent) / 100
+
         // Decisión pura: lanza IllegalArgumentException si delta <= 0,
         // antes de escribir nada (la transacción no ha persistido aún).
         val outcome = MissionCompletionPolicy.addProgress(
             state = state,
             delta = delta,
-            rewardCoins = GameConfig.rewardCoins(mission.frequency),
+            rewardCoins = rewardCoins,
         )
-
-        ensurePlayer()
 
         if (existing == null) {
             val insertedRowId = completionDao.insertCompletionIgnore(
@@ -1324,6 +1357,155 @@ class RoomGameRepository(
                 updatedAtEpochMs = nowMs,
             ),
         )
+    }
+
+    // ------------------------------------------------------------------
+    // Personalización, calendario y estadísticas (Fase 5)
+    // ------------------------------------------------------------------
+
+    override suspend fun buyCosmetic(key: String): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: return@withTransaction false
+            if (player.lives <= 0) return@withTransaction false // mercados cerrados
+            val def = CosmeticCatalog.item(key) ?: return@withTransaction false
+            if (def.priceCoins <= 0) return@withTransaction false // rogue: inicial, no comprable
+            if (player.level < def.requiredLevel) return@withTransaction false
+            if (player.coins < def.priceCoins) return@withTransaction false
+            // Ya poseído (1 unidad en el inventario): repetir no cobra ni duplica.
+            val owned = (inventoryDao.getInventoryItem(def.key)?.quantity ?: 0) > 0
+            if (owned) return@withTransaction false
+
+            val nowMs = clock.now().toEpochMilli()
+            // Registro idempotente primero, como en el mercado: si la clave
+            // ya existía no se descuenta ni se entrega nada.
+            val insertedId = purchaseLogDao.insertPurchaseIgnore(
+                PurchaseLogEntity(
+                    itemKey = def.key,
+                    pricePaid = def.priceCoins,
+                    idempotencyKey = "cosmetic-${def.key}-${UUID.randomUUID()}",
+                    purchasedAtEpochMs = nowMs,
+                ),
+            )
+            if (insertedId == -1L) return@withTransaction false
+
+            val spentRows = playerDao.spendCoins(
+                id = PlayerStateEntity.PLAYER_ID,
+                price = def.priceCoins,
+            )
+            if (spentRows == 0) {
+                // No debería ocurrir tras las comprobaciones de arriba; si
+                // ocurriera, la excepción revierte también el registro.
+                throw IllegalStateException("No se pudieron descontar las monedas de la compra.")
+            }
+            changeInventory(def.key, delta = 1, nowMs = nowMs)
+            true
+        }
+    }
+
+    override suspend fun equipCosmetic(key: String): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val slot = CosmeticCatalog.slotFor(key) ?: return@withTransaction false
+            // Propiedad: el atuendo inicial se posee siempre; el resto (y la
+            // maceta de la semilla) exige 1 unidad en el inventario.
+            val owned = key == CosmeticCatalog.ROGUE ||
+                ((inventoryDao.getInventoryItem(key)?.quantity ?: 0) > 0)
+            if (!owned) return@withTransaction false
+
+            val current = ensureCosmetics()
+            val updated = when (slot) {
+                CosmeticSlot.CLOTHES -> current.copy(equippedClothes = key)
+                CosmeticSlot.ACCESSORY -> current.copy(equippedAccessory = key)
+            }
+            cosmeticStateDao.upsertCosmetics(updated)
+            true
+        }
+    }
+
+    override suspend fun unequipAccessory(): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val current = ensureCosmetics()
+            if (current.equippedAccessory == null) return@withTransaction false
+            cosmeticStateDao.upsertCosmetics(current.copy(equippedAccessory = null))
+            true
+        }
+    }
+
+    /**
+     * Ajuste cosmético sin efecto de juego (la imagen del personaje no toca
+     * monedas, vidas ni periodos). Aun así sigue la convención del repo para
+     * las mutaciones de estado, como [equipCosmetic]/[unequipAccessory]:
+     * liquida primero los periodos vencidos en su propia transacción y luego
+     * guarda la ruta (upsert singleton; null quita la imagen) en otra.
+     */
+    override suspend fun setCharacterImagePath(path: String?) {
+        settleElapsedPeriods()
+        database.withTransaction {
+            appSettingsDao.upsertSettings(
+                AppSettingsEntity(characterImagePath = path),
+            )
+        }
+    }
+
+    override suspend fun calendarMonth(yearMonth: YearMonth): List<CalendarDay> {
+        // Consulta sin liquidar: se valora lo persistido tal cual (los días
+        // pasados sin liquidar cuentan como imperfectos). La liquidación
+        // previa de cada mutación ya dejó la racha/castigos al día.
+        val today = clock.today()
+        val missions = missionDao.getMissions()
+        val qtyByMissionAndPeriod = completionDao.getCompletions()
+            .associate { (it.missionId to it.periodKey) to it.qty }
+
+        fun createdDateOf(entity: MissionEntity): LocalDate =
+            Instant.ofEpochMilli(entity.createdAtEpochMs).atZone(zoneId).toLocalDate()
+
+        return (1..yearMonth.lengthOfMonth()).map { dayOfMonth ->
+            val date = yearMonth.atDay(dayOfMonth)
+            val kind = when {
+                date.isAfter(today) -> DayKind.FUTURE
+                else -> {
+                    val dailyThatDay = missions.filter { entity ->
+                        entity.frequency == MissionFrequency.DAILY.name &&
+                            !createdDateOf(entity).isAfter(date)
+                    }
+                    if (dailyThatDay.isEmpty()) {
+                        DayKind.NONE
+                    } else {
+                        val dayKey = Periods.periodKey(date, MissionFrequency.DAILY)
+                        val perfect = dailyThatDay.all { entity ->
+                            (qtyByMissionAndPeriod[entity.id to dayKey] ?: 0) >= entity.targetQty
+                        }
+                        if (perfect) DayKind.PERFECT else DayKind.IMPERFECT
+                    }
+                }
+            }
+            CalendarDay(date = date, kind = kind)
+        }
+    }
+
+    override suspend fun statistics(): List<MissionStatistics> {
+        val missions = missionDao.getMissions().map { it.toDomain() }
+        val records = completionDao.getCompletions().map { entity ->
+            CompletionRecord(
+                missionId = entity.missionId,
+                periodKey = entity.periodKey,
+                rewarded = entity.rewarded,
+            )
+        }
+        return missionStatistics(missions, records)
+    }
+
+    /** Asegura la fila singleton cosmética; dentro de la transacción del llamante. */
+    private suspend fun ensureCosmetics(): CosmeticStateEntity {
+        cosmeticStateDao.getCosmetics()?.let { return it }
+        val created = CosmeticStateEntity()
+        cosmeticStateDao.upsertCosmetics(created)
+        return created
     }
 
     // ------------------------------------------------------------------

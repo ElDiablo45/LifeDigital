@@ -1,7 +1,7 @@
 package com.dblife.app.ui.screens
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import com.dblife.app.ui.components.pixelCardElevatedColor
+import com.dblife.app.ui.components.pixelCardColor
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -19,44 +19,48 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dblife.app.R
 import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.BlackCoupon
 import com.dblife.app.domain.BlackOffer
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.Player
-import com.dblife.app.ui.components.PixelBackground
-import com.dblife.app.ui.components.PixelCoin
 import com.dblife.app.ui.components.PixelMissionIcon
-import com.dblife.app.ui.components.PixelShopkeeper
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.dblife.app.ui.components.pixelScreenColor
+import com.dblife.app.ui.components.pixelPrimaryText
+import com.dblife.app.ui.components.pixelSecondaryText
+import com.dblife.app.ui.components.pixelGreenText
+import com.dblife.app.ui.components.pixelErrorText
+import com.dblife.app.ui.components.pixelSubtleBorder
+import com.dblife.app.ui.components.pixelCardElevation
+import com.dblife.app.ui.components.PixelPrimaryButton
 
 /**
- * Mercado negro (Fase 3): tendero oscuro, oferta de hoy determinista y vales.
+ * Contrabando (Fase 3): oferta de hoy determinista
+ * y vales, en paneles neutros profesionales con icono Lucide de luna.
  *
  * Al abrir se genera (o se recupera) la oferta del día con
  * [GameRepository.ensureTodayBlackOffer]; si el jugador tiene 0 vidas la
@@ -93,7 +97,6 @@ fun BlackMarketScreen(
     var pending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var purchaseKey by remember { mutableIntStateOf(0) }
 
     // La oferta de hoy se genera una sola vez al abrir (idempotente en el repo).
     LaunchedEffect(Unit) {
@@ -117,7 +120,6 @@ fun BlackMarketScreen(
             try {
                 val bought = repository.buyBlackOffer(currentOffer.id)
                 if (bought) {
-                    purchaseKey++
                     message = "Compra realizada: ${currentOffer.itemName}."
                 } else {
                     // Primero el hecho exacto (ya comprada hoy); el resto,
@@ -126,7 +128,7 @@ fun BlackMarketScreen(
                         coupons.any { it.offerId == currentOffer.id } ->
                             "No se pudo comprar: la oferta de hoy ya está comprada."
                         player.lives <= 0 ->
-                            "No se pudo comprar: el mercado negro está cerrado hasta resucitar."
+                            "No se pudo comprar: el contrabando está cerrado hasta resucitar."
                         player.coins < currentOffer.priceCoins ->
                             "No se pudo comprar: no tienes monedas suficientes."
                         else ->
@@ -177,135 +179,113 @@ fun BlackMarketScreen(
     val pendingCoupons = coupons.filter { it.pending }
     val enjoyedCoupons = coupons.filter { !it.pending }
 
-    // Saltito finito del tendero oscuro al comprar (sin bucle infinito).
-    val shopkeeperJump = remember { Animatable(0f) }
-    LaunchedEffect(purchaseKey) {
-        if (purchaseKey > 0) {
-            shopkeeperJump.animateTo(-1f, animationSpec = tween(durationMillis = 160))
-            shopkeeperJump.animateTo(0f, animationSpec = tween(durationMillis = 180))
-        }
-    }
-
-    LazyColumn(
+    // Fondo plano profesional: mismos paneles neutros para cabecera,
+    // capricho del día y vales (sin callejón ni personaje ilustrado).
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(PixelColors.ShopPurpleDeep, PixelColors.NightPurpleDark),
-                ),
-            ),
-        contentPadding = PaddingValues(bottom = PixelSpacing.ScrollEndPadding),
+            .background(pixelScreenColor()),
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = PixelSpacing.StepLarge, bottom = PixelSpacing.ScrollEndPadding),
         verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
     ) {
-        // Tendero oscuro sobre el puesto nocturno (reutiliza el placeholder).
-        item(key = "tendero") {
-            Box(
+        item(key = "cabecera") {
+            Surface(
+                color = pixelCardColor(),
+                border = pixelSubtleBorder(),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(196.dp),
+                    .padding(horizontal = PixelSpacing.ScreenMargin),
             ) {
-                PixelBackground(modifier = Modifier.fillMaxSize(), dark = true)
-                // Tendero a escala reducida: queda aire entre la píldora del
-                // título (arriba) y su cabeza, ya no se tocan.
-                PixelShopkeeper(
-                    dark = true,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .width(84.dp)
-                        .height(126.dp)
-                        .graphicsLayer {
-                            translationY = shopkeeperJump.value * 10.dp.toPx()
-                        },
-                )
-                Surface(
-                    color = PixelColors.GoldAction,
-                    shape = RoundedCornerShape(percent = 50),
-                    shadowElevation = 4.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = PixelSpacing.StepLarge),
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = if (closed) "Cerrado hasta resucitar" else "Mercado negro",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
-                    )
-                }
-            }
-        }
-
-        item(key = "cabecera") {
-            Column(
-                modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = "Mercado negro",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PixelColors.Cream,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = "Monedas: ${player.coins}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PixelColors.CoinLight,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (closed) {
-                    Text(
-                        text = "Cerrado hasta resucitar",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PixelColors.GoldAction,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        text = "Los mercados están cerrados hasta que resucites " +
-                            "con la misión de resurrección.",
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = PixelColors.WoodPale,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (errorMessage != null) {
-                    Surface(
-                        color = PixelColors.CardWhite,
-                        border = BorderStroke(2.dp, PixelColors.ErrorRed),
-                        shape = RoundedCornerShape(20.dp),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier.fillMaxWidth(),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(pixelCardElevatedColor(), RoundedCornerShape(12.dp))
+                                .border(1.dp, PixelColors.Border, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_lucide_moon),
+                                contentDescription = null,
+                                tint = PixelColors.TextPrimary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                         Text(
-                            text = errorMessage.orEmpty(),
-                            fontSize = 14.sp,
-                            color = PixelColors.ErrorRed,
-                            modifier = Modifier.padding(10.dp),
+                            text = "Contrabando",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pixelPrimaryText(),
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                }
-                if (message != null) {
-                    Surface(
-                        color = PixelColors.CardWhite,
-                        border = BorderStroke(2.dp, PixelColors.GreenDark),
-                        shape = RoundedCornerShape(20.dp),
-                        shadowElevation = 2.dp,
+                    Text(
+                        text = "Monedas: ${player.coins}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pixelSecondaryText(),
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    )
+                    if (closed) {
                         Text(
-                            text = message.orEmpty(),
-                            fontSize = 14.sp,
-                            color = PixelColors.GreenDark,
-                            modifier = Modifier.padding(10.dp),
+                            text = "Cerrado hasta resucitar",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pixelErrorText(),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
                         )
+                        Text(
+                            text = "Los mercados están cerrados hasta que resucites " +
+                                "con la misión de resurrección.",
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = pixelSecondaryText(),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (errorMessage != null) {
+                        Surface(
+                            color = pixelCardElevatedColor(),
+                            border = BorderStroke(1.dp, pixelErrorText()),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = errorMessage.orEmpty(),
+                                fontSize = 14.sp,
+                                color = pixelErrorText(),
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
+                    }
+                    if (message != null) {
+                        Surface(
+                            color = pixelCardElevatedColor(),
+                            border = BorderStroke(1.dp, pixelGreenText()),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = message.orEmpty(),
+                                fontSize = 14.sp,
+                                color = pixelGreenText(),
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -314,13 +294,10 @@ fun BlackMarketScreen(
         item(key = "oferta") {
             if (currentOffer == null) {
                 Surface(
-                    color = PixelColors.CardWhite,
-                    border = BorderStroke(
-                        width = 1.5.dp,
-                        color = Color(0xFFE8DFF5),
-                    ),
-                    shape = RoundedCornerShape(24.dp),
-                    shadowElevation = 4.dp,
+                    color = pixelCardColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(16.dp),
+                    shadowElevation = pixelCardElevation(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = PixelSpacing.ScreenMargin),
@@ -334,7 +311,7 @@ fun BlackMarketScreen(
                             text = "Hoy no hay capricho",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PixelColors.Ink,
+                            color = pixelPrimaryText(),
                             textAlign = TextAlign.Center,
                         )
                         Text(
@@ -345,7 +322,7 @@ fun BlackMarketScreen(
                             },
                             fontSize = 15.sp,
                             lineHeight = 21.sp,
-                            color = PixelColors.WoodDark,
+                            color = pixelSecondaryText(),
                             textAlign = TextAlign.Center,
                         )
                     }
@@ -367,19 +344,29 @@ fun BlackMarketScreen(
                 text = "Mis vales",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = PixelColors.Cream,
+                color = pixelPrimaryText(),
                 modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
             )
         }
 
         if (coupons.isEmpty()) {
             item(key = "vales-vacio") {
-                Text(
-                    text = "Todavía no tienes vales",
-                    fontSize = 15.sp,
-                    color = PixelColors.WoodPale,
-                    modifier = Modifier.padding(horizontal = PixelSpacing.ScreenMargin),
-                )
+                Surface(
+                    color = pixelCardColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(16.dp),
+                    shadowElevation = pixelCardElevation(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PixelSpacing.ScreenMargin),
+                ) {
+                    Text(
+                        text = "Todavía no tienes vales",
+                        fontSize = 15.sp,
+                        color = pixelSecondaryText(),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
         } else {
             items(
@@ -412,10 +399,10 @@ fun BlackMarketScreen(
                     .fillMaxWidth()
                     .padding(horizontal = PixelSpacing.ScreenMargin)
                     .background(
-                        PixelColors.ShopPurpleDark.copy(alpha = 0.85f),
+                        pixelCardColor(),
                         RoundedCornerShape(16.dp),
                     )
-                    .border(1.5.dp, PixelColors.GoldAction, RoundedCornerShape(16.dp))
+                    .border(1.dp, PixelColors.Border, RoundedCornerShape(16.dp))
                     .height(54.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -423,10 +410,11 @@ fun BlackMarketScreen(
                     text = if (closed) "Vuelva cuando resucite..." else "Vuelva mañana...",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.Cream,
+                    color = pixelPrimaryText(),
                     textAlign = TextAlign.Center,
                 )
             }
+        }
         }
     }
 }
@@ -439,26 +427,29 @@ private fun OfferCard(
     onBuy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Tarjeta neutra del capricho del día: icono de línea sobre loseta
+    // elevada, nombre, precio amarillo con moneda Lucide y botón azul; el
+    // botón conserva su estado real (comprado hoy / sin saldo / cerrado).
     Surface(
-        color = PixelColors.CardWhite,
-        border = BorderStroke(1.5.dp, Color(0xFFE8DFF5)),
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 4.dp,
+        color = pixelCardColor(),
+        border = pixelSubtleBorder(),
+        shape = RoundedCornerShape(16.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .background(Color(0xFFF0EBFF), RoundedCornerShape(18.dp))
-                        .padding(8.dp),
+                        .background(pixelCardElevatedColor(), RoundedCornerShape(14.dp))
+                        .border(1.dp, PixelColors.Border, RoundedCornerShape(14.dp))
+                        .padding(10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     PixelMissionIcon(
@@ -472,21 +463,26 @@ private fun OfferCard(
                 ) {
                     Text(
                         text = offer.itemName,
-                        fontSize = 19.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
+                        color = pixelPrimaryText(),
                         maxLines = 2,
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        PixelCoin(modifier = Modifier.size(20.dp))
+                        Icon(
+                            painter = painterResource(R.drawable.ic_lucide_circle_dollar_sign),
+                            contentDescription = null,
+                            tint = PixelColors.PriceGold,
+                            modifier = Modifier.size(20.dp),
+                        )
                         Text(
                             text = "${offer.priceCoins} monedas",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PixelColors.CoinDark,
+                            color = PixelColors.PriceGold,
                         )
                     }
                 }
@@ -495,29 +491,18 @@ private fun OfferCard(
                 text = "Oferta de hoy · Cambia cada día, no se puede elegir otra",
                 fontSize = 14.sp,
                 lineHeight = 19.sp,
-                color = PixelColors.WoodDark,
+                color = pixelSecondaryText(),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Button(
+            PixelPrimaryButton(
+                text = if (boughtToday) "Comprado hoy" else "Comprar",
                 onClick = onBuy,
-                enabled = canBuy,
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PixelColors.ShopGreenBottom,
-                    contentColor = PixelColors.Cream,
-                    disabledContainerColor = PixelColors.DisabledBg,
-                    disabledContentColor = PixelColors.DisabledInk,
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(PixelSpacing.ButtonHeight),
-            ) {
-                Text(
-                    text = if (boughtToday) "Comprado hoy" else "Comprar",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+                enabled = canBuy,
+            )
         }
     }
 }
@@ -530,10 +515,9 @@ private fun CouponCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = PixelColors.CardWhite,
-        border = BorderStroke(1.5.dp, Color(0xFFE8DFF5)),
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 3.dp,
+        color = pixelCardColor(),
+        border = pixelSubtleBorder(),
+        shape = RoundedCornerShape(16.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
@@ -541,13 +525,14 @@ private fun CouponCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .background(Color(0xFFF0EBFF), RoundedCornerShape(14.dp))
+                        .background(pixelCardElevatedColor(), RoundedCornerShape(14.dp))
+                        .border(1.dp, PixelColors.Border, RoundedCornerShape(14.dp))
                         .padding(6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -564,56 +549,56 @@ private fun CouponCard(
                         text = coupon.itemName,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
+                        color = pixelPrimaryText(),
                         maxLines = 2,
                     )
-                    Text(
-                        text = "${coupon.priceCoins} monedas",
-                        fontSize = 14.sp,
-                        color = PixelColors.CoinDark,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_lucide_circle_dollar_sign),
+                            contentDescription = null,
+                            tint = PixelColors.PriceGold,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "${coupon.priceCoins} monedas",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PixelColors.PriceGold,
+                        )
+                    }
                 }
             }
             if (coupon.pending) {
                 Surface(
-                    color = PixelColors.GoldAction,
+                    color = pixelCardElevatedColor(),
+                    border = pixelSubtleBorder(),
                     shape = RoundedCornerShape(percent = 50),
                 ) {
                     Text(
                         text = "Vale pendiente",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PixelColors.Ink,
+                        color = pixelPrimaryText(),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
-                Button(
+                PixelPrimaryButton(
+                    text = "Marcar disfrutado",
                     onClick = onMarkEnjoyed,
-                    enabled = !pendingOperation,
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PixelColors.GoldAction,
-                        contentColor = PixelColors.Ink,
-                        disabledContainerColor = PixelColors.DisabledBg,
-                        disabledContentColor = PixelColors.DisabledInk,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(PixelSpacing.ButtonHeight),
-                ) {
-                    Text(
-                        text = "Marcar disfrutado",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                    enabled = !pendingOperation,
+                )
             } else {
                 Text(
                     text = "Disfrutado",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PixelColors.GreenDark,
+                    color = pixelGreenText(),
                 )
             }
         }

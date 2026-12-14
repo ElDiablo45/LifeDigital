@@ -9,6 +9,8 @@ import com.dblife.app.data.db.MIGRATION_1_2
 import com.dblife.app.data.db.MIGRATION_2_3
 import com.dblife.app.data.db.MIGRATION_3_4
 import com.dblife.app.data.db.MIGRATION_4_5
+import com.dblife.app.data.db.MIGRATION_5_6
+import com.dblife.app.data.db.MIGRATION_6_7
 import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.HealthDataSource
@@ -43,7 +45,10 @@ class AppContainer private constructor(
                 context.applicationContext,
                 AppDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            ).addMigrations(
+                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                MIGRATION_5_6, MIGRATION_6_7,
+            )
                 .build()
             return AppContainer(
                 RoomGameRepository(database, clock, healthDataSource, reminderScheduler),
