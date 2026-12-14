@@ -236,7 +236,10 @@ class Fase2AppSmokeTest {
     fun retoMisionConRetoYMercadoConInventario() {
         pump()
         captura("fase2-0-inicio")
-        assertTrue("Debe verse el botón de configuración", existeTexto("Configuración"))
+        assertTrue(
+            "Inicio ya no muestra el botón de configuración (solo está en Perfil)",
+            !existeTexto("Configuración"),
+        )
         assertTrue(
             "Sin perder vidas no debe aparecer la tarjeta de resurrección",
             allNodes().none { textosDe(it).contains("Misión de resurrección") },
@@ -245,6 +248,8 @@ class Fase2AppSmokeTest {
         // Configuración: añadir «PRUEBA caminar 1 km» como reto castigo.
         // El primer campo SetText de esta pantalla es el del reto (la misión
         // de resurrección va en una sección posterior).
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar({ existeTexto("Añadir reto") }, "que se abra Configuración")
         captura("fase2-1-configuracion")
@@ -258,8 +263,11 @@ class Fase2AppSmokeTest {
         )
         captura("fase2-2-reto-creado")
 
-        // Volver a Inicio y crear «PRUEBA beber» con ese reto elegido.
+        // Volver a Inicio (Configuración se abrió desde Perfil: «Volver»
+        // aterriza en Perfil y la barra lleva a Inicio) y crear «PRUEBA
+        // beber» con ese reto elegido.
         assertTrue("click en Volver", clickPorTexto("Volver"))
+        assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")
         assertTrue("click en Nueva misión", clickPorTexto("+ Nueva misión"))
         esperar({ existeTexto("Guardar") }, "que se abra el diálogo de nueva misión")

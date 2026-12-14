@@ -280,6 +280,8 @@ class Fase3AppSmokeTest {
         pump()
 
         // Configuración: capricho «PRUEBA hamburguesa», 5 monedas, semanal.
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar(
             { existeTexto("Caprichos del contrabando") },
@@ -312,6 +314,7 @@ class Fase3AppSmokeTest {
         desplazarLista(-2300f)
         esperar({ existeTexto("Volver") }, "que el botón Volver vuelva a verse")
         assertTrue("click en Volver", clickPorTexto("Volver"))
+        assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")
         assertTrue("click en Nueva misión", clickPorTexto("+ Nueva misión"))
         esperar({ existeTexto("Guardar") }, "que se abra el diálogo de nueva misión")
@@ -353,6 +356,8 @@ class Fase3AppSmokeTest {
         // Extra: el diálogo de edición del capricho se abre y se cancela.
         assertTrue("click en Inicio", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar({ existeTexto("Añadir capricho") }, "que se vea Configuración")
         desplazarLista(2300f)

@@ -176,6 +176,23 @@ class FasePersonajeContadoresSmokeTest {
         return false
     }
 
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        var actual: SemanticsNode? = allNodes().firstOrNull { descDe(it).contains(descripcion) }
+            ?: return false
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Disabled)) return false
+            if (actual.config.contains(SemanticsActions.OnClick)) {
+                val handled = actual.config[SemanticsActions.OnClick].action?.invoke() ?: false
+                pump()
+                return handled
+            }
+            actual = actual.parent
+        }
+        return false
+    }
+
     private fun escribirEnCampo(texto: String): Boolean {
         pump()
         val node = allNodes().firstOrNull {
@@ -279,6 +296,8 @@ class FasePersonajeContadoresSmokeTest {
         captura("personaje-3-mision-completada")
 
         // Configuración: sección Personaje con previsualización y acciones.
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar({ existeTexto("Personaje") }, "que se abra Configuración con la sección Personaje")
         assertTrue("botón «Elegir imagen» visible", existeTexto("Elegir imagen"))

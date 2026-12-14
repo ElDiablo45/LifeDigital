@@ -297,6 +297,8 @@ class Fase5AppSmokeTest {
         esperar({ hayMonedas(10) }, "que el contador pase a 10 monedas")
 
         // 2) Calendario: título del mes actual en español y número de hoy.
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Calendario", clickPorTexto("Calendario"))
         val mesEsperado = YearMonth.from(LocalDate.now())
             .format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("es", "ES")))
@@ -311,15 +313,19 @@ class Fase5AppSmokeTest {
         captura("fase5-0-calendario")
 
         assertTrue("click en Volver (Calendario)", clickPorTexto("Volver"))
+        assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("Tus misiones") }, "que se vuelva a Inicio desde Calendario")
 
         // 3) Estadísticas: la misión con «Completadas: 1».
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Estadísticas", clickPorTexto("Estadísticas"))
         esperar({ existeTexto("PRUEBA-5") }, "que Estadísticas liste PRUEBA-5")
         esperar({ existeTexto("Completadas: 1") }, "que PRUEBA-5 tenga «Completadas: 1»")
         captura("fase5-1-estadisticas")
 
         assertTrue("click en Volver (Estadísticas)", clickPorTexto("Volver"))
+        assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("Tus misiones") }, "que se vuelva a Inicio desde Estadísticas")
 
         // 4) Mercado → «Ropa y estilo»: la fila «Mochila» abre su detalle,
@@ -376,6 +382,8 @@ class Fase5AppSmokeTest {
         esperar({ existeTexto("Tus misiones") }, "que se abra Inicio en oscuro")
         captura("fase5-oscuro-0-inicio")
 
+        assertTrue("click en Perfil (oscuro, barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil en oscuro")
         assertTrue("click en Calendario (oscuro)", clickPorTexto("Calendario"))
         val mesEsperado = YearMonth.from(LocalDate.now())
             .format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("es", "ES")))
@@ -384,6 +392,7 @@ class Fase5AppSmokeTest {
         captura("fase5-oscuro-1-calendario")
 
         assertTrue("click en Volver (Calendario oscuro)", clickPorTexto("Volver"))
+        assertTrue("click en Inicio (oscuro, barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("Tus misiones") }, "que se vuelva a Inicio en oscuro")
         assertTrue("click en Perfil (oscuro)", clickPorDescripcion("Perfil"))
         esperar({ existeTexto("Perfil") }, "que se abra Perfil en oscuro")

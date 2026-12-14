@@ -25,9 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -111,19 +109,16 @@ import com.dblife.app.ui.components.PixelTonalButton
  * Pantalla de Inicio (UI profesional): fondo plano `background`, cabecera
  * compacta con espacio superior que NO scrollea (fila de saldo discreta con
  * iconos Lucide —corazón con conteo, moneda con cifra y fuego de racha—,
- * «Nivel N» + barra XP fina azul, hueco reservado de ~168 dp para la imagen
- * del personaje elegida en Configuración —vacío si no hay ninguna— y
- * accesos neutros a Configuración, Calendario y Estadísticas) y, debajo,
- * la lista de misiones scrolleable a
+ * «Nivel N» + barra XP fina azul y hueco reservado de ~168 dp para la
+ * imagen del personaje elegida en Configuración —vacío si no hay
+ * ninguna—; los accesos a Configuración, Calendario y Estadísticas viven
+ * solo en Perfil) y, debajo, la lista de misiones scrolleable a
  * todo el alto restante. Las monedas siguen volando al contador al cobrar
  * una recompensa.
  */
 @Composable
 fun HomeScreen(
     repository: GameRepository,
-    onOpenConfig: () -> Unit = {},
-    onOpenCalendar: () -> Unit = {},
-    onOpenStatistics: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val player by repository.player.collectAsStateWithLifecycle(
@@ -552,12 +547,14 @@ fun HomeScreen(
 
                 // Hueco del personaje propio (imagen elegida en
                 // Configuración → Personaje): alto reservado fijo de
-                // ~168 dp a todo ancho entre Nivel/XP y los accesos. La
-                // altura se mantiene aunque no haya imagen (hueco vacío
-                // sin placeholder dibujado), así que la cabecera no colapsa
-                // y el único «salto» al poner/quitar la imagen es el propio
-                // hueco, sin mover saldo, accesos ni la lista que scrollea
-                // debajo. Si el fichero falta o no decodifica, se ve vacío.
+                // ~168 dp a todo ancho bajo Nivel/XP (los accesos a
+                // Configuración/Calendario/Estadísticas viven solo en
+                // Perfil). La altura se mantiene aunque no haya imagen
+                // (hueco vacío sin placeholder dibujado), así que la
+                // cabecera no colapsa y el único «salto» al poner/quitar la
+                // imagen es el propio hueco, sin mover saldo ni la lista
+                // que scrollea debajo. Si el fichero falta o no decodifica,
+                // se ve vacío.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -567,32 +564,6 @@ fun HomeScreen(
                     CharacterImage(
                         path = characterImagePath,
                         modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                // Accesos neutros icono + texto (mismos destinos que ya
-                // abrían Configuración/Calendario/Estadísticas desde aquí).
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
-                ) {
-                    HomeAccessButton(
-                        iconRes = R.drawable.ic_lucide_settings,
-                        text = "Configuración",
-                        onClick = onOpenConfig,
-                        modifier = Modifier.weight(1f),
-                    )
-                    HomeAccessButton(
-                        iconRes = R.drawable.ic_lucide_calendar,
-                        text = "Calendario",
-                        onClick = onOpenCalendar,
-                        modifier = Modifier.weight(1f),
-                    )
-                    HomeAccessButton(
-                        iconRes = R.drawable.ic_lucide_chart_column,
-                        text = "Estadísticas",
-                        onClick = onOpenStatistics,
-                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -1077,51 +1048,7 @@ private fun ResurrectionCard(
     }
 }
 
-/**
- * Acceso neutro de la cabecera: botón elevado con icono Lucide sobre su
- * etiqueta («Configuración»/«Calendario»/«Estadísticas» caben enteras a
- * tercios a 411 dp sin elipsis; la semántica del botón es el texto visible).
- */
-@Composable
-private fun HomeAccessButton(
-    iconRes: Int,
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        border = pixelSubtleBorder(),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = pixelCardElevatedColor(),
-            contentColor = pixelPrimaryText(),
-        ),
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-        modifier = modifier.height(60.dp),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = pixelPrimaryText(),
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = text,
-                fontSize = 12.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
+
 
 /**
  * XP dentro del nivel actual y XP necesaria para el siguiente, con la misma

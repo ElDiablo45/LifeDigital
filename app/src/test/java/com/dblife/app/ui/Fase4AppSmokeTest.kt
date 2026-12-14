@@ -148,6 +148,13 @@ class Fase4AppSmokeTest {
             emptyList()
         }
 
+    private fun descDe(n: SemanticsNode): List<String> =
+        if (n.config.contains(SemanticsProperties.ContentDescription)) {
+            n.config[SemanticsProperties.ContentDescription]
+        } else {
+            emptyList()
+        }
+
     private fun pump() {
         ShadowLooper.idleMainLooper()
         composeRule.mainClock.advanceTimeByFrame()
@@ -183,6 +190,13 @@ class Fase4AppSmokeTest {
     private fun clickPorTexto(texto: String): Boolean {
         pump()
         val nodo = allNodes().firstOrNull { textosDe(it).contains(texto) } ?: return false
+        return clickDesdeNodo(nodo)
+    }
+
+    /** Clic por `contentDescription` exacto (barra inferior solo iconos). */
+    private fun clickPorDescripcion(descripcion: String): Boolean {
+        pump()
+        val nodo = allNodes().firstOrNull { descDe(it).contains(descripcion) } ?: return false
         return clickDesdeNodo(nodo)
     }
 
@@ -310,6 +324,8 @@ class Fase4AppSmokeTest {
 
         // 3) Configuración → Recordatorios → «Añadir recordatorio» →
         // Guardar con «General» y la hora por defecto del TimePicker.
+        assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
+        esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar({ existeTexto("Añadir reto") }, "que se abra Configuración")
         var seccionVisible = existeTexto("Añadir recordatorio")

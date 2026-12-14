@@ -74,18 +74,18 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
     fun selectDestination(dest: BottomDestination) {
         destinationOrdinal = dest.ordinal
     }
-    // Configuración no es una pestaña: se abre desde Inicio (y desde Perfil)
-    // y la shell conserva el destino elegido al volver. Calendario y
-    // Estadísticas (Fase 5) siguen el mismo patrón: se abren desde Inicio o
-    // desde Perfil, ocultan la barra inferior y vuelven con «Volver» o con
-    // el Atrás del sistema.
+    // Configuración no es una pestaña: se abre desde Perfil (los accesos a
+    // Configuración, Calendario y Estadísticas viven solo ahí) y la shell
+    // conserva el destino elegido al volver. Calendario y Estadísticas
+    // (Fase 5) siguen el mismo patrón desde Perfil: ocultan la barra
+    // inferior y vuelven con «Volver» o con el Atrás del sistema.
     var showConfig by rememberSaveable { mutableStateOf(false) }
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     var showStatistics by rememberSaveable { mutableStateOf(false) }
     val showOverlay = showConfig || showCalendar || showStatistics
 
     // El botón Atrás del sistema sale de estas pantallas al destino que las
-    // abrió (Inicio o Perfil), no de la app.
+    // abrió (Perfil), no de la app.
     BackHandler(enabled = showOverlay) {
         when {
             showConfig -> showConfig = false
@@ -137,9 +137,6 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
                 when (destination) {
                     BottomDestination.HOME -> HomeScreen(
                         repository = repository,
-                        onOpenConfig = { showConfig = true },
-                        onOpenCalendar = { showCalendar = true },
-                        onOpenStatistics = { showStatistics = true },
                     )
                     BottomDestination.MARKET -> MarketScreen(repository = repository)
                     BottomDestination.BLACK_MARKET -> BlackMarketScreen(repository = repository)
