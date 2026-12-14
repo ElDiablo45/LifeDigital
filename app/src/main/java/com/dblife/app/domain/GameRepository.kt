@@ -437,7 +437,8 @@ interface GameRepository {
 
     /**
      * Guarda (upsert de la fila singleton) la ruta de la imagen del
-     * personaje, o la quita si [path] es null. Es un ajuste cosmético sin
+     * personaje, o la quita si [path] es null, sin pisar el estado del
+     * chequeo de actualización. Es un ajuste cosmético sin
      * efecto de juego (no crea/edita misiones, castigos, caprichos ni la
      * resurrección, así que no está sujeto al lunes→martes) y se puede
      * cambiar cualquier día. Como las demás mutaciones de estado (p. ej.
@@ -445,6 +446,51 @@ interface GameRepository {
      * ([settleElapsedPeriods]) y escribe en una transacción.
      */
     suspend fun setCharacterImagePath(path: String?)
+
+    // ------------------------------------------------------------------
+    // Estado del chequeo de actualización (BD v9)
+    // ------------------------------------------------------------------
+
+    /**
+     * Marca de tiempo (epoch ms) del último chequeo de actualización de la
+     * app, o 0 si aún no se ha hecho ninguno. Sin fila en `settings`
+     * todavía también emite 0.
+     */
+    val lastUpdateCheckEpochMs: Flow<Long>
+
+    /**
+     * `versionCode` de la última versión que el usuario descartó con
+     * «Más tarde» en el aviso de actualización, o 0 si no ha descartado
+     * ninguna. Sin fila en `settings` todavía también emite 0.
+     */
+    val dismissedUpdateVersionCode: Flow<Int>
+
+    /**
+     * Guarda (upsert de la fila singleton) la marca del último chequeo sin
+     * pisar [dismissedUpdateVersionCode] ni [characterImagePath]: si aún no
+     * hay fila, se crea con la ruta a null y el descartado a 0. Es un
+     * metadato sin efecto de juego (no crea/edita misiones, castigos,
+     * caprichos ni la resurrección, así que no está sujeto al lunes→martes)
+     * y se puede guardar cualquier día.
+     *
+     * Decisión de liquidación (como en [setCharacterImagePath]): liquida
+     * primero los periodos vencidos ([settleElapsedPeriods]) y escribe en
+     * una transacción.
+     */
+    suspend fun setLastUpdateCheckEpochMs(value: Long)
+
+    /**
+     * Guarda (upsert de la fila singleton) la versión descartada sin pisar
+     * [lastUpdateCheckEpochMs] ni [characterImagePath]: si aún no hay fila,
+     * se crea con la ruta a null y el último chequeo a 0. Es un metadato
+     * sin efecto de juego (no está sujeto al lunes→martes) y se puede
+     * guardar cualquier día.
+     *
+     * Decisión de liquidación (como en [setCharacterImagePath]): liquida
+     * primero los periodos vencidos ([settleElapsedPeriods]) y escribe en
+     * una transacción.
+     */
+    suspend fun setDismissedUpdateVersionCode(code: Int)
 
     // ------------------------------------------------------------------
     // Nombre del jugador (BD v8, configuración inicial guiada)

@@ -30,7 +30,7 @@
 
 - [ ] **Step 1: Tests (rojo)**: defaults 0/0 sin fila; guardar y releer el timestamp y el descartado (incl. sobrescritura); migración 8→9 con fichero real (settings con ruta de personaje conservada, columnas nuevas a 0) y cadena 1→9 si el patrón lo permite.
 - [ ] **Step 2:** Implementa entidad/migración/repo siguiendo el patrón de `characterImagePath` (upsert singleton; liquidación previa según la convención que ya fijó esa función — sé consistente y documenta).
-- [ ] **Step 3:** Suite datos/dominio verde y completa sin regresiones. Informe (sin commit).
+- [x] **Step 3:** Suite datos/dominio verde y completa sin regresiones. Informe (sin commit). **Hecha**: BD v9 con `lastUpdateCheckEpochMs`/`dismissedUpdateVersionCode` en `settings` (159 tests; migración registrada en los tests antiguos, con la única expectativa de columnas de `settings` actualizada a las 4 columnas vigentes).
 
 ### Task 2: Versionado visible y bump (agente principal)
 

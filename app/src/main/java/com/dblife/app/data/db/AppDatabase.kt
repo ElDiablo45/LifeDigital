@@ -40,7 +40,11 @@ import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
 import com.dblife.app.data.entity.TimerSessionEntity
 
-/** Base de datos Room (v8: nombre del jugador en `player_state.displayName`). */
+/**
+ * Base de datos Room (v9: estado del chequeo de actualización en
+ * `settings.lastUpdateCheckEpochMs` y `settings.dismissedUpdateVersionCode`;
+ * la v8 añadió el nombre del jugador en `player_state.displayName`).
+ */
 @Database(
     entities = [
         PlayerStateEntity::class,
@@ -62,7 +66,7 @@ import com.dblife.app.data.entity.TimerSessionEntity
         CosmeticStateEntity::class,
         AppSettingsEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -294,6 +298,27 @@ val MIGRATION_7_8: Migration = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
             "ALTER TABLE `player_state` ADD COLUMN `displayName` TEXT NOT NULL DEFAULT ''",
+        )
+    }
+}
+
+/**
+ * Migración explícita 8 → 9 (sin fallback destructivo: los datos previos se
+ * conservan). Añade al final de `settings` (así quedan en la entidad) las
+ * columnas del chequeo de actualización, INTEGER NOT NULL con defecto `0`:
+ * `lastUpdateCheckEpochMs` (último chequeo; 0 = nunca) y
+ * `dismissedUpdateVersionCode` (versión descartada con «Más tarde»; 0 =
+ * ninguna). Las filas anteriores quedan a cero y con la ruta del personaje
+ * intacta. Room valida el esquema tras migrar. La cadena completa queda
+ * 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9.
+ */
+val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `settings` ADD COLUMN `lastUpdateCheckEpochMs` INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `settings` ADD COLUMN `dismissedUpdateVersionCode` INTEGER NOT NULL DEFAULT 0",
         )
     }
 }

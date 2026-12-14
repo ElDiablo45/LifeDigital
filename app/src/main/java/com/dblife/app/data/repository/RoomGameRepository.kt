@@ -206,6 +206,15 @@ class RoomGameRepository(
         .observeSettings()
         .map { entity -> entity?.characterImagePath }
 
+    // Sin fila en `settings` todavía, el estado del chequeo es cero.
+    override val lastUpdateCheckEpochMs: Flow<Long> = appSettingsDao
+        .observeSettings()
+        .map { entity -> entity?.lastUpdateCheckEpochMs ?: 0L }
+
+    override val dismissedUpdateVersionCode: Flow<Int> = appSettingsDao
+        .observeSettings()
+        .map { entity -> entity?.dismissedUpdateVersionCode ?: 0 }
+
     override val reminders: Flow<List<Reminder>> = combine(
         reminderDao.observeReminders(),
         missionDao.observeMissions(),
@@ -1441,13 +1450,49 @@ class RoomGameRepository(
      * monedas, vidas ni periodos). Aun así sigue la convención del repo para
      * las mutaciones de estado, como [equipCosmetic]/[unequipAccessory]:
      * liquida primero los periodos vencidos en su propia transacción y luego
-     * guarda la ruta (upsert singleton; null quita la imagen) en otra.
+     * guarda la ruta (upsert singleton; null quita la imagen) en otra,
+     * leyendo la fila completa para no pisar el estado del chequeo de
+     * actualización (BD v9) si ya existía.
      */
     override suspend fun setCharacterImagePath(path: String?) {
         settleElapsedPeriods()
         database.withTransaction {
+            val current = appSettingsDao.getSettings() ?: AppSettingsEntity()
             appSettingsDao.upsertSettings(
-                AppSettingsEntity(characterImagePath = path),
+                current.copy(characterImagePath = path),
+            )
+        }
+    }
+
+    /**
+     * Estado del chequeo de actualización (BD v9): metadato sin efecto de
+     * juego. Aun así sigue la convención del repo para las mutaciones de
+     * estado, como [setCharacterImagePath]: liquida primero los periodos
+     * vencidos en su propia transacción y luego guarda (upsert singleton;
+     * sin fila se crea con la ruta a null y ceros) en otra, leyendo la fila
+     * completa para no pisar la otra columna ni la ruta del personaje.
+     */
+    override suspend fun setLastUpdateCheckEpochMs(value: Long) {
+        settleElapsedPeriods()
+        database.withTransaction {
+            val current = appSettingsDao.getSettings() ?: AppSettingsEntity()
+            appSettingsDao.upsertSettings(
+                current.copy(lastUpdateCheckEpochMs = value),
+            )
+        }
+    }
+
+    /**
+     * Como [setLastUpdateCheckEpochMs] pero para la versión descartada:
+     * liquida primero en su propia transacción y guarda el código (upsert
+     * singleton) en otra, sin pisar el último chequeo ni la ruta.
+     */
+    override suspend fun setDismissedUpdateVersionCode(code: Int) {
+        settleElapsedPeriods()
+        database.withTransaction {
+            val current = appSettingsDao.getSettings() ?: AppSettingsEntity()
+            appSettingsDao.upsertSettings(
+                current.copy(dismissedUpdateVersionCode = code),
             )
         }
     }
