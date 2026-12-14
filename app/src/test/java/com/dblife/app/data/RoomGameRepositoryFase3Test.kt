@@ -11,6 +11,8 @@ import com.dblife.app.data.db.MIGRATION_3_4
 import com.dblife.app.data.db.MIGRATION_4_5
 import com.dblife.app.data.db.MIGRATION_5_6
 import com.dblife.app.data.db.MIGRATION_6_7
+import com.dblife.app.data.db.MIGRATION_7_8
+import com.dblife.app.data.db.MIGRATION_8_9
 import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.ChangeScheduling
@@ -501,7 +503,7 @@ class RoomGameRepositoryFase3Test {
         }
 
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
         try {
@@ -618,7 +620,7 @@ class RoomGameRepositoryFase3Test {
         }
 
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
         try {

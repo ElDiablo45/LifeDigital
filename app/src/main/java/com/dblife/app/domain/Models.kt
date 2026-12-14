@@ -49,6 +49,12 @@ data class Player(
      * editar o borrar solo se puede el lunes (aplica el martes).
      */
     val setupCompleted: Boolean = false,
+    /**
+     * Nombre con el que el jugador quiere ser llamado (configuración inicial
+     * guiada, BD v8). Vacío en partidas anteriores a esta actualización y
+     * hasta que se completa el paso del nombre en el asistente.
+     */
+    val displayName: String = "",
 )
 
 /** Reto castigo configurable por el usuario (lista reutilizable). */

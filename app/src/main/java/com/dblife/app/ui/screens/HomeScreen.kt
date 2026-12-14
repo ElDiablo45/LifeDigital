@@ -436,6 +436,22 @@ fun HomeScreen(
                     ),
                 verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
             ) {
+                // Saludo con el nombre del jugador (configuración inicial
+                // guiada): texto visible en la cabecera solo si hay nombre;
+                // en partidas anteriores a BD v8 queda vacío y no se pinta.
+                if (player.displayName.isNotBlank()) {
+                    Text(
+                        text = "Hola, ${player.displayName.trim()}",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pixelPrimaryText(),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
                 // Fila de saldo discreta: corazón Lucide (relleno con vidas,
                 // contorno a 0) con conteo, moneda Lucide con cifra y fuego
                 // de racha con su semántica completa «Racha: N días…». Cada

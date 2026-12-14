@@ -206,6 +206,15 @@ class RoomGameRepository(
         .observeSettings()
         .map { entity -> entity?.characterImagePath }
 
+    // Sin fila en `settings` todavía, el estado del chequeo es cero.
+    override val lastUpdateCheckEpochMs: Flow<Long> = appSettingsDao
+        .observeSettings()
+        .map { entity -> entity?.lastUpdateCheckEpochMs ?: 0L }
+
+    override val dismissedUpdateVersionCode: Flow<Int> = appSettingsDao
+        .observeSettings()
+        .map { entity -> entity?.dismissedUpdateVersionCode ?: 0 }
+
     override val reminders: Flow<List<Reminder>> = combine(
         reminderDao.observeReminders(),
         missionDao.observeMissions(),
@@ -1441,13 +1450,49 @@ class RoomGameRepository(
      * monedas, vidas ni periodos). Aun así sigue la convención del repo para
      * las mutaciones de estado, como [equipCosmetic]/[unequipAccessory]:
      * liquida primero los periodos vencidos en su propia transacción y luego
-     * guarda la ruta (upsert singleton; null quita la imagen) en otra.
+     * guarda la ruta (upsert singleton; null quita la imagen) en otra,
+     * leyendo la fila completa para no pisar el estado del chequeo de
+     * actualización (BD v9) si ya existía.
      */
     override suspend fun setCharacterImagePath(path: String?) {
         settleElapsedPeriods()
         database.withTransaction {
+            val current = appSettingsDao.getSettings() ?: AppSettingsEntity()
             appSettingsDao.upsertSettings(
-                AppSettingsEntity(characterImagePath = path),
+                current.copy(characterImagePath = path),
+            )
+        }
+    }
+
+    /**
+     * Estado del chequeo de actualización (BD v9): metadato sin efecto de
+     * juego. Aun así sigue la convención del repo para las mutaciones de
+     * estado, como [setCharacterImagePath]: liquida primero los periodos
+     * vencidos en su propia transacción y luego guarda (upsert singleton;
+     * sin fila se crea con la ruta a null y ceros) en otra, leyendo la fila
+     * completa para no pisar la otra columna ni la ruta del personaje.
+     */
+    override suspend fun setLastUpdateCheckEpochMs(value: Long) {
+        settleElapsedPeriods()
+        database.withTransaction {
+            val current = appSettingsDao.getSettings() ?: AppSettingsEntity()
+            appSettingsDao.upsertSettings(
+                current.copy(lastUpdateCheckEpochMs = value),
+            )
+        }
+    }
+
+    /**
+     * Como [setLastUpdateCheckEpochMs] pero para la versión descartada:
+     * liquida primero en su propia transacción y guarda el código (upsert
+     * singleton) en otra, sin pisar el último chequeo ni la ruta.
+     */
+    override suspend fun setDismissedUpdateVersionCode(code: Int) {
+        settleElapsedPeriods()
+        database.withTransaction {
+            val current = appSettingsDao.getSettings() ?: AppSettingsEntity()
+            appSettingsDao.upsertSettings(
+                current.copy(dismissedUpdateVersionCode = code),
             )
         }
     }
@@ -1928,6 +1973,27 @@ class RoomGameRepository(
     }
 
     /**
+     * Nombre del jugador (BD v8): ajuste sin efecto de juego, como la ruta
+     * de la imagen del personaje. Sigue la convención del repo para las
+     * mutaciones de estado ([equipCosmetic], [setCharacterImagePath]):
+     * valida primero y, si el nombre es válido, liquida los periodos
+     * vencidos en su propia transacción y guarda el nombre recortado en
+     * otra. Validar antes de liquidar garantiza el «sin tocar la BD» del
+     * nombre vacío (el mismo orden que [createMission]/[addPunishment]).
+     */
+    override suspend fun setPlayerDisplayName(name: String) {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotEmpty()) {
+            "El nombre del jugador no puede estar vacío."
+        }
+        settleElapsedPeriods()
+        database.withTransaction {
+            ensurePlayer()
+            playerDao.setDisplayName(PlayerStateEntity.PLAYER_ID, trimmedName)
+        }
+    }
+
+    /**
      * Decide cuándo se aplica una edición. Sin setup: inmediato. Con setup:
      * solo el lunes, programado para el martes (mañana, `hoy + 1`). Otro
      * día tras el setup: error en español para que la UI lo muestre.
@@ -2121,6 +2187,7 @@ class RoomGameRepository(
         lives = GameConfig.maxLives,
         streakDays = DEFAULT_STREAK_DAYS,
         setupCompleted = false,
+        displayName = "",
     )
 
     /** Asegura la fila de resurrección con los valores por defecto y la devuelve. */
@@ -2149,6 +2216,7 @@ class RoomGameRepository(
         lives = GameConfig.maxLives,
         streakDays = DEFAULT_STREAK_DAYS,
         setupCompleted = false,
+        displayName = "",
     )
 
     private fun defaultResurrection(): ResurrectionMission = ResurrectionMission(

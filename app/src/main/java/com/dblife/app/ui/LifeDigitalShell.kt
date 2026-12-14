@@ -1,5 +1,9 @@
 package com.dblife.app.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,9 +24,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,20 +44,45 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.PackageInfoCompat
 import com.dblife.app.LifeDigitalApp
 import com.dblife.app.ui.components.BottomDestination
 import com.dblife.app.ui.components.PixelBottomIcon
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.ui.screens.BlackMarketScreen
 import com.dblife.app.ui.screens.CalendarScreen
 import com.dblife.app.ui.screens.ConfigScreen
 import com.dblife.app.ui.screens.HomeScreen
 import com.dblife.app.ui.screens.MarketScreen
+import com.dblife.app.ui.screens.OnboardingScreen
 import com.dblife.app.ui.screens.ProfileScreen
 import com.dblife.app.ui.screens.StatsScreen
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import com.dblife.app.ui.components.pixelScreenColor
+import com.dblife.app.ui.components.UpdateDialog
+import com.dblife.app.system.update.UpdateChecker
+import com.dblife.app.system.update.UpdateInfo
+import com.dblife.app.system.update.shouldCheckNow
+import com.dblife.app.system.update.shouldShowUpdate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * Bypass de la puerta de configuración inicial SOLO para los humos
+ * Robolectric heredados (Fases 1-5), con el mismo patrón que
+ * `LocalPixelBreathing`: esos humos abren una BD fresca y ejercitan las
+ * pantallas creando misiones/castigos/caprichos en modo inicial libre;
+ * sembrar `completeInitialSetup()` en sus setups les rompería los flujos
+ * de creación (tras el setup, fuera del lunes el repo lanza y el lunes
+ * programa para el martes, ver `schedulingFor` en el repositorio). La app
+ * real nunca lo provee: por defecto la puerta manda. El humo nuevo de
+ * onboarding no lo usa.
+ */
+internal val LocalOnboardingBypass = staticCompositionLocalOf { false }
 
 /**
  * Shell principal: barra inferior pegada con icono Lucide + etiqueta visible
@@ -62,7 +93,10 @@ import com.dblife.app.ui.components.pixelScreenColor
  * Obtiene el repositorio del contenedor manual de `LifeDigitalApp`.
  */
 @Composable
-fun LifeDigitalShell(modifier: Modifier = Modifier) {
+fun LifeDigitalShell(
+    modifier: Modifier = Modifier,
+    updateChecker: UpdateChecker = UpdateChecker(),
+) {
     val context = LocalContext.current
     val repository = remember(context) {
         (context.applicationContext as LifeDigitalApp).container.repository
@@ -83,6 +117,88 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     var showStatistics by rememberSaveable { mutableStateOf(false) }
     val showOverlay = showConfig || showCalendar || showStatistics
+
+    // Puerta de primera ejecución: sin setup se muestra el asistente a
+    // pantalla completa (sin barra inferior); al terminar se entra al shell
+    // normal. Mientras el flow aún no ha emitido (null) no se pinta ni el
+    // asistente ni Inicio, para que una partida ya configurada no vea un
+    // destello del asistente en el arranque. `onboardingDone` cierra la
+    // puerta en cuanto el asistente termina, sin esperar a la emisión.
+    val playerState by repository.player.collectAsStateWithLifecycle(initialValue = null)
+    // Chequeo de actualización (sistema de versiones): versión instalada
+    // leída del PackageManager (BuildConfig no se genera en este proyecto:
+    // AGP 8.13 sin `buildFeatures.buildConfig`) y estado del diálogo. El
+    // checker es parametrizable con el real por defecto para que los humos
+    // puedan inyectar un manifiesto falso sin red.
+    val installedVersionCode = remember(context) { installedVersionCodeOf(context) }
+    var updateInfoToShow by remember { mutableStateOf<UpdateInfo?>(null) }
+    val shellScope = rememberCoroutineScope()
+    val onboardingBypass = LocalOnboardingBypass.current
+    var onboardingDone by rememberSaveable { mutableStateOf(false) }
+    val showOnboarding = !onboardingBypass && !onboardingDone &&
+        playerState != null && playerState?.setupCompleted == false
+    if (showOnboarding) {
+        OnboardingScreen(
+            repository = repository,
+            onFinished = {
+                onboardingDone = true
+                destinationOrdinal = 0
+                showConfig = false
+                showCalendar = false
+                showStatistics = false
+            },
+            modifier = modifier,
+        )
+        return
+    }
+    if (playerState == null && !onboardingBypass) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(pixelScreenColor()),
+        )
+        return
+    }
+
+    // Chequeo de actualización al abrir: una sola vez por sesión (clave =
+    // `setupCompleted`, que solo pasa a true una vez) y SOLO con el setup
+    // terminado —este efecto vive tras la puerta, nunca sobre el
+    // asistente—. El instante `nowMs` se toma aquí, en la capa UI de
+    // presentación, para el throttle de 24h; el dominio no se toca. Si
+    // toca, se baja el manifiesto, se persiste SIEMPRE el instante del
+    // intento (haya info o fallo) y solo se muestra si hay versión nueva
+    // no descartada. Cualquier fallo deja la app igual, sin diálogo.
+    LaunchedEffect(playerState?.setupCompleted) {
+        if (playerState?.setupCompleted != true) return@LaunchedEffect
+        try {
+            val lastCheck = repository.lastUpdateCheckEpochMs.first()
+            val nowMs = System.currentTimeMillis()
+            if (!shouldCheckNow(lastCheck, nowMs)) return@LaunchedEffect
+            val dismissed = repository.dismissedUpdateVersionCode.first()
+            val info = try {
+                updateChecker.fetchLatest()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            try {
+                repository.setLastUpdateCheckEpochMs(nowMs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Sin persistencia, el diálogo puede mostrarse igual; el
+                // siguiente arranque reintentará el chequeo.
+            }
+            if (shouldShowUpdate(installedVersionCode, dismissed, info)) {
+                updateInfoToShow = info
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Silencio total ante cualquier fallo de lectura/chequeo.
+        }
+    }
 
     // El botón Atrás del sistema sale de estas pantallas al destino que las
     // abrió (Perfil), no de la app.
@@ -150,6 +266,50 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
             }
         }
     }
+
+    // Popup de actualización (centrado, sobre el shell normal): «Más
+    // tarde» persiste el descartado y cierra; «Actualizar» abre la URL
+    // de descarga en el navegador y cierra. Sin navegador no se rompe la
+    // sesión: se captura la excepción y la app sigue igual.
+    updateInfoToShow?.let { info ->
+        UpdateDialog(
+            info = info,
+            onLater = {
+                updateInfoToShow = null
+                shellScope.launch {
+                    try {
+                        repository.setDismissedUpdateVersionCode(info.latestVersionCode)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // El diálogo ya está cerrado; si el guardado falla,
+                        // la versión podrá avisarse en un chequeo próximo.
+                    }
+                }
+            },
+            onUpdate = {
+                updateInfoToShow = null
+                try {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)),
+                    )
+                } catch (e: ActivityNotFoundException) {
+                    // Sin navegador que abra el enlace: no pasa nada.
+                } catch (e: Exception) {
+                    // Mismo trato: nunca romper la sesión por el enlace.
+                }
+            },
+        )
+    }
+}
+
+/** Código de versión instalado vía PackageManager (0 si no se puede leer). */
+private fun installedVersionCodeOf(context: Context): Int = try {
+    PackageInfoCompat.getLongVersionCode(
+        context.packageManager.getPackageInfo(context.packageName, 0),
+    ).toInt()
+} catch (e: Exception) {
+    0
 }
 
 /**

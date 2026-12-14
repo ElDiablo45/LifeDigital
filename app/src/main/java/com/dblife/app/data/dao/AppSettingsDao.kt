@@ -7,7 +7,10 @@ import androidx.room.Query
 import com.dblife.app.data.entity.AppSettingsEntity
 import kotlinx.coroutines.flow.Flow
 
-/** Ajustes singleton de la app: la ruta de la imagen del personaje (BD v7). */
+/**
+ * Ajustes singleton de la app: la ruta de la imagen del personaje (BD v7) y
+ * el estado del chequeo de actualización (BD v9).
+ */
 @Dao
 interface AppSettingsDao {
 
