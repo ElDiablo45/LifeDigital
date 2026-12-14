@@ -77,9 +77,11 @@ import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 import java.time.LocalTime
 import java.util.Locale
 import com.dblife.app.ui.components.PixelColoredButton
@@ -497,16 +499,38 @@ fun ConfigScreen(
     }
 
     // Personaje: al recibir la imagen del selector del sistema se copia el
-    // stream a almacenamiento interno (`filesDir/character_image.<ext>`,
-    // extensión desde el tipo MIME o «img»), se guarda la ruta absoluta y
-    // se borra el fichero anterior si el nombre difiere (si coincide, la
-    // copia ya lo sobrescribió). Todo el trabajo de fichero va en IO y el
-    // selector (`GetContent`, tipo `image/*`) no necesita ningún permiso.
+    // stream a un temporal único en almacenamiento interno, se valida, se
+    // renombra al nombre final único (`character_image_<UUID>.<ext>`,
+    // extensión desde el tipo MIME o «img») y solo entonces se guarda la
+    // ruta absoluta. Que el nombre sea único por copia hace que la ruta
+    // cambie siempre y que el `produceState` (clave = path) de
+    // `CharacterImage` decodifique la imagen nueva sin salir de la pantalla
+    // (M1). Si la copia, la validación o el guardado fallan, se borran el
+    // temporal y el final recién creado y la imagen anterior queda intacta
+    // y referenciada (M2); solo tras guardar la ruta nueva se borra el
+    // fichero anterior si el nombre difiere. Todo el trabajo de fichero va
+    // en IO y el selector (`GetContent`, tipo `image/*`) no necesita
+    // ningún permiso.
     fun copyCharacterImage(uri: Uri) {
         if (characterBusy) return
         characterBusy = true
         characterError = null
         scope.launch {
+            var tempFile: File? = null
+            var finalFile: File? = null
+            var pathSaved = false
+            // Limpieza en fallo: temporal y final recién creado (nunca el
+            // anterior, que sigue referenciado hasta que el guardado de la
+            // ruta nueva tiene éxito). En IO y no cancelable: debe correr
+            // también si la corrutina fue cancelada.
+            suspend fun cleanupCopiedFiles() {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { tempFile?.let { if (it.exists()) it.delete() } }
+                    if (!pathSaved) {
+                        runCatching { finalFile?.let { if (it.exists()) it.delete() } }
+                    }
+                }
+            }
             try {
                 val previousPath = characterImagePath
                 val savedPath = withContext(Dispatchers.IO) {
@@ -517,18 +541,26 @@ fun ConfigScreen(
                         ?.filter { it.isLetterOrDigit() }
                         ?.takeIf { it.isNotEmpty() }
                         ?: "img"
-                    val destination = File(context.filesDir, "character_image.$extension")
+                    val unique = UUID.randomUUID().toString()
+                    val temp = File(context.filesDir, "character_image_tmp_$unique.$extension")
+                    val destination = File(context.filesDir, "character_image_$unique.$extension")
+                    tempFile = temp
+                    finalFile = destination
                     val input = context.contentResolver.openInputStream(uri)
                         ?: throw IllegalStateException("No se pudo leer la imagen elegida.")
                     input.use { stream ->
-                        destination.outputStream().use { output -> stream.copyTo(output) }
+                        temp.outputStream().use { output -> stream.copyTo(output) }
                     }
-                    if (destination.length() == 0L) {
+                    if (temp.length() == 0L) {
                         throw IllegalStateException("La imagen elegida está vacía.")
+                    }
+                    if (!temp.renameTo(destination)) {
+                        throw IllegalStateException("No se pudo guardar la imagen elegida.")
                     }
                     destination.absolutePath
                 }
                 repository.setCharacterImagePath(savedPath)
+                pathSaved = true
                 if (previousPath != null && previousPath != savedPath) {
                     withContext(Dispatchers.IO) {
                         runCatching { File(previousPath).delete() }
@@ -536,8 +568,10 @@ fun ConfigScreen(
                 }
                 characterError = null
             } catch (e: CancellationException) {
+                cleanupCopiedFiles()
                 throw e
             } catch (e: Exception) {
+                cleanupCopiedFiles()
                 characterError = e.message?.takeIf { it.isNotBlank() }
                     ?: "No se pudo copiar la imagen elegida. Inténtalo de nuevo."
             } finally {
@@ -553,14 +587,22 @@ fun ConfigScreen(
         characterError = null
         scope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    val file = File(pathToRemove)
-                    if (file.exists()) {
-                        file.delete()
-                    }
-                }
+                // Primero se guarda null (la imagen deja de estar
+                // referenciada y el hueco queda vacío) y después se borra
+                // el fichero, comprobando el resultado: si el guardado
+                // falla, el fichero anterior queda intacto; si el borrado
+                // falla, no se rompe la UI (la ruta ya es null) y queda un
+                // aviso visible en la sección en vez de un crash.
                 repository.setCharacterImagePath(null)
-                characterError = null
+                val deleted = withContext(Dispatchers.IO) {
+                    val file = File(pathToRemove)
+                    !file.exists() || file.delete()
+                }
+                characterError = if (deleted) {
+                    null
+                } else {
+                    "La imagen se quitó, pero no se pudo borrar su fichero."
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
