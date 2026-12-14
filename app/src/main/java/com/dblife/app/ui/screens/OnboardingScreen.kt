@@ -80,7 +80,9 @@ import com.dblife.app.ui.components.pixelSurfaceVariantColor
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
  * Asistente de configuración inicial (primera ejecución, 7 pantallas):
@@ -145,13 +147,26 @@ fun OnboardingScreen(
         }
     }
 
-    // Paso 3 (notificaciones): estado honesto del permiso tras pedirlo
-    // («omitidas» si nunca se pulsó el botón) y recordatorio opcional.
-    var notifStatus by rememberSaveable { mutableStateOf(NOTIF_OMITTED) }
+    // Paso 3 (notificaciones): estado honesto del permiso — se inicializa
+    // desde el permiso real ya concedido (M6), «omitidas» si nunca se
+    // pulsó el botón ni estaba concedido — y recordatorio opcional. La
+    // hora ya creada se guarda aparte (`createdReminderMinutes`, -1 =
+    // ninguna) para avisar si el usuario la edita después (M3) y para no
+    // duplicar el general tras una muerte de proceso (M2).
+    var notifStatus by rememberSaveable {
+        mutableStateOf(
+            if (hasNotificationsPermission(context.applicationContext)) {
+                NOTIF_GRANTED
+            } else {
+                NOTIF_OMITTED
+            },
+        )
+    }
     var notifInfo by remember { mutableStateOf<String?>(null) }
     var reminderOn by rememberSaveable { mutableStateOf(false) }
     var reminderTimeText by rememberSaveable { mutableStateOf("09:00") }
     var reminderCreated by rememberSaveable { mutableStateOf(false) }
+    var createdReminderMinutes by rememberSaveable { mutableIntStateOf(-1) }
     var timeError by remember { mutableStateOf<String?>(null) }
 
     // Sesión de plantillas: claves marcadas e ids creados desde plantilla
@@ -178,10 +193,39 @@ fun OnboardingScreen(
     val customTreatPrice = customTreatPriceText.trim().toIntOrNull()
     val customTreatPriceValid = customTreatPrice != null && customTreatPrice >= 1
 
-    // Al cambiar de paso se limpian los avisos del paso anterior.
+    // Al cambiar de paso se limpian los avisos del paso anterior. Al
+    // entrar en Notificaciones (paso 2) se re-seembra el estado desde la
+    // realidad, porque el `rememberSaveable` de la sesión puede haberse
+    // perdido por muerte de proceso: si el permiso ya está concedido el
+    // resumen dirá «activadas» (M6) y, si ya existe un recordatorio
+    // general en BD, se marca creado con su hora real y el toggle
+    // activado para no crear un segundo general (M2).
     LaunchedEffect(step) {
         errorMessage = null
         infoMessage = null
+        if (step == 2) {
+            if (hasNotificationsPermission(context.applicationContext) &&
+                notifStatus != NOTIF_GRANTED
+            ) {
+                notifStatus = NOTIF_GRANTED
+                notifInfo = "Notificaciones activadas."
+            }
+            try {
+                val general = repository.reminders.first()
+                    .firstOrNull { it.missionId == null }
+                if (general != null) {
+                    reminderCreated = true
+                    createdReminderMinutes = general.timeMinutesOfDay
+                    reminderTimeText = formatReminderMinutes(general.timeMinutesOfDay)
+                    reminderOn = true
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Sin lectura fiable no se siembra nada: al continuar se
+                // vuelve a leer antes de crear (ver continueNotifications).
+            }
+        }
     }
 
     fun showRepoError(e: Exception, fallback: String) {
@@ -250,8 +294,22 @@ fun OnboardingScreen(
         errorMessage = null
         scope.launch {
             try {
-                repository.addReminder(missionId = null, timeMinutesOfDay = minutes)
-                reminderCreated = true
+                // M2, segunda barrera: releer BD justo antes de crear. Si
+                // ya existe un general (creado en otra vida del proceso),
+                // se adopta su hora y nunca se llama a addReminder dos
+                // veces para el general desde el asistente.
+                val existingGeneral = repository.reminders.first()
+                    .firstOrNull { it.missionId == null }
+                if (existingGeneral != null) {
+                    reminderCreated = true
+                    createdReminderMinutes = existingGeneral.timeMinutesOfDay
+                    reminderTimeText = formatReminderMinutes(existingGeneral.timeMinutesOfDay)
+                    reminderOn = true
+                } else {
+                    repository.addReminder(missionId = null, timeMinutesOfDay = minutes)
+                    reminderCreated = true
+                    createdReminderMinutes = minutes
+                }
                 step = 3
             } catch (e: CancellationException) {
                 throw e
@@ -275,7 +333,10 @@ fun OnboardingScreen(
                 if (!wasSelected) {
                     // Reanudación: si ya existe una misión con ese nombre
                     // (creada en una visita anterior), se marca sin duplicar.
-                    val existing = missions.firstOrNull { it.mission.name == template.name }
+                    // Se relee el flow en la corrutina, no el snapshot de
+                    // composición, para no decidir con datos viejos (M5).
+                    val existing = repository.missions.first()
+                        .firstOrNull { it.mission.name == template.name }
                     if (existing != null) {
                         selectedMissionKeys = selectedMissionKeys + key
                         infoMessage = null
@@ -337,7 +398,10 @@ fun OnboardingScreen(
         scope.launch {
             try {
                 if (!wasSelected) {
-                    val existing = punishmentDefs.firstOrNull { it.name == suggestion.name }
+                    // M5: releer el flow real del repo (`punishmentDefs`)
+                    // dentro de la corrutina en vez del snapshot.
+                    val existing = repository.punishmentDefs.first()
+                        .firstOrNull { it.name == suggestion.name }
                     if (existing != null) {
                         selectedPunishmentKeys = selectedPunishmentKeys + key
                         infoMessage = null
@@ -413,7 +477,10 @@ fun OnboardingScreen(
         scope.launch {
             try {
                 if (!wasSelected) {
-                    val existing = blackItemDefs.firstOrNull { it.name == suggestion.name }
+                    // M5: releer el flow real del repo (`blackItemDefs`)
+                    // dentro de la corrutina en vez del snapshot.
+                    val existing = repository.blackItemDefs.first()
+                        .firstOrNull { it.name == suggestion.name }
                     if (existing != null) {
                         selectedTreatKeys = selectedTreatKeys + key
                         infoMessage = null
@@ -511,13 +578,39 @@ fun OnboardingScreen(
         }
     }
 
+    // M7: además del botón deshabilitado, la acción primaria revalida el
+    // mínimo de su paso contra el estado actual antes de avanzar; si no
+    // se cumple se queda en el paso mostrando el contador actual (texto
+    // ya existente del propio paso) en el aviso de error.
     fun primaryAction() {
         when (step) {
             0 -> step = 1
             1 -> continueName()
             2 -> continueNotifications()
-            3, 4, 5 -> step++
-            else -> finishOnboarding()
+            3 -> if (missions.isNotEmpty()) {
+                step++
+            } else {
+                errorMessage = missionCountLabel(missions.size)
+            }
+            4 -> if (punishmentDefs.isNotEmpty()) {
+                step++
+            } else {
+                errorMessage = punishmentCountLabel(punishmentDefs.size)
+            }
+            5 -> if (blackItemDefs.isNotEmpty()) {
+                step++
+            } else {
+                errorMessage = treatCountLabel(blackItemDefs.size)
+            }
+            else -> when {
+                missions.isEmpty() ->
+                    errorMessage = missionCountLabel(missions.size)
+                punishmentDefs.isEmpty() ->
+                    errorMessage = punishmentCountLabel(punishmentDefs.size)
+                blackItemDefs.isEmpty() ->
+                    errorMessage = treatCountLabel(blackItemDefs.size)
+                else -> finishOnboarding()
+            }
         }
     }
 
@@ -759,10 +852,13 @@ fun OnboardingScreen(
                                         color = pixelPrimaryText(),
                                     )
                                     Text(
-                                        text = if (parseReminderMinutes(reminderTimeText) != null) {
-                                            "Un aviso general a las $reminderTimeText"
-                                        } else {
-                                            "Un aviso general cada día"
+                                        text = when {
+                                            reminderCreated && createdReminderMinutes >= 0 ->
+                                                "Un aviso general a las " +
+                                                    formatReminderMinutes(createdReminderMinutes)
+                                            parseReminderMinutes(reminderTimeText) != null ->
+                                                "Un aviso general a las $reminderTimeText"
+                                            else -> "Un aviso general cada día"
                                         },
                                         fontSize = 14.sp,
                                         color = pixelSecondaryText(),
@@ -796,8 +892,11 @@ fun OnboardingScreen(
                                     }
                                 },
                                 placeholder = { Text(text = "Ej.: 09:00", fontSize = 14.sp) },
+                                // M4: teclado de texto para poder escribir
+                                // los dos puntos (el filtro solo admite
+                                // dígitos y ':').
                                 keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number,
+                                    keyboardType = KeyboardType.Text,
                                 ),
                                 singleLine = true,
                                 enabled = !pending,
@@ -820,6 +919,22 @@ fun OnboardingScreen(
                                     fontSize = 14.sp,
                                     lineHeight = 19.sp,
                                     color = pixelErrorText(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            // M3: si el recordatorio ya está creado y el
+                            // campo muestra otra hora, se avisa de la hora
+                            // real ya creada; no se crea otro ni se mueve
+                            // el aviso en silencio.
+                            if (reminderCreated && createdReminderMinutes >= 0 &&
+                                parseReminderMinutes(reminderTimeText) != createdReminderMinutes
+                            ) {
+                                Text(
+                                    text = "Recordatorio ya creado a las " +
+                                        formatReminderMinutes(createdReminderMinutes),
+                                    fontSize = 14.sp,
+                                    lineHeight = 19.sp,
+                                    color = pixelSecondaryText(),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -1492,6 +1607,12 @@ private fun treatCountLabel(count: Int): String =
     if (count == 1) "1 capricho" else "$count caprichos"
 
 private val reminderTimePattern = Regex("""^([01]\d|2[0-3]):([0-5]\d)$""")
+
+/** Minutos del día → «HH:mm» (540 → «09:00»). */
+private fun formatReminderMinutes(minutesOfDay: Int): String {
+    val minutes = minutesOfDay.coerceIn(0, 23 * 60 + 59)
+    return String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
+}
 
 /** «09:00» → minutos del día (540); texto inválido → null. */
 private fun parseReminderMinutes(text: String): Int? {
