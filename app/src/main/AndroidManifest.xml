@@ -2,10 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- La app es 100 % local: se retiran permisos que alguna librería declararía. -->
-    <uses-permission
-        android:name="android.permission.INTERNET"
-        tools:node="remove" />
+    <!-- La app es local; único uso de red: un GET al manifiesto público
+         de versiones (system/update) para avisar de actualizaciones.
+         Sin datos del usuario, cuentas ni telemetría. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Se retira el permiso que alguna librería declararía. -->
     <uses-permission
         android:name="android.permission.VIBRATE"
         tools:node="remove" />
