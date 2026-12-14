@@ -2,6 +2,7 @@ package com.dblife.app.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -73,6 +74,7 @@ import com.dblife.app.domain.VerifyType
 import com.dblife.app.system.timer.TimerService
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.dblife.app.ui.components.CharacterImage
 import com.dblife.app.ui.components.PixelCheckIcon
 import com.dblife.app.ui.components.PixelHudCoinIcon
 import com.dblife.app.ui.components.PixelStreakSegment
@@ -109,8 +111,10 @@ import com.dblife.app.ui.components.PixelTonalButton
  * Pantalla de Inicio (UI profesional): fondo plano `background`, cabecera
  * compacta con espacio superior que NO scrollea (fila de saldo discreta con
  * iconos Lucide —corazón con conteo, moneda con cifra y fuego de racha—,
- * «Nivel N» + barra XP fina azul y accesos neutros a Configuración,
- * Calendario y Estadísticas) y, debajo, la lista de misiones scrolleable a
+ * «Nivel N» + barra XP fina azul, hueco reservado de ~168 dp para la imagen
+ * del personaje elegida en Configuración —vacío si no hay ninguna— y
+ * accesos neutros a Configuración, Calendario y Estadísticas) y, debajo,
+ * la lista de misiones scrolleable a
  * todo el alto restante. Las monedas siguen volando al contador al cobrar
  * una recompensa.
  */
@@ -148,6 +152,11 @@ fun HomeScreen(
     )
     val timerSessions by repository.timerSessions.collectAsStateWithLifecycle(
         initialValue = emptyList(),
+    )
+    // Imagen del personaje elegida en Configuración (null si no hay ninguna):
+    // se pinta en el hueco reservado de la cabecera, sin dibujar nada si falta.
+    val characterImagePath by repository.characterImagePath.collectAsStateWithLifecycle(
+        initialValue = null,
     )
     val shieldQty = inventory.firstOrNull { it.itemKey == ShopCatalog.SHIELD }?.quantity ?: 0
 
@@ -541,6 +550,26 @@ fun HomeScreen(
                     }
                 }
 
+                // Hueco del personaje propio (imagen elegida en
+                // Configuración → Personaje): alto reservado fijo de
+                // ~168 dp a todo ancho entre Nivel/XP y los accesos. La
+                // altura se mantiene aunque no haya imagen (hueco vacío
+                // sin placeholder dibujado), así que la cabecera no colapsa
+                // y el único «salto» al poner/quitar la imagen es el propio
+                // hueco, sin mover saldo, accesos ni la lista que scrollea
+                // debajo. Si el fichero falta o no decodifica, se ve vacío.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(168.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CharacterImage(
+                        path = characterImagePath,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
                 // Accesos neutros icono + texto (mismos destinos que ya
                 // abrían Configuración/Calendario/Estadísticas desde aquí).
                 Row(
@@ -710,11 +739,23 @@ fun HomeScreen(
                         }
                     }
 
-                    orderedFrequencies.forEach { frequency ->
-                        val sectionMissions = grouped[frequency].orEmpty()
-                        if (sectionMissions.isNotEmpty()) {
+                    // Cabeceras de las tres frecuencias siempre que haya
+                    // misiones en pantalla: si queda alguna misión en otra
+                    // sección, la vacía muestra su contador «0/0» junto a su
+                    // cabecera. Sin ninguna misión manda el estado vacío de
+                    // arriba (sin cabeceras colgantes). El contador se
+                    // calcula en presentación desde los estados ya pintados
+                    // por fila: hechas = de la frecuencia con `completed`
+                    // ahora; total = nº de misiones de la frecuencia.
+                    if (missions.isNotEmpty()) {
+                        orderedFrequencies.forEach { frequency ->
+                            val sectionMissions = grouped[frequency].orEmpty()
                             item(key = "header-$frequency") {
-                                SectionHeader(label = sectionLabel(frequency))
+                                SectionHeader(
+                                    label = sectionLabel(frequency),
+                                    completedCount = sectionMissions.count { it.completed },
+                                    totalCount = sectionMissions.size,
+                                )
                             }
                             items(
                                 items = sectionMissions,
@@ -1101,8 +1142,20 @@ internal fun xpProgressInLevel(player: Player): Pair<Int, Int> {
     return current to needed
 }
 
+/**
+ * Cabecera de sección de misiones («Diarias»/«Semanales»/«Mensuales») con
+ * su contador `hechas/total` a la derecha, con el mismo estilo tipográfico
+ * que la etiqueta. El texto visible es exactamente `N/M` (también `0/0`
+ * sin misiones en la sección) y la semántica completa es
+ * «<sección>: N de M completadas». Sin contadores (null) es la cabecera
+ * sencilla de «Castigos pendientes», como antes.
+ */
 @Composable
-private fun SectionHeader(label: String) {
+private fun SectionHeader(
+    label: String,
+    completedCount: Int? = null,
+    totalCount: Int? = null,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1120,6 +1173,19 @@ private fun SectionHeader(label: String) {
                 .height(1.dp)
                 .background(pixelBorderColor()),
         )
+        if (completedCount != null && totalCount != null) {
+            Text(
+                text = "$completedCount/$totalCount",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = pixelSecondaryText(),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.semantics {
+                    contentDescription = "$label: $completedCount de $totalCount completadas"
+                },
+            )
+        }
     }
 }
 
@@ -1154,35 +1220,39 @@ private fun MissionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Checkbox cuadrado: vacío con borde secundario y, al
-                // completar, relleno azul de acento con check blanco (el
-                // texto «Completada…»/«Hecha» lo refuerza, nunca solo color).
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(
-                            color = if (completed) {
-                                PixelColors.Accent
-                            } else {
-                                Color.Transparent
-                            },
-                            shape = RoundedCornerShape(6.dp),
+                // Loseta inicial de la fila: el icono propio de la misión
+                // (el elegido al crearla) en loseta neutra. Al completarla,
+                // el icono se sustituye por un check blanco Lucide dentro
+                // de un círculo `Success` verde; la píldora «Hecha» y los
+                // textos «Completada…» de la fila se conservan (nunca solo
+                // color). Ambos iconos son decorativos: la semántica de la
+                // fila completada sigue siendo su texto completo.
+                if (completed) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(PixelColors.Success, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_lucide_check),
+                            contentDescription = null,
+                            tint = PixelColors.CardWhite,
+                            modifier = Modifier.size(22.dp),
                         )
-                        .border(
-                            width = 1.5.dp,
-                            color = if (completed) {
-                                PixelColors.Accent
-                            } else {
-                                PixelColors.TextSecondary
-                            },
-                            shape = RoundedCornerShape(6.dp),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (completed) {
-                        PixelCheckIcon(
-                            modifier = Modifier.size(16.dp),
-                            color = PixelColors.CardWhite,
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(pixelCardElevatedColor(), RoundedCornerShape(12.dp))
+                            .border(1.dp, pixelBorderColor(), RoundedCornerShape(12.dp))
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PixelMissionIcon(
+                            iconKey = mission.iconKey,
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }

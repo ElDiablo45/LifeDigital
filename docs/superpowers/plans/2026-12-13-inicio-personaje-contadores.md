@@ -49,7 +49,7 @@
 - [ ] **Step 2:** Sección Personaje en Configuración: al elegir imagen, copia el stream a `filesDir/character_image.<ext>` (sobreescribe la anterior y borra la antigua si el nombre cambia), guarda la ruta absoluta y muestra la previsualización; quitar borra el fichero y pone `null`. Errores honestos en texto visible si la copia/lectura falla (sin genéricos nuevos de dominio).
 - [ ] **Step 3:** Icono de completada con check verde y contadores por sección calculados en presentación (hechas = misiones de la frecuencia con estado completado en el periodo actual tal como ya se pinta cada fila; totales = nº de misiones de la frecuencia).
 - [ ] **Step 4:** Suite completa verde (136 tests) y capturas: Inicio con imagen (temporal sembrada en test), contador en cabeceras, Configuración con sección Personaje. Si el humo nuevo exige tocar aserciones viejas más allá del contador, dilo antes de tocarlas.
-- [ ] **Step 5: Informe** (sin commit).
+- [x] **Step 5: Informe** (sin commit). **Hecha**: `CharacterImage` con downsampling, hueco de 168dp en Inicio, sección Personaje con picker sin permisos (compacta en fila a propósito), check verde al completar y contadores N/M con semántica completa; humo nuevo `FasePersonajeContadoresSmokeTest` (143 tests).
 
 ### Task 3: Verificación paralela y cierre
 

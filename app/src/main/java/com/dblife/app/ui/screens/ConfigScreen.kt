@@ -1,5 +1,9 @@
 package com.dblife.app.ui.screens
 
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -46,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -65,12 +70,16 @@ import com.dblife.app.domain.Player
 import com.dblife.app.domain.Reminder
 import com.dblife.app.domain.ResurrectionMission
 import com.dblife.app.domain.VerifyType
+import com.dblife.app.ui.components.CharacterImage
 import com.dblife.app.ui.components.MissionIconCatalog
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalTime
 import java.util.Locale
 import com.dblife.app.ui.components.PixelColoredButton
@@ -98,6 +107,7 @@ import com.dblife.app.ui.components.PixelGoldButton
  * Configuración (Fase 2): se abre desde Inicio (no es una pestaña).
  *
  * Secciones: configuración inicial (terminarla activa el bloqueo de lunes),
+ * personaje (imagen propia para Inicio, cosmética libre cualquier día),
  * misiones (editar/borrar), retos castigo (añadir/borrar), caprichos del
  * mercado negro (Fase 3: añadir/editar/borrar con límite semanal o mensual,
  * tras los retos y antes de la resurrección), recordatorios y estado de
@@ -134,6 +144,11 @@ fun ConfigScreen(
     val reminders by repository.reminders.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
+    // Imagen del personaje (Inicio): ruta en almacenamiento interno o null.
+    // Cambiarla/quitarla es cosmético y libre cualquier día (sin lunes).
+    val characterImagePath by repository.characterImagePath.collectAsStateWithLifecycle(
+        initialValue = null,
+    )
 
     // Estado de Health Connect para la línea de estado de esta pantalla:
     // se lee con degradación segura (en Robolectric sale «no disponible»).
@@ -165,6 +180,10 @@ fun ConfigScreen(
     var pending by remember { mutableStateOf(false) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Sección Personaje: ocupado propio (copia/borrado en IO) y error visible
+    // dentro de la propia sección, sin pasar por los avisos generales.
+    var characterBusy by remember { mutableStateOf(false) }
+    var characterError by remember { mutableStateOf<String?>(null) }
     var newPunishmentName by remember { mutableStateOf("") }
     var editingMission by remember { mutableStateOf<Mission?>(null) }
     var newBlackName by remember { mutableStateOf("") }
@@ -477,6 +496,90 @@ fun ConfigScreen(
         }
     }
 
+    // Personaje: al recibir la imagen del selector del sistema se copia el
+    // stream a almacenamiento interno (`filesDir/character_image.<ext>`,
+    // extensión desde el tipo MIME o «img»), se guarda la ruta absoluta y
+    // se borra el fichero anterior si el nombre difiere (si coincide, la
+    // copia ya lo sobrescribió). Todo el trabajo de fichero va en IO y el
+    // selector (`GetContent`, tipo `image/*`) no necesita ningún permiso.
+    fun copyCharacterImage(uri: Uri) {
+        if (characterBusy) return
+        characterBusy = true
+        characterError = null
+        scope.launch {
+            try {
+                val previousPath = characterImagePath
+                val savedPath = withContext(Dispatchers.IO) {
+                    val mimeType = context.contentResolver.getType(uri)
+                    val extension = MimeTypeMap.getSingleton()
+                        .getExtensionFromMimeType(mimeType)
+                        ?.lowercase(Locale.ROOT)
+                        ?.filter { it.isLetterOrDigit() }
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: "img"
+                    val destination = File(context.filesDir, "character_image.$extension")
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("No se pudo leer la imagen elegida.")
+                    input.use { stream ->
+                        destination.outputStream().use { output -> stream.copyTo(output) }
+                    }
+                    if (destination.length() == 0L) {
+                        throw IllegalStateException("La imagen elegida está vacía.")
+                    }
+                    destination.absolutePath
+                }
+                repository.setCharacterImagePath(savedPath)
+                if (previousPath != null && previousPath != savedPath) {
+                    withContext(Dispatchers.IO) {
+                        runCatching { File(previousPath).delete() }
+                    }
+                }
+                characterError = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                characterError = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo copiar la imagen elegida. Inténtalo de nuevo."
+            } finally {
+                characterBusy = false
+            }
+        }
+    }
+
+    fun removeCharacterImage() {
+        val pathToRemove = characterImagePath ?: return
+        if (characterBusy) return
+        characterBusy = true
+        characterError = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val file = File(pathToRemove)
+                    if (file.exists()) {
+                        file.delete()
+                    }
+                }
+                repository.setCharacterImagePath(null)
+                characterError = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                characterError = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo quitar la imagen. Inténtalo de nuevo."
+            } finally {
+                characterBusy = false
+            }
+        }
+    }
+
+    val characterPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            copyCharacterImage(uri)
+        }
+    }
+
     // Fondo plano profesional: las secciones van en paneles neutros
     // `surface`; campos, switches, selectores y steppers conservan sus tokens.
     Box(
@@ -573,6 +676,96 @@ fun ConfigScreen(
                             fontSize = 15.sp,
                             lineHeight = 21.sp,
                             color = pixelPrimaryText(),
+                        )
+                    }
+                }
+            }
+        }
+
+        // --- Personaje (imagen propia de Inicio) -----------------------
+        // Cosmético y libre cualquier día: no crea/edita misiones, castigos,
+        // caprichos ni la resurrección, así que no aplica el lunes→martes.
+        // La imagen elegida se copia a almacenamiento interno (ver
+        // copyCharacterImage) y aquí se previsualiza en un marco de ~120 dp.
+        item(key = "personaje-header") {
+            SectionTitle(text = "Personaje")
+        }
+        item(key = "personaje-card") {
+            Surface(
+                color = pixelCardColor(),
+                border = pixelSubtleBorder(),
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = pixelCardElevation(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    // Preview a la izquierda y acciones a la derecha en la
+                    // misma fila: el panel queda compacto (~148 dp) y no
+                    // empuja el resto de secciones fuera de la primera
+                    // pantalla de Configuración.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(120.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(pixelCardElevatedColor(), RoundedCornerShape(16.dp))
+                                .border(1.dp, pixelBorderColor(), RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (characterImagePath == null) {
+                                Text(
+                                    text = "Sin imagen",
+                                    fontSize = 15.sp,
+                                    color = pixelSecondaryText(),
+                                    modifier = Modifier.padding(8.dp),
+                                )
+                            } else {
+                                CharacterImage(
+                                    path = characterImagePath,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(8.dp),
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            ConfigActionButton(
+                                text = "Elegir imagen",
+                                enabled = !pending && !characterBusy,
+                                containerColor = pixelActionColor(),
+                                contentColor = pixelOnActionColor(),
+                                onClick = { characterPicker.launch("image/*") },
+                            )
+                            if (characterImagePath != null) {
+                                ConfigActionButton(
+                                    text = "Quitar imagen",
+                                    enabled = !pending && !characterBusy,
+                                    containerColor = PixelColors.Danger,
+                                    contentColor = PixelColors.CardWhite,
+                                    onClick = { removeCharacterImage() },
+                                )
+                            }
+                        }
+                    }
+                    if (characterError != null) {
+                        Text(
+                            text = characterError.orEmpty(),
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = pixelErrorText(),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
