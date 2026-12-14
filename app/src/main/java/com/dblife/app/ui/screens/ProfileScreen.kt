@@ -168,6 +168,21 @@ private fun PlayerCard(player: Player) {
             modifier = Modifier.padding(PixelSpacing.StepLarge),
             verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
         ) {
+            // Nombre del jugador encabezando la tarjeta (configuración
+            // inicial guiada) solo si hay nombre guardado; «Nivel X» y su
+            // semántica «Experiencia: X de Y» se conservan debajo tal cual.
+            if (player.displayName.isNotBlank()) {
+                Text(
+                    text = player.displayName.trim(),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = pixelPrimaryText(),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Text(
                 text = "Nivel ${player.level}",
                 fontSize = 18.sp,

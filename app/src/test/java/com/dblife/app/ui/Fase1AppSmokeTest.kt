@@ -53,6 +53,10 @@ class Fase1AppSmokeTest {
             PixelTheme {
                 CompositionLocalProvider(
                     LocalPixelBreathing provides false,
+                    // Humo heredado: ejercita las pantallas en modo inicial
+                    // libre sin pasar por la puerta de onboarding (ver
+                    // LocalOnboardingBypass en LifeDigitalShell).
+                    LocalOnboardingBypass provides true,
                 ) {
                     LifeDigitalShell()
                 }

@@ -42,16 +42,32 @@ import com.dblife.app.LifeDigitalApp
 import com.dblife.app.ui.components.BottomDestination
 import com.dblife.app.ui.components.PixelBottomIcon
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.ui.screens.BlackMarketScreen
 import com.dblife.app.ui.screens.CalendarScreen
 import com.dblife.app.ui.screens.ConfigScreen
 import com.dblife.app.ui.screens.HomeScreen
 import com.dblife.app.ui.screens.MarketScreen
+import com.dblife.app.ui.screens.OnboardingScreen
 import com.dblife.app.ui.screens.ProfileScreen
 import com.dblife.app.ui.screens.StatsScreen
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import com.dblife.app.ui.components.pixelScreenColor
+
+/**
+ * Bypass de la puerta de configuración inicial SOLO para los humos
+ * Robolectric heredados (Fases 1-5), con el mismo patrón que
+ * `LocalPixelBreathing`: esos humos abren una BD fresca y ejercitan las
+ * pantallas creando misiones/castigos/caprichos en modo inicial libre;
+ * sembrar `completeInitialSetup()` en sus setups les rompería los flujos
+ * de creación (tras el setup, fuera del lunes el repo lanza y el lunes
+ * programa para el martes, ver `schedulingFor` en el repositorio). La app
+ * real nunca lo provee: por defecto la puerta manda. El humo nuevo de
+ * onboarding no lo usa.
+ */
+internal val LocalOnboardingBypass = staticCompositionLocalOf { false }
 
 /**
  * Shell principal: barra inferior pegada con icono Lucide + etiqueta visible
@@ -83,6 +99,40 @@ fun LifeDigitalShell(modifier: Modifier = Modifier) {
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     var showStatistics by rememberSaveable { mutableStateOf(false) }
     val showOverlay = showConfig || showCalendar || showStatistics
+
+    // Puerta de primera ejecución: sin setup se muestra el asistente a
+    // pantalla completa (sin barra inferior); al terminar se entra al shell
+    // normal. Mientras el flow aún no ha emitido (null) no se pinta ni el
+    // asistente ni Inicio, para que una partida ya configurada no vea un
+    // destello del asistente en el arranque. `onboardingDone` cierra la
+    // puerta en cuanto el asistente termina, sin esperar a la emisión.
+    val playerState by repository.player.collectAsStateWithLifecycle(initialValue = null)
+    val onboardingBypass = LocalOnboardingBypass.current
+    var onboardingDone by rememberSaveable { mutableStateOf(false) }
+    val showOnboarding = !onboardingBypass && !onboardingDone &&
+        playerState != null && playerState?.setupCompleted == false
+    if (showOnboarding) {
+        OnboardingScreen(
+            repository = repository,
+            onFinished = {
+                onboardingDone = true
+                destinationOrdinal = 0
+                showConfig = false
+                showCalendar = false
+                showStatistics = false
+            },
+            modifier = modifier,
+        )
+        return
+    }
+    if (playerState == null && !onboardingBypass) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(pixelScreenColor()),
+        )
+        return
+    }
 
     // El botón Atrás del sistema sale de estas pantallas al destino que las
     // abrió (Perfil), no de la app.

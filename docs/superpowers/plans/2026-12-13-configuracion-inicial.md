@@ -46,7 +46,7 @@
 - [ ] **Step 2: Notificaciones**: explicación, botón «Activar notificaciones» con el helper existente (muestra resultado honesto concedido/denegado sin bloquear), toggle «Recordatorio diario» con selector de hora por defecto 09:00 que al continuar crea el recordatorio general si está activo.
 - [ ] **Step 3: Misiones/Castigos/Caprichos**: plantillas marcables (crear al marcar; desmarcar borra solo si se creó desde la plantilla en esta sesión y no tiene uso posterior — si el repo no permite borrar en modo inicial libre, desmarcar deselecciona sin borrar y dilo), formularios propios reutilizados, y Continuar deshabilitado hasta el mínimo de cada paso. Contadores visibles en cada paso («1 misión», «0 castigos…»).
 - [ ] **Step 4:** Saludo en Inicio y nombre en Perfil. Humo nuevo `OnboardingSmokeTest`: BD fresca → asistente visible → sin nombre no avanza → nombre → notificaciones (directo, sin permiso real en Robolectric: continuar sin activar) → mínimo de cada paso con plantillas → resumen → Inicio con «Hola, X» y setupCompleted. Y regresión: con setupCompleted el shell abre directo en Inicio (los humos existentes lo cubren).
-- [ ] **Step 5:** Suite completa verde y capturas de cada paso leídas. Informe (sin commit).
+- [x] **Step 5:** Suite completa verde y capturas de cada paso leídas. Informe (sin commit). **Hecha**: asistente de 7 pantallas (bienvenida sin numerar + 6 pasos) con puerta en el shell, saludo en Inicio y nombre en Perfil; `LocalOnboardingBypass` solo en setups de humos (aserciones intactas); 151 tests.
 
 ### Task 3: Verificación paralela y cierre
 
