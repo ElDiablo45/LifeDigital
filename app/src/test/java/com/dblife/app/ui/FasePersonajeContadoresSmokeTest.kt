@@ -34,15 +34,17 @@ import java.io.FileOutputStream
 
 /**
  * Humo de la imagen del personaje y los contadores por sección
- * (Robolectric, mismo patrón directo por semántica que Fase 2): sin imagen,
- * Inicio muestra el hueco vacío; se siembra un PNG temporal vía
- * `setCharacterImagePath` y la imagen aparece en el hueco («Tu personaje»);
- * al crear y completar una misión diaria, la cabecera «Diarias» muestra el
- * contador `1/1` (y «Semanales» su `0/0`) y la fila se conserva como
- * completada; en Configuración la sección «Personaje» previsualiza la
- * imagen con «Elegir imagen»/«Quitar imagen», y al quitarla vuelve
- * «Sin imagen» y la ruta queda en null. Guarda capturas personaje-*.png
- * en build/test-screenshots/.
+ * (Robolectric, mismo patrón directo por semántica que Fase 2): sin imagen
+ * propia, Inicio muestra el personaje por defecto incluido en la app
+ * («Tu personaje» con la ruta del Flow en null); se siembra un PNG
+ * temporal vía `setCharacterImagePath` y la imagen propia la sustituye
+ * (misma descripción, distinguida por la ruta del Flow); al crear y
+ * completar una misión diaria, la cabecera «Diarias» muestra el contador
+ * `1/1` (y «Semanales» su `0/0`) y la fila se conserva como completada; en
+ * Configuración la sección «Personaje» previsualiza la imagen efectiva
+ * con «Elegir imagen»/«Quitar imagen» (este último solo con imagen
+ * propia), y al quitarla la ruta queda en null y vuelve la imagen por
+ * defecto. Guarda capturas personaje-*.png en build/test-screenshots/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -205,6 +207,20 @@ class FasePersonajeContadoresSmokeTest {
         return handled
     }
 
+    /**
+     * Deja tiempo a la decodificación en IO y a la recomposición tras un
+     * cambio de ruta: la semántica «Tu personaje» es la misma para el
+     * defecto y para la imagen propia, así que las esperas por nodo no
+     * garantizan que la imagen ya sea la nueva (las capturas lo delatan).
+     */
+    private fun asentarDecodificacion() {
+        repeat(40) {
+            pump()
+            Thread.sleep(25)
+        }
+        pump()
+    }
+
     private fun captura(nombre: String) {
         val dir = File(System.getProperty("user.dir"), "build/test-screenshots")
         dir.mkdirs()
@@ -236,17 +252,25 @@ class FasePersonajeContadoresSmokeTest {
     fun personajeEnInicioContadoresYSeccionEnConfiguracion() {
         pump()
         assertTrue("Inicio abierto con su lista", existeTexto("Tus misiones"))
-        assertTrue(
-            "Sin imagen sembrada no hay nodo «Tu personaje» (hueco vacío)",
-            !existeDescripcion("Tu personaje"),
+        // Sin imagen propia sembrada, el hueco muestra el personaje por
+        // defecto incluido en la app (mismo «Tu personaje»; lo que lo
+        // distingue de una imagen propia es la ruta del Flow en null, que
+        // se aserta justo antes de sembrar).
+        esperar(
+            { existeDescripcion("Tu personaje") },
+            "que Inicio pinte el personaje por defecto del recurso",
         )
-        captura("personaje-0-inicio-sin-imagen")
+        captura("personaje-0-inicio-defecto")
 
         // Sembrar una imagen temporal vía repositorio (el selector del
         // sistema no se puede abrir en Robolectric): PNG pequeño en
         // filesDir del contexto del test.
         val activity = composeRule.activity
         val repository = (activity.applicationContext as LifeDigitalApp).container.repository
+        assertEquals(
+            null,
+            runBlocking { repository.characterImagePath.first() },
+        )
         val imagen = File(activity.filesDir, "character_image_prueba.png")
         val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -260,10 +284,14 @@ class FasePersonajeContadoresSmokeTest {
             repository.setCharacterImagePath(imagen.absolutePath)
             assertEquals(imagen.absolutePath, repository.characterImagePath.first())
         }
+        // La semántica «Tu personaje» es la misma para el defecto y para la
+        // propia: quien distingue la sustitución es la ruta del Flow
+        // asertada arriba (y, en Configuración, el botón «Quitar imagen»).
         esperar(
             { existeDescripcion("Tu personaje") },
             "que Inicio pinte la imagen sembrada en el hueco reservado",
         )
+        asentarDecodificacion()
         captura("personaje-1-inicio-con-imagen")
 
         // Crear una misión diaria (por defecto en el diálogo) desde Inicio.
@@ -313,21 +341,36 @@ class FasePersonajeContadoresSmokeTest {
             "no debe decir «Sin imagen» habiendo imagen",
             allNodes().none { textosDe(it).contains("Sin imagen") },
         )
+        asentarDecodificacion()
         captura("personaje-4-configuracion-personaje")
 
-        // Quitar la imagen desde la propia sección: vuelve «Sin imagen»,
-        // la ruta queda en null y el fichero se borra.
+        // Quitar la imagen desde la propia sección: la ruta queda en null,
+        // «Quitar imagen» desaparece (solo existe con imagen propia) y la
+        // preview vuelve al personaje por defecto, sin texto «Sin imagen».
         assertTrue("click en Quitar imagen", clickPorTexto("Quitar imagen"))
-        esperar({ existeTexto("Sin imagen") }, "que la sección vuelva a «Sin imagen»")
-        captura("personaje-5-configuracion-sin-imagen")
+        esperar(
+            { !existeTexto("Quitar imagen") },
+            "que «Quitar imagen» desaparezca al quitar la imagen propia",
+        )
+        esperar(
+            { existeDescripcion("Tu personaje") },
+            "que la preview muestre de nuevo la imagen por defecto",
+        )
+        assertTrue(
+            "la preview ya no dice «Sin imagen» en ningún estado",
+            allNodes().none { textosDe(it).contains("Sin imagen") },
+        )
         assertEquals(null, runBlocking { repository.characterImagePath.first() })
+        asentarDecodificacion()
+        captura("personaje-5-configuracion-defecto")
         // Nota: no se aserta que el fichero desaparezca del disco del host.
-        // El borrado se ejecuta en IO justo antes de guardar null (queda
-        // probado porque la ruta llega a null tras el borrado), pero bajo
-        // Robolectric en Windows el decodificador nativo retiene el PNG
-        // (mmap de Skia) y `File.delete()` no lo retira ahí; en Android,
-        // BitmapFactory copia los píxeles y cierra el fichero al decodificar.
-        // Se asertan la ruta en null y la semántica «Sin imagen».
+        // El borrado se ejecuta en IO tras guardar null y su resultado se
+        // comprueba (si falla solo deja un aviso visible en la sección,
+        // sin crash), pero bajo Robolectric en Windows el decodificador
+        // nativo retiene el PNG (mmap de Skia) y `File.delete()` no lo
+        // retira ahí; en Android, BitmapFactory copia los píxeles y cierra
+        // el fichero al decodificar. Se asertan la ruta en null, la
+        // ausencia de «Quitar imagen» y la preview por defecto.
 
         val fallo = allNodes().flatMap { textosDe(it) }.distinct()
         if (fallo.isEmpty()) fail("La app no muestra ningún texto")

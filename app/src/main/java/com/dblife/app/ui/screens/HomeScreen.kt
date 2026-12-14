@@ -110,9 +110,10 @@ import com.dblife.app.ui.components.PixelTonalButton
  * compacta con espacio superior que NO scrollea (fila de saldo discreta con
  * iconos Lucide —corazón con conteo, moneda con cifra y fuego de racha—,
  * «Nivel N» + barra XP fina azul y hueco reservado de ~168 dp para la
- * imagen del personaje elegida en Configuración —vacío si no hay
- * ninguna—; los accesos a Configuración, Calendario y Estadísticas viven
- * solo en Perfil) y, debajo, la lista de misiones scrolleable a
+ * imagen del personaje (la elegida en Configuración si la hay; si no, el
+ * personaje por defecto incluido en la app); los accesos a
+ * Configuración, Calendario y Estadísticas viven solo en Perfil) y,
+ * debajo, la lista de misiones scrolleable a
  * todo el alto restante. Las monedas siguen volando al contador al cobrar
  * una recompensa.
  */
@@ -545,16 +546,16 @@ fun HomeScreen(
                     }
                 }
 
-                // Hueco del personaje propio (imagen elegida en
-                // Configuración → Personaje): alto reservado fijo de
-                // ~168 dp a todo ancho bajo Nivel/XP (los accesos a
+                // Hueco del personaje: alto reservado fijo de ~168 dp a
+                // todo ancho bajo Nivel/XP (los accesos a
                 // Configuración/Calendario/Estadísticas viven solo en
-                // Perfil). La altura se mantiene aunque no haya imagen
-                // (hueco vacío sin placeholder dibujado), así que la
-                // cabecera no colapsa y el único «salto» al poner/quitar la
-                // imagen es el propio hueco, sin mover saldo ni la lista
-                // que scrollea debajo. Si el fichero falta o no decodifica,
-                // se ve vacío.
+                // Perfil). Muestra la imagen elegida en Configuración →
+                // Personaje si hay ruta guardada y, si no, el personaje
+                // por defecto incluido en la app (precedencia en
+                // `CharacterImage`); la cabecera no colapsa nunca y el
+                // único «salto» al cambiarla es el propio hueco, sin mover
+                // saldo ni la lista que scrollea debajo. Solo se ve vacío
+                // si una imagen propia guardada no se puede decodificar.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

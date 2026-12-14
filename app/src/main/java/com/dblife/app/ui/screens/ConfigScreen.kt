@@ -763,21 +763,16 @@ fun ConfigScreen(
                                 .border(1.dp, pixelBorderColor(), RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (characterImagePath == null) {
-                                Text(
-                                    text = "Sin imagen",
-                                    fontSize = 15.sp,
-                                    color = pixelSecondaryText(),
-                                    modifier = Modifier.padding(8.dp),
-                                )
-                            } else {
-                                CharacterImage(
-                                    path = characterImagePath,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(8.dp),
-                                )
-                            }
+                            // Imagen efectiva: la propia si hay ruta
+                            // guardada; si no, el personaje por defecto del
+                            // recurso (lo resuelve CharacterImage con
+                            // path == null). Sin texto «Sin imagen».
+                            CharacterImage(
+                                path = characterImagePath,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp),
+                            )
                         }
                         Column(
                             modifier = Modifier.weight(1f),
