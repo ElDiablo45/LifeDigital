@@ -53,6 +53,6 @@
 
 ### Task 3: Verificación paralela y cierre
 
-- [ ] `probador-dispositivo`: emulador — Inicio con hueco vacío; Configuración → Personaje: elegir una imagen si el emulador ofrece galería (si no, sembrar el fichero en los datos de la app del emulador vía run-as y decirlo), verificar que aparece en Inicio, quitarla y verificar el hueco vacío; contadores con misiones completadas/pendientes; completar una misión y ver el check verde.
-- [ ] `revisor`: estático — migración 6→7 y cadena completas, sin permisos nuevos en el manifiesto, sin red, textos/reglas intactos, imagen siempre en almacenamiento interno.
-- [ ] Correcciones, suite verde, commit verificado en `desarrollo` + push (sin `gradle.properties`). Instalar en el Pixel del usuario por WiFi si está alcanzable.
+- [x] `probador-dispositivo`: emulador — Inicio con hueco vacío; Configuración → Personaje: elegir una imagen si el emulador ofrece galería (si no, sembrar el fichero en los datos de la app del emulador vía run-as y decirlo), verificar que aparece en Inicio, quitarla y verificar el hueco vacío; contadores con misiones completadas/pendientes; completar una misión y ver el check verde. **PASA** con picker real del sistema (imagen sembrada solo en la galería desechable del emulador): aparece en Inicio sin deformar, persiste tras relanzar, y al quitarla desaparece el fichero; contadores 1/7→2/7 al completar verificados.
+- [x] `revisor`: estático — migración 6→7 y cadena completas, sin permisos nuevos en el manifiesto, sin red, textos/reglas intactos, imagen siempre en almacenamiento interno. **APTO** (sin bloqueantes; menores M1/M2 corregidos después: nombre único por copia + temporal seguro).
+- [x] Correcciones, suite verde, commit verificado en `desarrollo` + push (sin `gradle.properties`). Instalar en el Pixel del usuario por WiFi si está alcanzable.
