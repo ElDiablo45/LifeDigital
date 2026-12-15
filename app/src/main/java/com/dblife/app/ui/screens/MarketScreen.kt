@@ -65,15 +65,19 @@ import com.dblife.app.domain.CosmeticCatalog
 import com.dblife.app.domain.CosmeticDef
 import com.dblife.app.domain.CosmeticSlot
 import com.dblife.app.domain.CosmeticState
+import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ShopCatalog
+import com.dblife.app.domain.ShopEffectType
 import com.dblife.app.domain.ShopItem
 import com.dblife.app.ui.components.PixelCrossIcon
 import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelHudCoinIcon
 import com.dblife.app.ui.components.PixelStreakSegment
+import com.dblife.app.ui.components.CustomShopIconCatalog
+import com.dblife.app.ui.components.PixelShopGalleryIcon
 import com.dblife.app.ui.components.PixelShopIcon
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
@@ -95,16 +99,88 @@ import com.dblife.app.ui.components.pixelActionColor
 import com.dblife.app.ui.components.pixelOnActionColor
 
 /**
- * Rareza de presentación de la tienda (spec §9): solo capa UI, el dominio
- * no conoce el concepto. [label] es el texto literal del chip y [color]
- * sale de los tokens `Rarity*` de `PixelColors`.
+ * Rareza de tienda: desde BD v10 es el enum de dominio
+ * (`domain.ShopRarity`); la UI solo le aporta presentación por extensión:
+ * [label] es el texto literal del chip y [color] sale de los tokens
+ * `Rarity*` de `PixelColors`. Alias de tipo para no duplicar dos enums con
+ * la misma semántica en la capa `ui/`.
  */
-enum class ShopRarity(val label: String, val color: Color) {
-    BASICO("Básico", PixelColors.RarityBasico),
-    COMUN("Común", PixelColors.RarityComun),
-    RARA("Rara", PixelColors.RarityRara),
-    EPICA("Épica", PixelColors.RarityEpica),
-    LEGENDARIA("Legendaria", PixelColors.RarityLegendaria),
+typealias ShopRarity = com.dblife.app.domain.ShopRarity
+
+/** Etiqueta visible en español de cada rareza (texto literal del chip). */
+val ShopRarity.label: String
+    get() = when (this) {
+        ShopRarity.BASICO -> "Básico"
+        ShopRarity.COMUN -> "Común"
+        ShopRarity.RARA -> "Rara"
+        ShopRarity.EPICA -> "Épica"
+        ShopRarity.LEGENDARIA -> "Legendaria"
+    }
+
+/** Color de rareza de los tokens `Rarity*` de `PixelColors`. */
+val ShopRarity.color: Color
+    get() = when (this) {
+        ShopRarity.BASICO -> PixelColors.RarityBasico
+        ShopRarity.COMUN -> PixelColors.RarityComun
+        ShopRarity.RARA -> PixelColors.RarityRara
+        ShopRarity.EPICA -> PixelColors.RarityEpica
+        ShopRarity.LEGENDARIA -> PixelColors.RarityLegendaria
+    }
+
+/** Nombre legible en español de cada efecto del catálogo cerrado (13). */
+fun shopEffectLabel(effectType: ShopEffectType): String = when (effectType) {
+    ShopEffectType.REROLL_PUNISHMENT -> "Cambiar castigo por otro"
+    ShopEffectType.EXTEND_DEADLINE_24H -> "+24 h a un castigo"
+    ShopEffectType.DOUBLE_XP_TODAY -> "Doble XP hoy"
+    ShopEffectType.HALVE_PUNISHMENT -> "Castigo a la mitad"
+    ShopEffectType.PLANT_SEED -> "Plantar semilla"
+    ShopEffectType.ANNUL_PUNISHMENT -> "Anular castigo"
+    ShopEffectType.PROTECT_STREAK -> "Proteger la racha"
+    ShopEffectType.LIFE_OR_ANNUL -> "+1 vida o anular castigo"
+    ShopEffectType.REST_TOMORROW -> "Descanso mañana"
+    ShopEffectType.DOUBLE_COINS_TODAY -> "Doble monedas hoy"
+    ShopEffectType.PROTECTED_DAY -> "Día protegido"
+    ShopEffectType.COMPLETE_TODAY_NO_REWARD -> "Completar el día sin recompensa"
+    ShopEffectType.SACRIFICE_LIFE -> "Sacrificio de vida"
+}
+
+/** Descripción corta en español de cada efecto (selector del editor). */
+fun shopEffectDescription(effectType: ShopEffectType): String = when (effectType) {
+    ShopEffectType.REROLL_PUNISHMENT ->
+        "Sustituye un castigo pendiente por otro al azar de tu lista."
+    ShopEffectType.EXTEND_DEADLINE_24H ->
+        "Añade 24 horas al plazo de un castigo pendiente."
+    ShopEffectType.DOUBLE_XP_TODAY ->
+        "Doble de experiencia hasta el fin del día de activación."
+    ShopEffectType.HALVE_PUNISHMENT ->
+        "Marca un castigo pendiente como reducido a la mitad."
+    ShopEffectType.PLANT_SEED ->
+        "Planta la semilla: tras 3 días perfectos seguidos florece una maceta."
+    ShopEffectType.ANNUL_PUNISHMENT ->
+        "Anula un castigo pendiente al usarlo."
+    ShopEffectType.PROTECT_STREAK ->
+        "El próximo día no perfecto no romperá tu racha."
+    ShopEffectType.LIFE_OR_ANNUL ->
+        "Recupera 1 vida o anula un castigo, a elegir al usarlo."
+    ShopEffectType.REST_TOMORROW ->
+        "Reserva mañana de descanso: sin castigos ese día y la racha se conserva."
+    ShopEffectType.DOUBLE_COINS_TODAY ->
+        "Doble de monedas en las recompensas hasta el fin del día de activación."
+    ShopEffectType.PROTECTED_DAY ->
+        "Hoy no habrá castigos ni pérdida de vida, y la racha se conserva."
+    ShopEffectType.COMPLETE_TODAY_NO_REWARD ->
+        "Completa las misiones diarias de hoy sin cobrar recompensa."
+    ShopEffectType.SACRIFICE_LIFE ->
+        "Completa una misión o anula un castigo a cambio de 1 vida."
+}
+
+/**
+ * Texto del límite de compra de un objeto según su tipo: «2/semana» o
+ * «1/mes» (manda `limitType`+`limitCount`; `weeklyLimit` solo lo refleja).
+ */
+fun shopLimitLabel(item: ShopItem): String = when (item.limitType) {
+    BlackLimitType.WEEKLY -> "${item.limitCount}/semana"
+    BlackLimitType.MONTHLY -> "${item.limitCount}/mes"
 }
 
 /**
@@ -152,12 +228,17 @@ private data class InventoryEntry(
     val iconKey: String,
     val quantity: Int,
     val showQuantity: Boolean = true,
+    /** Rareza para la loseta del icono (de serie/propio o provisional de cosmético). */
+    val rarity: ShopRarity = ShopRarity.BASICO,
+    /** Efecto del objeto de tienda; null en cosméticos y en la maceta. */
+    val effectType: ShopEffectType? = null,
 )
 
 /**
  * Mercado profesional: fondo plano, saldo con vidas/monedas/racha, título
  * «Tienda del pueblo» y 1 columna de filas neutras oscuras por rareza con
- * los 9 objetos del [ShopCatalog] (el Escudo es una fila Rara más; la
+ * los objetos de `shopItems` (los 9 de serie del [ShopCatalog] seguidos de
+ * los propios visibles; el Escudo es una fila Rara más; la
  * rareza solo tiñe borde + resplandor de la loseta del icono y su etiqueta,
  * y el precio va en amarillo con moneda Lucide), tira de efectos activos,
  * sección «Ropa y estilo» (Fase 5, cosméticos comprables sin límite
@@ -198,6 +279,18 @@ fun MarketScreen(
     val weeklyCounts by repository.weeklyPurchaseCounts.collectAsStateWithLifecycle(
         initialValue = emptyMap(),
     )
+    val monthlyCounts by repository.monthlyPurchaseCounts.collectAsStateWithLifecycle(
+        initialValue = emptyMap(),
+    )
+    // Catálogo visible de la Tienda (BD v10): serie en orden + propios no
+    // borrados. `allShopItems` conserva también los borrados para resolver
+    // nombre/icono/rareza/efecto de las copias que quedan en el Inventario.
+    val shopItemsState by repository.shopItems.collectAsStateWithLifecycle(
+        initialValue = ShopCatalog.items,
+    )
+    val allShopItems by repository.shopItemsIncludingDeleted.collectAsStateWithLifecycle(
+        initialValue = ShopCatalog.items,
+    )
     val cosmetics by repository.cosmetics.collectAsStateWithLifecycle(
         initialValue = CosmeticState(),
     )
@@ -220,6 +313,11 @@ fun MarketScreen(
     // El café está activo si su fin está en el futuro (comparación solo de
     // presentación; la verdad la decide el repositorio al activar/usar).
     val coffeeActive = (effects.xpBoostUntilEpochMs ?: 0L) > System.currentTimeMillis()
+    // Dobles monedas y día protegido (BD v10): misma lectura de presentación
+    // que el café; la verdad de si el efecto aplica la decide el repositorio.
+    val coinsActive = (effects.coinsBoostUntilEpochMs ?: 0L) > System.currentTimeMillis()
+    val protectedToday = effects.protectedEpochDay != null &&
+        effects.protectedEpochDay == java.time.LocalDate.now().toEpochDay()
 
     fun buy(item: ShopItem) {
         if (buyingKey == item.key) return
@@ -238,7 +336,11 @@ fun MarketScreen(
                             "El mercado está cerrado hasta resucitar."
                         player.coins < item.priceCoins ->
                             "No tienes monedas suficientes para comprar ${item.title}."
-                        (weeklyCounts[item.key] ?: 0) >= item.weeklyLimit ->
+                        item.limitType == BlackLimitType.MONTHLY &&
+                            (monthlyCounts[item.key] ?: 0) >= item.limitCount ->
+                            "Ya has alcanzado el límite mensual de ${item.title}."
+                        item.limitType == BlackLimitType.WEEKLY &&
+                            (weeklyCounts[item.key] ?: 0) >= item.limitCount ->
                             "Ya has alcanzado el límite semanal de ${item.title}."
                         else ->
                             "No se pudo completar la compra de ${item.title}."
@@ -282,7 +384,12 @@ fun MarketScreen(
     fun canBuy(item: ShopItem): Boolean =
         !closed &&
             player.coins >= item.priceCoins &&
-            (weeklyCounts[item.key] ?: 0) < item.weeklyLimit &&
+            when (item.limitType) {
+                BlackLimitType.WEEKLY ->
+                    (weeklyCounts[item.key] ?: 0) < item.limitCount
+                BlackLimitType.MONTHLY ->
+                    (monthlyCounts[item.key] ?: 0) < item.limitCount
+            } &&
             buyingKey != item.key
 
     // ---------- Cosméticos (Fase 5) ----------
@@ -368,9 +475,19 @@ fun MarketScreen(
             !cosmeticPending
 
     val stockByKey = inventory.associate { it.itemKey to it.quantity }
-    val inventoryEntries = ShopCatalog.items.mapNotNull { item ->
+    // El Inventario resuelve cada copia contra `shopItemsIncludingDeleted`:
+    // los objetos propios borrados de la Tienda (soft delete) siguen aquí
+    // con su nombre, icono, rareza y efecto hasta agotar el stock.
+    val inventoryEntries = allShopItems.mapNotNull { item ->
         val quantity = stockByKey[item.key]?.takeIf { it > 0 } ?: return@mapNotNull null
-        InventoryEntry(key = item.key, title = item.title, iconKey = item.iconKey, quantity = quantity)
+        InventoryEntry(
+            key = item.key,
+            title = item.title,
+            iconKey = item.iconKey,
+            quantity = quantity,
+            rarity = item.rarity,
+            effectType = item.effectType,
+        )
     } + listOfNotNull(
         stockByKey[ShopCatalog.FLOWER_POT]
             ?.takeIf { it > 0 }
@@ -397,6 +514,7 @@ fun MarketScreen(
                     iconKey = def.iconKey,
                     quantity = 1,
                     showQuantity = false,
+                    rarity = shopRarityForKey(def.key),
                 )
             }
         } else {
@@ -406,12 +524,15 @@ fun MarketScreen(
                 title = def.title,
                 iconKey = def.iconKey,
                 quantity = quantity,
+                rarity = shopRarityForKey(def.key),
             )
         }
     }
 
     val activeEffects = buildList {
         if (coffeeActive) add("Café activo: XP doble hoy")
+        if (coinsActive) add("Doble monedas hoy")
+        if (protectedToday) add("Día protegido hoy")
         if (effects.umbrellaArmed) add("Paraguas armado")
         if (effects.campingRestEpochDay != null) add("Acampada reservada")
         if (effects.seedPlantedEpochDay != null) {
@@ -603,14 +724,17 @@ fun MarketScreen(
             }
 
             // Objetos del catálogo en 1 columna de filas oscuras por rareza
-            // (el Escudo es una fila Rara más, en su orden del catálogo).
-            // Tocar una fila abre el detalle con la acción de compra dentro.
-            ShopCatalog.items.forEach { item ->
+            // (el Escudo es una fila Rara más, en su orden del catálogo; los
+            // objetos propios visibles van tras los de serie con la misma
+            // tarjeta y sin etiqueta «Nuevo», reservada a su condición
+            // histórica de serie). Tocar una fila abre el detalle con la
+            // acción de compra dentro.
+            shopItemsState.forEach { item ->
                 RarityListRow(
                     iconKey = item.iconKey,
                     title = item.title,
                     priceCoins = item.priceCoins,
-                    rarity = shopRarityForKey(item.key),
+                    rarity = item.rarity,
                     isNew = isNewShopItem(item.key),
                     onClick = {
                         errorMessage = null
@@ -825,6 +949,212 @@ fun MarketScreen(
                             )
                         }
                         else -> {
+                            // Objetos propios (BD v10): las acciones van por
+                            // EFECTO del objeto elegido. Los instantáneos se
+                            // activan con `activateItem(clave)` sobre esta
+                            // copia; los dirigidos reutilizan los métodos por
+                            // efecto ya existentes (consumen serie→propio,
+                            // como el gesto genérico de Inicio), con el título
+                            // de ESTE objeto en los mensajes. El sacrificio
+                            // se lanza desde las tarjetas de Inicio.
+                            val effect = entry.effectType
+                            if (effect != null) {
+                                val punishment = firstPunishment
+                                when (effect) {
+                                    ShopEffectType.DOUBLE_XP_TODAY -> {
+                                        add(
+                                            InventoryAction(
+                                                "Activar hoy",
+                                                !usePending && entry.quantity > 0 && !coffeeActive,
+                                            ) {
+                                                runUse(entry.title, {
+                                                    "No se pudo activar ${entry.title}."
+                                                }) {
+                                                    repository.activateItem(entry.key)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    ShopEffectType.DOUBLE_COINS_TODAY -> {
+                                        add(
+                                            InventoryAction(
+                                                "Activar",
+                                                !usePending && entry.quantity > 0 && !coinsActive,
+                                            ) {
+                                                runUse(entry.title, {
+                                                    "No se pudo activar ${entry.title}."
+                                                }) {
+                                                    repository.activateItem(entry.key)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    ShopEffectType.PLANT_SEED -> {
+                                        add(
+                                            InventoryAction(
+                                                "Plantar",
+                                                !usePending && entry.quantity > 0 &&
+                                                    effects.seedPlantedEpochDay == null,
+                                            ) {
+                                                runUse(entry.title, {
+                                                    "No se pudo plantar ${entry.title}."
+                                                }) {
+                                                    repository.activateItem(entry.key)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    ShopEffectType.PROTECT_STREAK -> {
+                                        add(
+                                            InventoryAction(
+                                                "Activar",
+                                                !usePending && entry.quantity > 0 && !effects.umbrellaArmed,
+                                            ) {
+                                                runUse(entry.title, {
+                                                    "No se pudo activar ${entry.title}."
+                                                }) {
+                                                    repository.activateItem(entry.key)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    ShopEffectType.REST_TOMORROW -> {
+                                        add(
+                                            InventoryAction(
+                                                "Reservar mañana",
+                                                !usePending && entry.quantity > 0 &&
+                                                    effects.campingRestEpochDay == null,
+                                            ) {
+                                                runUse(entry.title, {
+                                                    "No se pudo reservar ${entry.title}."
+                                                }) {
+                                                    repository.activateItem(entry.key)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    ShopEffectType.PROTECTED_DAY -> {
+                                        add(
+                                            InventoryAction(
+                                                "Activar hoy",
+                                                !usePending && entry.quantity > 0 && !protectedToday,
+                                            ) {
+                                                runUse(entry.title, {
+                                                    "No se pudo activar ${entry.title}."
+                                                }) {
+                                                    repository.activateItem(entry.key)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    ShopEffectType.COMPLETE_TODAY_NO_REWARD -> {
+                                        add(
+                                            InventoryAction(
+                                                "Usar",
+                                                !usePending && entry.quantity > 0,
+                                            ) {
+                                                runUse(entry.title, {
+                                                    "No se pudo usar ${entry.title}."
+                                                }) {
+                                                    repository.activateItem(entry.key)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    ShopEffectType.ANNUL_PUNISHMENT -> {
+                                        if (punishment != null) {
+                                            add(
+                                                InventoryAction("Anular castigo", !usePending) {
+                                                    runUse(entry.title, {
+                                                        "No se pudo anular el castigo con ${entry.title}."
+                                                    }) {
+                                                        repository.useShieldOnPunishment(punishment.id)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                    ShopEffectType.LIFE_OR_ANNUL -> {
+                                        add(
+                                            InventoryAction(
+                                                "+1 vida",
+                                                !usePending && player.lives in 1 until GameConfig.maxLives,
+                                            ) {
+                                                runUse(entry.title, {
+                                                    when {
+                                                        player.lives <= 0 ->
+                                                            "Con 0 vidas manda la misión de resurrección."
+                                                        player.lives >= GameConfig.maxLives ->
+                                                            "Ya tienes el máximo de vidas."
+                                                        else -> "No se pudo usar ${entry.title}."
+                                                    }
+                                                }) {
+                                                    repository.useLifeFlaskForLife()
+                                                }
+                                            },
+                                        )
+                                        if (punishment != null) {
+                                            add(
+                                                InventoryAction("Anular castigo", !usePending) {
+                                                    runUse(entry.title, {
+                                                        "No se pudo anular el castigo con ${entry.title}."
+                                                    }) {
+                                                        repository.useLifeFlaskOnPunishment(punishment.id)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                    ShopEffectType.REROLL_PUNISHMENT -> {
+                                        if (punishment != null) {
+                                            add(
+                                                InventoryAction("Usar en el más próximo", !usePending) {
+                                                    runUse(entry.title, {
+                                                        "No se pudo usar ${entry.title}."
+                                                    }) {
+                                                        repository.rerollPunishment(punishment.id)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                    ShopEffectType.EXTEND_DEADLINE_24H -> {
+                                        if (punishment != null) {
+                                            add(
+                                                InventoryAction("Usar en el más próximo", !usePending) {
+                                                    runUse(entry.title, {
+                                                        "No se pudo usar ${entry.title}."
+                                                    }) {
+                                                        repository.extendPunishment(punishment.id)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                    ShopEffectType.HALVE_PUNISHMENT -> {
+                                        if (punishment != null) {
+                                            add(
+                                                InventoryAction(
+                                                    "Usar en el más próximo",
+                                                    !usePending && !punishment.reduced,
+                                                ) {
+                                                    runUse(entry.title, {
+                                                        "No se pudieron usar ${entry.title}."
+                                                    }) {
+                                                        repository.halvePunishment(punishment.id)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                    ShopEffectType.SACRIFICE_LIFE -> {
+                                        // Sin botón aquí: el sacrificio se usa
+                                        // desde la tarjeta del castigo o de la
+                                        // misión en Inicio (con su confirmación
+                                        // visible del coste de 1 vida).
+                                    }
+                                }
+                            } else {
                             // Cosméticos poseídos (atuendos, accesorios y la
                             // maceta de la semilla): equipar/equipado y, para
                             // el accesorio equipado, «Quitar».
@@ -854,6 +1184,7 @@ fun MarketScreen(
                                     )
                                 }
                             }
+                            }
                         }
                     }
                 }
@@ -873,11 +1204,14 @@ fun MarketScreen(
     // Detalle al tocar una fila: la misma carta oscura en grande, con la
     // descripción y la acción (Comprar/Equipar) dentro del diálogo.
     val shopDetailItem = (selectedDetail as? ShopDetailSelection.ShopItemDetail)
-        ?.let { selection -> ShopCatalog.items.firstOrNull { it.key == selection.key } }
+        ?.let { selection ->
+            shopItemsState.firstOrNull { it.key == selection.key }
+                ?: ShopCatalog.item(selection.key)
+        }
     if (shopDetailItem != null) {
         ShopDetailDialog(
             item = shopDetailItem,
-            rarity = shopRarityForKey(shopDetailItem.key),
+            rarity = shopDetailItem.rarity,
             isNew = isNewShopItem(shopDetailItem.key),
             canBuy = canBuy(shopDetailItem),
             errorText = errorMessage,
@@ -1009,15 +1343,22 @@ private fun PriceLabel(priceCoins: Int, fontSize: TextUnit = 16.sp) {
  */
 @Composable
 private fun WhiteShopIcon(iconKey: String, modifier: Modifier = Modifier) {
+    // Toda la galería de objetos propios (serie, misión y Lucide nuevos) se
+    // tiñe en blanco con el mismo render de `PixelShopGalleryIcon`; las
+    // botas y la maceta conservan su dibujo propio aplanado a blanco abajo.
+    val inGallery = CustomShopIconCatalog.any { it.key == iconKey }
+    if (inGallery &&
+        iconKey != ShopCatalog.LIGHT_BOOTS &&
+        iconKey != ShopCatalog.FLOWER_POT
+    ) {
+        PixelShopGalleryIcon(
+            iconKey = iconKey,
+            modifier = modifier,
+            tint = PixelColors.TextPrimary,
+        )
+        return
+    }
     val libraryIcon = when (iconKey) {
-        ShopCatalog.SHIELD -> R.drawable.ic_lucide_shield
-        ShopCatalog.HOURGLASS -> R.drawable.ic_lucide_hourglass
-        ShopCatalog.COFFEE -> R.drawable.ic_lucide_coffee
-        ShopCatalog.MYSTERY_SEED -> R.drawable.ic_lucide_sprout
-        ShopCatalog.STREAK_UMBRELLA -> R.drawable.ic_lucide_umbrella
-        ShopCatalog.LIFE_FLASK -> R.drawable.ic_lucide_flask_conical
-        ShopCatalog.CAMPING_DAY -> R.drawable.ic_lucide_tent
-        ShopCatalog.DICE -> R.drawable.ic_lucide_dices
         CosmeticCatalog.BACKPACK -> R.drawable.ic_lucide_backpack
         CosmeticCatalog.KNIGHT -> R.drawable.ic_lucide_hard_hat
         else -> null
@@ -1164,16 +1505,16 @@ private fun RarityListRow(
     }
 }
 
-/** Insignia neutra «<límite>/semana» del detalle de un objeto. */
+/** Insignia neutra del límite del detalle de un objeto («2/semana», «1/mes»). */
 @Composable
-private fun WeeklyBadge(weeklyLimit: Int) {
+private fun LimitBadge(label: String) {
     Surface(
         color = PixelColors.SurfaceElevated,
         border = BorderStroke(1.dp, PixelColors.Border),
         shape = RoundedCornerShape(percent = 50),
     ) {
         Text(
-            text = "$weeklyLimit/semana",
+            text = label,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = PixelColors.TextPrimary,
@@ -1254,7 +1595,7 @@ private fun ShopDetailDialog(
                     Box(modifier = Modifier.weight(1f)) {
                         PriceLabel(priceCoins = item.priceCoins, fontSize = 18.sp)
                     }
-                    WeeklyBadge(weeklyLimit = item.weeklyLimit)
+                    LimitBadge(label = shopLimitLabel(item))
                     PixelPrimaryButton(
                         text = "Comprar",
                         onClick = onBuy,
@@ -1429,7 +1770,7 @@ private fun InventoryRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RarityIconTile(iconKey = entry.iconKey, rarity = shopRarityForKey(entry.key))
+            RarityIconTile(iconKey = entry.iconKey, rarity = entry.rarity)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

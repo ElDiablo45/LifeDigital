@@ -63,21 +63,28 @@ import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.BlackItemDef
 import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.ChangeScheduling
+import com.dblife.app.domain.CustomShopItemDraft
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.HealthKind
 import com.dblife.app.domain.Mission
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.Reminder
 import com.dblife.app.domain.ResurrectionMission
+import com.dblife.app.domain.ShopCatalog
+import com.dblife.app.domain.ShopEffectType
+import com.dblife.app.domain.ShopItem
 import com.dblife.app.domain.VerifyType
 import com.dblife.app.ui.components.CharacterImage
+import com.dblife.app.ui.components.CustomShopIconCatalog
 import com.dblife.app.ui.components.MissionIconCatalog
 import com.dblife.app.ui.components.PixelMissionIcon
+import com.dblife.app.ui.components.PixelShopGalleryIcon
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -143,6 +150,15 @@ fun ConfigScreen(
     val blackItemDefs by repository.blackItemDefs.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
+    // Objetos de tienda visibles (BD v10): serie + propios no borrados. La
+    // sección «Objetos de la tienda» solo lista los propios (los de serie
+    // no se pueden editar ni borrar y no se mezclan como editables).
+    val shopItems by repository.shopItems.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+    val customShopItems = shopItems.filter { item ->
+        ShopCatalog.items.none { it.key == item.key }
+    }
     val reminders by repository.reminders.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
@@ -193,6 +209,23 @@ fun ConfigScreen(
     var newBlackLimit by remember { mutableStateOf(BlackLimitType.WEEKLY) }
     var newBlackIconKey by remember { mutableStateOf(MissionIconCatalog.first().key) }
     var editingBlackItem by remember { mutableStateOf<BlackItemDef?>(null) }
+    // Formulario de objeto propio (BD v10), con apoyos por defecto sensatos:
+    // Común, gema, doble monedas hoy y límite semanal ×2.
+    var newCustomName by remember { mutableStateOf("") }
+    var newCustomNameTouched by remember { mutableStateOf(false) }
+    var newCustomDescription by remember { mutableStateOf("") }
+    var newCustomPriceText by remember { mutableStateOf("") }
+    var newCustomPriceTouched by remember { mutableStateOf(false) }
+    var newCustomRarity by remember { mutableStateOf(ShopRarity.COMUN) }
+    var newCustomIconKey by remember { mutableStateOf("gem") }
+    var newCustomLimitType by remember { mutableStateOf(BlackLimitType.WEEKLY) }
+    var newCustomLimitCount by remember { mutableIntStateOf(2) }
+    var newCustomEffect by remember {
+        mutableStateOf(ShopEffectType.DOUBLE_COINS_TODAY)
+    }
+    var editingCustomItem by remember { mutableStateOf<ShopItem?>(null) }
+    val newCustomPrice = newCustomPriceText.trim().toIntOrNull()
+    val newCustomPriceValid = newCustomPrice != null && newCustomPrice >= 1
     var showAddReminder by remember { mutableStateOf(false) }
     val newBlackPrice = newBlackPriceText.trim().toIntOrNull()
     val newBlackPriceValid = newBlackPrice != null && newBlackPrice >= 1
@@ -367,6 +400,75 @@ fun ConfigScreen(
                 throw e
             } catch (e: Exception) {
                 showError(e, "No se pudo borrar el capricho.")
+            } finally {
+                pending = false
+            }
+        }
+    }
+
+    fun createCustomShopItem() {
+        val cleanName = newCustomName.trim()
+        val price = newCustomPrice
+        if (pending || cleanName.isEmpty() || price == null || price < 1) return
+        pending = true
+        errorMessage = null
+        infoMessage = null
+        scope.launch {
+            try {
+                val key = repository.createCustomShopItem(
+                    CustomShopItemDraft(
+                        title = cleanName,
+                        description = newCustomDescription.trim(),
+                        priceCoins = price,
+                        limitType = newCustomLimitType,
+                        limitCount = newCustomLimitCount,
+                        rarity = newCustomRarity,
+                        iconKey = newCustomIconKey,
+                        effectType = newCustomEffect,
+                    ),
+                )
+                // `createCustomShopItem` devuelve siempre la clave: si aún
+                // no aparece en el catálogo visible, quedó programada para
+                // el martes (en lunes tras el setup).
+                val appliedNow = repository.shopItems.first().any { it.key == key }
+                newCustomName = ""
+                newCustomNameTouched = false
+                newCustomDescription = ""
+                newCustomPriceText = ""
+                newCustomPriceTouched = false
+                errorMessage = null
+                infoMessage = if (appliedNow) {
+                    "Objeto «$cleanName» creado."
+                } else {
+                    "Objeto «$cleanName» programado: se aplicará el martes"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showError(e, "No se pudo crear el objeto.")
+            } finally {
+                pending = false
+            }
+        }
+    }
+
+    fun deleteCustomShopItem(item: ShopItem) {
+        if (pending) return
+        pending = true
+        errorMessage = null
+        infoMessage = null
+        scope.launch {
+            try {
+                val scheduling = repository.deleteCustomShopItem(item.key)
+                showScheduling(
+                    scheduling,
+                    appliedText = "Objeto «${item.title}» borrado.",
+                    scheduledText = "Borrado del objeto programado: se aplicará el martes",
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showError(e, "No se pudo borrar el objeto.")
             } finally {
                 pending = false
             }
@@ -1199,6 +1301,179 @@ fun ConfigScreen(
             }
         }
 
+        // --- Objetos de la tienda (BD v10) -----------------------------
+        // Solo se listan los objetos PROPIOS (los de serie no se pueden
+        // editar ni borrar). El formulario de creación vive inline, como
+        // el de caprichos; la edición abre diálogo con los mismos campos.
+        item(key = "objetos-header") {
+            SectionTitle(text = "Objetos de la tienda")
+        }
+        item(key = "objetos-form") {
+            Surface(
+                color = pixelCardColor(),
+                border = pixelSubtleBorder(),
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = pixelCardElevation(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+                ) {
+                    CustomShopItemFormFields(
+                        name = newCustomName,
+                        onNameChange = {
+                            newCustomNameTouched = true
+                            if (it.length <= 60) newCustomName = it
+                        },
+                        nameTouched = newCustomNameTouched,
+                        description = newCustomDescription,
+                        onDescriptionChange = {
+                            if (it.length <= 160) newCustomDescription = it
+                        },
+                        priceText = newCustomPriceText,
+                        onPriceChange = {
+                            newCustomPriceTouched = true
+                            if (it.length <= 9) newCustomPriceText = it
+                        },
+                        priceTouched = newCustomPriceTouched,
+                        rarity = newCustomRarity,
+                        onRarityChange = { newCustomRarity = it },
+                        iconKey = newCustomIconKey,
+                        onIconChange = { newCustomIconKey = it },
+                        limitType = newCustomLimitType,
+                        limitCount = newCustomLimitCount,
+                        onLimitTypeChange = { type ->
+                            newCustomLimitType = type
+                            // Al pasar a mensual, el máximo baja a 3.
+                            val maxCount = if (type == BlackLimitType.MONTHLY) 3 else 5
+                            if (newCustomLimitCount > maxCount) {
+                                newCustomLimitCount = maxCount
+                            }
+                        },
+                        onLimitCountChange = { newCustomLimitCount = it },
+                        effectType = newCustomEffect,
+                        onEffectChange = { newCustomEffect = it },
+                        enabled = !pending,
+                    )
+                    ConfigActionButton(
+                        text = "Crear objeto",
+                        enabled = !pending && newCustomName.isNotBlank() && newCustomPriceValid,
+                        containerColor = pixelActionColor(),
+                        contentColor = pixelOnActionColor(),
+                        onClick = { createCustomShopItem() },
+                    )
+                }
+            }
+        }
+        if (customShopItems.isEmpty()) {
+            item(key = "objetos-vacio") {
+                Surface(
+                    color = pixelCardColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(16.dp),
+                    shadowElevation = pixelCardElevation(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Todavía no tienes objetos propios.",
+                        fontSize = 15.sp,
+                        color = pixelSecondaryText(),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+        } else {
+            items(
+                items = customShopItems,
+                key = { "objeto-propio-${it.key}" },
+            ) { item ->
+                Surface(
+                    color = pixelCardColor(),
+                    border = pixelSubtleBorder(),
+                    shape = RoundedCornerShape(16.dp),
+                    shadowElevation = pixelCardElevation(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(pixelCardElevatedColor(), RoundedCornerShape(14.dp))
+                                    .border(1.5.dp, item.rarity.color, RoundedCornerShape(14.dp))
+                                    .padding(6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PixelShopGalleryIcon(
+                                    iconKey = item.iconKey,
+                                    tint = PixelColors.TextPrimary,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = item.title,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = pixelPrimaryText(),
+                                    maxLines = 2,
+                                )
+                                Text(
+                                    text = "${item.priceCoins} monedas",
+                                    fontSize = 14.sp,
+                                    color = pixelSecondaryText(),
+                                )
+                                Text(
+                                    text = item.rarity.label,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = item.rarity.color,
+                                )
+                                Text(
+                                    text = "Efecto: ${shopEffectLabel(item.effectType)}",
+                                    fontSize = 14.sp,
+                                    color = pixelSecondaryText(),
+                                )
+                                Text(
+                                    text = "Límite: ${shopLimitLabel(item)}",
+                                    fontSize = 14.sp,
+                                    color = pixelSecondaryText(),
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PixelGoldButton(
+                                text = "Editar",
+                                onClick = { editingCustomItem = item },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(PixelSpacing.ButtonHeight),
+                                enabled = !pending,
+                            )
+                            PixelPrimaryButton(
+                                text = "Borrar",
+                                onClick = { deleteCustomShopItem(item) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(PixelSpacing.ButtonHeight),
+                                enabled = !pending,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // --- Recordatorios (Fase 4) ------------------------------------
         item(key = "recordatorios-header") {
             SectionTitle(text = "Recordatorios")
@@ -1544,6 +1819,30 @@ fun ConfigScreen(
                     scheduling,
                     appliedText = "Capricho actualizado.",
                     scheduledText = "Edición del capricho programada: se aplicará el martes",
+                )
+            },
+            onError = { message ->
+                // El diálogo muestra el mensaje tal cual; queda también en
+                // la pantalla de Configuración al cerrarlo.
+                errorMessage = message
+            },
+        )
+    }
+
+    val customItemBeingEdited = editingCustomItem
+    if (customItemBeingEdited != null) {
+        EditCustomShopItemDialog(
+            item = customItemBeingEdited,
+            onDismiss = { editingCustomItem = null },
+            onUpdate = { draft ->
+                repository.updateCustomShopItem(customItemBeingEdited.key, draft)
+            },
+            onSavedUpdated = { scheduling ->
+                editingCustomItem = null
+                showScheduling(
+                    scheduling,
+                    appliedText = "Objeto actualizado.",
+                    scheduledText = "Edición del objeto programada: se aplicará el martes",
                 )
             },
             onError = { message ->
@@ -2106,6 +2405,579 @@ private fun EditBlackItemDialog(
         confirmButton = {
             PixelActionButton(
                 text = "Guardar capricho",
+                onClick = { save() },
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
+                enabled = name.isNotBlank() && priceValid && !saving,
+            )
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { if (!saving) onDismiss() },
+                enabled = !saving,
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
+            ) {
+                Text(
+                    text = "Cancelar",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pixelSecondaryText(),
+                )
+            }
+        },
+    )
+}
+
+
+// Objetos propios de tienda (BD v10): se añaden al final del fichero.
+// ---------------------------------------------------------------------------
+
+/** Campo de texto con el estilo de los formularios de Configuración. */
+@Composable
+private fun CustomShopTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    enabled: Boolean,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true,
+    maxLines: Int = 1,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(text = placeholder, fontSize = 14.sp) },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        singleLine = singleLine,
+        maxLines = maxLines,
+        enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = pixelPrimaryColor(),
+            unfocusedBorderColor = pixelBorderColor(),
+            focusedContainerColor = pixelCardColor(),
+            unfocusedContainerColor = pixelCardColor(),
+            disabledContainerColor = pixelDisabledContainer(),
+            cursorColor = pixelPrimaryColor(),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(PixelSpacing.FieldHeight),
+    )
+}
+
+/** Etiqueta de campo de formulario (16 sp en negrita, sobre su campo). */
+@Composable
+private fun CustomShopFieldLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        color = pixelPrimaryText(),
+    )
+}
+
+/** Error junto al campo (14 sp, color de error del tema). */
+@Composable
+private fun CustomShopFieldError(text: String) {
+    Text(
+        text = text,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+        color = pixelErrorText(),
+    )
+}
+
+/**
+ * Campos del editor de objetos propios, compartidos por el formulario
+ * inline de creación y el diálogo de edición: nombre (con error junto al
+ * campo si quedó vacío tras tocarlo), descripción, precio (error si no es
+ * ≥ 1 tras tocarlo), rareza (5 chips con su color), icono (rejilla de la
+ * galería cerrada), límite (tipo semanal/mensual + cantidad) y efecto
+ * (13 opciones con nombre y descripción corta).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomShopItemFormFields(
+    name: String,
+    onNameChange: (String) -> Unit,
+    nameTouched: Boolean,
+    description: String,
+    onDescriptionChange: (String) -> Unit,
+    priceText: String,
+    onPriceChange: (String) -> Unit,
+    priceTouched: Boolean,
+    rarity: ShopRarity,
+    onRarityChange: (ShopRarity) -> Unit,
+    iconKey: String,
+    onIconChange: (String) -> Unit,
+    limitType: BlackLimitType,
+    limitCount: Int,
+    onLimitTypeChange: (BlackLimitType) -> Unit,
+    onLimitCountChange: (Int) -> Unit,
+    effectType: ShopEffectType,
+    onEffectChange: (ShopEffectType) -> Unit,
+    enabled: Boolean,
+) {
+    val price = priceText.trim().toIntOrNull()
+    Column(verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall)) {
+        CustomShopFieldLabel(text = "Nombre del objeto")
+        CustomShopTextField(
+            value = name,
+            onValueChange = onNameChange,
+            placeholder = "Ej.: Gema de la suerte",
+            enabled = enabled,
+        )
+        if (nameTouched && name.isBlank()) {
+            CustomShopFieldError(text = "El nombre del objeto no puede estar vacío.")
+        }
+        CustomShopFieldLabel(text = "Descripción")
+        CustomShopTextField(
+            value = description,
+            onValueChange = onDescriptionChange,
+            placeholder = "Ej.: Brillará en tu mochila",
+            enabled = enabled,
+            singleLine = false,
+            maxLines = 3,
+        )
+        CustomShopFieldLabel(text = "Precio en monedas")
+        CustomShopTextField(
+            value = priceText,
+            onValueChange = onPriceChange,
+            placeholder = "Ej.: 5",
+            enabled = enabled,
+            keyboardType = KeyboardType.Number,
+        )
+        if (priceTouched && (price == null || price < 1)) {
+            CustomShopFieldError(text = "El precio debe ser al menos 1 moneda.")
+        }
+        CustomShopFieldLabel(text = "Rareza")
+        CustomShopRaritySelector(
+            rarity = rarity,
+            enabled = enabled,
+            onSelect = onRarityChange,
+        )
+        CustomShopFieldLabel(text = "Icono")
+        CustomShopIconGallery(
+            iconKey = iconKey,
+            enabled = enabled,
+            onSelect = onIconChange,
+        )
+        CustomShopFieldLabel(text = "Límite")
+        CustomShopLimitSelector(
+            limitType = limitType,
+            limitCount = limitCount,
+            enabled = enabled,
+            onLimitTypeChange = onLimitTypeChange,
+            onLimitCountChange = onLimitCountChange,
+        )
+        CustomShopFieldLabel(text = "Efecto")
+        CustomShopEffectSelector(
+            effectType = effectType,
+            enabled = enabled,
+            onSelect = onEffectChange,
+        )
+    }
+}
+
+/** Selector de rareza: las 5 etiquetas con su color (3 + 2 en dos filas). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomShopRaritySelector(
+    rarity: ShopRarity,
+    enabled: Boolean,
+    onSelect: (ShopRarity) -> Unit,
+) {
+    val rarities = ShopRarity.entries
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rarities.chunked(3).forEach { rowRarities ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowRarities.forEach { option ->
+                    val selected = rarity == option
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelect(option) },
+                        enabled = enabled,
+                        label = {
+                            Text(
+                                text = option.label,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 1,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = pixelCardColor(),
+                            labelColor = pixelSecondaryText(),
+                            selectedContainerColor = option.color,
+                            selectedLabelColor = if (option == ShopRarity.BASICO) {
+                                PixelColors.Ink
+                            } else {
+                                PixelColors.CardWhite
+                            },
+                            disabledContainerColor = pixelDisabledContainer(),
+                            disabledSelectedContainerColor = pixelDisabledContainer(),
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                    )
+                }
+                if (rowRarities.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** Galería de iconos permitidos en rejilla de 3 columnas (icono + etiqueta). */
+@Composable
+private fun CustomShopIconGallery(
+    iconKey: String,
+    enabled: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CustomShopIconCatalog.chunked(3).forEach { rowIcons ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowIcons.forEach { icon ->
+                    val selected = iconKey == icon.key
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(
+                                if (selected) PixelColors.Accent.copy(alpha = 0.35f) else pixelCardColor(),
+                                RoundedCornerShape(16.dp),
+                            )
+                            .border(
+                                width = if (selected) 3.dp else 1.5.dp,
+                                color = if (selected) {
+                                    PixelColors.Accent
+                                } else {
+                                    pixelBorderColor()
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                            .selectable(
+                                selected = selected,
+                                enabled = enabled,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(icon.key) },
+                            )
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        PixelShopGalleryIcon(
+                            iconKey = icon.key,
+                            tint = PixelColors.TextPrimary,
+                            modifier = Modifier.size(36.dp),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = icon.label,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pixelPrimaryText(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                repeat(3 - rowIcons.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** Selector de límite: tipo (Semanal/Mensual) + cantidad (1..5 o 1..3). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomShopLimitSelector(
+    limitType: BlackLimitType,
+    limitCount: Int,
+    enabled: Boolean,
+    onLimitTypeChange: (BlackLimitType) -> Unit,
+    onLimitCountChange: (Int) -> Unit,
+) {
+    val maxCount = if (limitType == BlackLimitType.MONTHLY) 3 else 5
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                BlackLimitType.WEEKLY to "Semanal",
+                BlackLimitType.MONTHLY to "Mensual",
+            ).forEach { (option, label) ->
+                FilterChip(
+                    selected = limitType == option,
+                    onClick = { onLimitTypeChange(option) },
+                    enabled = enabled,
+                    label = {
+                        Text(
+                            text = label,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = pixelCardColor(),
+                        labelColor = pixelSecondaryText(),
+                        selectedContainerColor = PixelColors.Accent,
+                        selectedLabelColor = PixelColors.CardWhite,
+                        disabledContainerColor = pixelDisabledContainer(),
+                        disabledSelectedContainerColor = pixelDisabledContainer(),
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                )
+            }
+        }
+        Text(
+            text = if (limitType == BlackLimitType.WEEKLY) {
+                "Veces por semana"
+            } else {
+                "Veces al mes"
+            },
+            fontSize = 14.sp,
+            color = pixelSecondaryText(),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            (1..maxCount).forEach { count ->
+                FilterChip(
+                    selected = limitCount == count,
+                    onClick = { onLimitCountChange(count) },
+                    enabled = enabled,
+                    label = {
+                        Text(
+                            text = count.toString(),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = pixelCardColor(),
+                        labelColor = pixelSecondaryText(),
+                        selectedContainerColor = PixelColors.Accent,
+                        selectedLabelColor = PixelColors.CardWhite,
+                        disabledContainerColor = pixelDisabledContainer(),
+                        disabledSelectedContainerColor = pixelDisabledContainer(),
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Selector de efecto: las 13 opciones con nombre y descripción corta. */
+@Composable
+private fun CustomShopEffectSelector(
+    effectType: ShopEffectType,
+    enabled: Boolean,
+    onSelect: (ShopEffectType) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ShopEffectType.entries.forEach { option ->
+            val selected = effectType == option
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (selected) PixelColors.Accent.copy(alpha = 0.35f) else pixelCardColor(),
+                        RoundedCornerShape(16.dp),
+                    )
+                    .border(
+                        width = if (selected) 3.dp else 1.5.dp,
+                        color = if (selected) {
+                            PixelColors.Accent
+                        } else {
+                            pixelBorderColor()
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                    .selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(option) },
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = shopEffectLabel(option),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pixelPrimaryText(),
+                )
+                Text(
+                    text = shopEffectDescription(option),
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    color = pixelSecondaryText(),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Diálogo «Editar objeto» con los mismos campos que el formulario inline.
+ * Los errores del repositorio (p. ej. el gating de lunes) se muestran tal
+ * cual en el diálogo y se avisan con [onError], sin sustituirlos por un
+ * genérico (solo si el mensaje viniera vacío se usa un texto de reserva).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditCustomShopItemDialog(
+    item: ShopItem,
+    onDismiss: () -> Unit,
+    onUpdate: suspend (CustomShopItemDraft) -> ChangeScheduling,
+    onSavedUpdated: (ChangeScheduling) -> Unit,
+    onError: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var name by remember(item.key) { mutableStateOf(item.title) }
+    var nameTouched by remember(item.key) { mutableStateOf(false) }
+    var description by remember(item.key) { mutableStateOf(item.description) }
+    var priceText by remember(item.key) { mutableStateOf(item.priceCoins.toString()) }
+    var priceTouched by remember(item.key) { mutableStateOf(false) }
+    var rarity by remember(item.key) { mutableStateOf(item.rarity) }
+    var iconKey by remember(item.key) { mutableStateOf(item.iconKey) }
+    var limitType by remember(item.key) { mutableStateOf(item.limitType) }
+    var limitCount by remember(item.key) { mutableIntStateOf(item.limitCount) }
+    var effectType by remember(item.key) { mutableStateOf(item.effectType) }
+    var saving by remember(item.key) { mutableStateOf(false) }
+    var errorMessage by remember(item.key) { mutableStateOf<String?>(null) }
+    val price = priceText.trim().toIntOrNull()
+    val priceValid = price != null && price >= 1
+
+    fun save() {
+        val cleanName = name.trim()
+        val cleanPrice = price
+        if (saving || cleanName.isEmpty() || cleanPrice == null || cleanPrice < 1) return
+        saving = true
+        errorMessage = null
+        scope.launch {
+            try {
+                val scheduling = onUpdate(
+                    CustomShopItemDraft(
+                        title = cleanName,
+                        description = description.trim(),
+                        priceCoins = cleanPrice,
+                        limitType = limitType,
+                        limitCount = limitCount,
+                        rarity = rarity,
+                        iconKey = iconKey,
+                        effectType = effectType,
+                    ),
+                )
+                onSavedUpdated(scheduling)
+                onDismiss()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Mensaje del repositorio tal cual (en español), sin genérico.
+                val message = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo guardar el objeto. Inténtalo de nuevo."
+                errorMessage = message
+                onError(message)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        containerColor = pixelCardElevatedColor(),
+        shape = RoundedCornerShape(16.dp),
+        title = {
+            Text(
+                text = "Editar objeto",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = pixelPrimaryText(),
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+            ) {
+                CustomShopItemFormFields(
+                    name = name,
+                    onNameChange = {
+                        nameTouched = true
+                        if (it.length <= 60) name = it
+                    },
+                    nameTouched = nameTouched,
+                    description = description,
+                    onDescriptionChange = {
+                        if (it.length <= 160) description = it
+                    },
+                    priceText = priceText,
+                    onPriceChange = {
+                        priceTouched = true
+                        if (it.length <= 9) priceText = it
+                    },
+                    priceTouched = priceTouched,
+                    rarity = rarity,
+                    onRarityChange = { rarity = it },
+                    iconKey = iconKey,
+                    onIconChange = { iconKey = it },
+                    limitType = limitType,
+                    limitCount = limitCount,
+                    onLimitTypeChange = { type ->
+                        limitType = type
+                        val maxCount = if (type == BlackLimitType.MONTHLY) 3 else 5
+                        if (limitCount > maxCount) limitCount = maxCount
+                    },
+                    onLimitCountChange = { limitCount = it },
+                    effectType = effectType,
+                    onEffectChange = { effectType = it },
+                    enabled = !saving,
+                )
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        fontSize = 14.sp,
+                        color = pixelErrorText(),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            PixelActionButton(
+                text = "Guardar objeto",
                 onClick = { save() },
                 modifier = Modifier.height(PixelSpacing.ButtonHeight),
                 enabled = name.isNotBlank() && priceValid && !saving,

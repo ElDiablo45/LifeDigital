@@ -24,9 +24,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +68,7 @@ import com.dblife.app.domain.PendingPunishment
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.ResurrectionMission
 import com.dblife.app.domain.ShopCatalog
+import com.dblife.app.domain.ShopEffectType
 import com.dblife.app.domain.TimerSession
 import com.dblife.app.domain.TimerStatus
 import com.dblife.app.domain.VerifyType
@@ -154,7 +157,19 @@ fun HomeScreen(
     val characterImagePath by repository.characterImagePath.collectAsStateWithLifecycle(
         initialValue = null,
     )
-    val shieldQty = inventory.firstOrNull { it.itemKey == ShopCatalog.SHIELD }?.quantity ?: 0
+    // Catálogo completo (BD v10) para resolver el PRIMER objeto disponible
+    // de cada efecto en orden serie→propio (los borrados con stock cuentan:
+    // por eso `shopItemsIncludingDeleted`, no el catálogo visible).
+    val allShopItems by repository.shopItemsIncludingDeleted.collectAsStateWithLifecycle(
+        initialValue = ShopCatalog.items,
+    )
+    fun firstOwnedItemWithEffect(effectType: ShopEffectType) =
+        allShopItems.firstOrNull { item ->
+            item.effectType == effectType &&
+                (inventory.firstOrNull { it.itemKey == item.key }?.quantity ?: 0) > 0
+        }
+    val firstAnnulItem = firstOwnedItemWithEffect(ShopEffectType.ANNUL_PUNISHMENT)
+    val firstSacrificeItem = firstOwnedItemWithEffect(ShopEffectType.SACRIFICE_LIFE)
 
     // Estado de Health Connect leído desde la UI (Fase 4): se refresca al
     // abrir Inicio y cada vez que vuelve de pedir el permiso. En
@@ -186,6 +201,10 @@ fun HomeScreen(
     var rewardKey by remember { mutableIntStateOf(0) }
     var busyTimerMissionId by remember { mutableStateOf<Long?>(null) }
     var busyHealth by remember { mutableStateOf(false) }
+    // Objetivos del sacrificio pendientes de confirmación (coste visible
+    // de 1 vida antes de ejecutar): misión o castigo, nunca ambos a la vez.
+    var sacrificeMissionTarget by remember { mutableStateOf<MissionProgress?>(null) }
+    var sacrificePunishmentTarget by remember { mutableStateOf<PendingPunishment?>(null) }
 
     // Al abrir Inicio se liquidan los periodos vencidos (idempotente en el
     // repositorio). Los errores se muestran tal cual, sin genérico.
@@ -369,21 +388,84 @@ fun HomeScreen(
 
     fun annulPunishmentWithShield(punishmentId: Long) {
         if (pendingPunishmentId != null) return
+        val item = firstAnnulItem ?: return
+        val isSeriesShield = item.key == ShopCatalog.SHIELD
         pendingPunishmentId = punishmentId
         scope.launch {
             try {
+                // Consume por efecto en orden serie→propio: es el mismo
+                // objeto que anuncia el botón (su título si es propio).
                 val done = repository.useShieldOnPunishment(punishmentId)
                 errorMessage = null
                 infoMessage = if (done) {
-                    "Castigo anulado con escudo."
+                    if (isSeriesShield) {
+                        "Castigo anulado con escudo."
+                    } else {
+                        "Castigo anulado con ${item.title}."
+                    }
                 } else {
-                    "No se pudo anular el castigo con escudo."
+                    if (isSeriesShield) {
+                        "No se pudo anular el castigo con escudo."
+                    } else {
+                        "No se pudo anular el castigo con ${item.title}."
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 errorMessage = e.message?.takeIf { it.isNotBlank() }
                     ?: "No se pudo anular el castigo con escudo."
+            } finally {
+                pendingPunishmentId = null
+            }
+        }
+    }
+
+    fun sacrificeCompleteMission(progress: MissionProgress) {
+        if (pendingMissionId != null) return
+        val item = firstSacrificeItem ?: return
+        pendingMissionId = progress.mission.id
+        scope.launch {
+            try {
+                val done = repository.sacrificeCompleteMission(
+                    item.key,
+                    progress.mission.id,
+                )
+                errorMessage = null
+                infoMessage = if (done) {
+                    "Misión completada con sacrificio de 1 vida."
+                } else {
+                    "No se pudo completar la misión con sacrificio."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo completar la misión con sacrificio."
+            } finally {
+                pendingMissionId = null
+            }
+        }
+    }
+
+    fun sacrificeAnnulPunishment(punishment: PendingPunishment) {
+        if (pendingPunishmentId != null) return
+        val item = firstSacrificeItem ?: return
+        pendingPunishmentId = punishment.id
+        scope.launch {
+            try {
+                val done = repository.sacrificeAnnulPunishment(item.key, punishment.id)
+                errorMessage = null
+                infoMessage = if (done) {
+                    "Castigo anulado con sacrificio de 1 vida."
+                } else {
+                    "No se pudo anular el castigo con sacrificio."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo anular el castigo con sacrificio."
             } finally {
                 pendingPunishmentId = null
             }
@@ -710,10 +792,20 @@ fun HomeScreen(
                         ) { punishment ->
                             PunishmentCard(
                                 punishment = punishment,
-                                showShieldButton = shieldQty > 0,
+                                annulButtonLabel = firstAnnulItem?.let { item ->
+                                    if (item.key == ShopCatalog.SHIELD) {
+                                        "Anular con escudo"
+                                    } else {
+                                        "Anular con ${item.title}"
+                                    }
+                                },
+                                sacrificeItemTitle = firstSacrificeItem?.title,
                                 busy = pendingPunishmentId != null,
                                 onComplete = { completePunishment(punishment.id) },
                                 onAnnulWithShield = { annulPunishmentWithShield(punishment.id) },
+                                onAnnulWithSacrifice = {
+                                    sacrificePunishmentTarget = punishment
+                                },
                             )
                         }
                     }
@@ -783,6 +875,14 @@ fun HomeScreen(
                                     onRefreshHealth = { refreshHealthOnTap() },
                                     onRequestHealthPermission = {
                                         requestHealthPermissionOnTap(progress.mission.healthKind)
+                                    },
+                                    sacrificeItemTitle = if (progress.completed) {
+                                        null
+                                    } else {
+                                        firstSacrificeItem?.title
+                                    },
+                                    onSacrifice = {
+                                        sacrificeMissionTarget = progress
                                     },
                                 )
                             }
@@ -870,6 +970,88 @@ fun HomeScreen(
             },
         )
     }
+
+    // Confirmación del sacrificio: el coste (−1 vida y 1 unidad del objeto)
+    // se ve ANTES de ejecutar, tanto al completar una misión como al anular
+    // un castigo. Al confirmar se llama al repositorio con el primer objeto
+    // SACRIFICE_LIFE disponible (serie→propio).
+    val missionSacrificeTarget = sacrificeMissionTarget
+    val punishmentSacrificeTarget = sacrificePunishmentTarget
+    if (missionSacrificeTarget != null || punishmentSacrificeTarget != null) {
+        val sacrificeTitle = firstSacrificeItem?.title ?: "el sacrificio"
+        AlertDialog(
+            onDismissRequest = {
+                sacrificeMissionTarget = null
+                sacrificePunishmentTarget = null
+            },
+            containerColor = pixelCardElevatedColor(),
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Text(
+                    text = if (missionSacrificeTarget != null) {
+                        "Completar con sacrificio"
+                    } else {
+                        "Anular con sacrificio"
+                    },
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pixelPrimaryText(),
+                )
+            },
+            text = {
+                Text(
+                    text = if (missionSacrificeTarget != null) {
+                        "Se completará «${missionSacrificeTarget.mission.name}» " +
+                            "al instante y cobrarás su recompensa normal. " +
+                            "Coste: −1 vida y 1 unidad de «$sacrificeTitle»."
+                    } else if (punishmentSacrificeTarget != null) {
+                        "Se anulará el castigo «${punishmentSacrificeTarget.punishmentName}» " +
+                            "sin pagar nada. " +
+                            "Coste: −1 vida y 1 unidad de «$sacrificeTitle»."
+                    } else {
+                        ""
+                    },
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    color = pixelSecondaryText(),
+                )
+            },
+            confirmButton = {
+                PixelActionButton(
+                    text = "Sí, sacrificar 1 vida",
+                    onClick = {
+                        val missionTarget = missionSacrificeTarget
+                        val punishmentTarget = punishmentSacrificeTarget
+                        sacrificeMissionTarget = null
+                        sacrificePunishmentTarget = null
+                        if (missionTarget != null) {
+                            sacrificeCompleteMission(missionTarget)
+                        } else if (punishmentTarget != null) {
+                            sacrificeAnnulPunishment(punishmentTarget)
+                        }
+                    },
+                    modifier = Modifier.height(PixelSpacing.ButtonHeight),
+                    enabled = firstSacrificeItem != null &&
+                        pendingMissionId == null && pendingPunishmentId == null,
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        sacrificeMissionTarget = null
+                        sacrificePunishmentTarget = null
+                    },
+                ) {
+                    Text(
+                        text = "Cancelar",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pixelSecondaryText(),
+                    )
+                }
+            },
+        )
+    }
 }
 
 private fun sectionLabel(frequency: MissionFrequency): String = when (frequency) {
@@ -895,10 +1077,12 @@ internal fun punishmentDeadlineLabel(punishment: PendingPunishment): String {
 @Composable
 private fun PunishmentCard(
     punishment: PendingPunishment,
-    showShieldButton: Boolean,
+    annulButtonLabel: String?,
+    sacrificeItemTitle: String?,
     busy: Boolean,
     onComplete: () -> Unit,
     onAnnulWithShield: () -> Unit,
+    onAnnulWithSacrifice: () -> Unit = {},
 ) {
     Surface(
         color = pixelCardColor(),
@@ -976,9 +1160,9 @@ private fun PunishmentCard(
                         .height(PixelSpacing.ButtonHeight),
                     enabled = !busy,
                 )
-                if (showShieldButton) {
+                if (annulButtonLabel != null) {
                     PixelTonalButton(
-                        text = "Anular con escudo",
+                        text = annulButtonLabel,
                         onClick = onAnnulWithShield,
                         modifier = Modifier
                             .weight(1.3f)
@@ -987,6 +1171,17 @@ private fun PunishmentCard(
                         maxLines = 2,
                     )
                 }
+            }
+            if (sacrificeItemTitle != null) {
+                PixelTonalButton(
+                    text = "Anular con sacrificio",
+                    onClick = onAnnulWithSacrifice,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PixelSpacing.ButtonHeight),
+                    enabled = !busy,
+                    maxLines = 2,
+                )
             }
         }
     }
@@ -1154,6 +1349,8 @@ private fun MissionCard(
     onCancelTimer: (TimerSession) -> Unit = {},
     onRefreshHealth: () -> Unit = {},
     onRequestHealthPermission: () -> Unit = {},
+    sacrificeItemTitle: String? = null,
+    onSacrifice: () -> Unit = {},
 ) {
     val mission = progress.mission
     val completed = progress.completed
@@ -1424,6 +1621,20 @@ private fun MissionCard(
                         color = pixelSecondaryText(),
                     )
                 }
+            }
+            // Sacrificio (BD v10): solo con un objeto SACRIFICE_LIFE en el
+            // inventario y en misiones pendientes; abre la confirmación con
+            // el coste visible (−1 vida) en la pantalla de Inicio.
+            if (!completed && sacrificeItemTitle != null) {
+                PixelTonalButton(
+                    text = "Completar con sacrificio",
+                    onClick = onSacrifice,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PixelSpacing.ButtonHeight),
+                    enabled = !busy,
+                    maxLines = 2,
+                )
             }
         }
     }

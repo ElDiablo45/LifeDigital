@@ -339,6 +339,93 @@ fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
 }
 
 /**
+ * Galería cerrada de iconos para objetos propios de tienda (BD v10): son las
+ * mismas claves que valida el repositorio en
+ * `ShopCatalog.customIconKeys`, en el orden del spec (misión, serie y los
+ * Lucide previstos), con su etiqueta visible en español para la rejilla del
+ * editor en Configuración.
+ */
+val CustomShopIconCatalog: List<MissionIconDef> = listOf(
+    MissionIconDef("leaf", "Hoja"),
+    MissionIconDef("water", "Agua"),
+    MissionIconDef("book", "Libro"),
+    MissionIconDef("walk", "Paseo"),
+    MissionIconDef("heart", "Corazón"),
+    MissionIconDef("star", "Estrella"),
+    MissionIconDef("sun", "Sol"),
+    MissionIconDef("moon", "Luna"),
+    MissionIconDef("dice", "Dado"),
+    MissionIconDef("hourglass", "Reloj"),
+    MissionIconDef("coffee", "Café"),
+    MissionIconDef("light_boots", "Botas"),
+    MissionIconDef("mystery_seed", "Semilla"),
+    MissionIconDef("shield", "Escudo"),
+    MissionIconDef("streak_umbrella", "Paraguas"),
+    MissionIconDef("life_flask", "Frasco"),
+    MissionIconDef("camping_day", "Acampada"),
+    MissionIconDef("flower_pot", "Maceta"),
+    MissionIconDef("gem", "Gema"),
+    MissionIconDef("sparkles", "Destellos"),
+    MissionIconDef("sword", "Espada"),
+    MissionIconDef("key", "Llave"),
+    MissionIconDef("gift", "Regalo"),
+)
+
+/** Etiqueta en español de un icono de la galería de objetos propios. */
+fun customShopIconLabel(iconKey: String): String =
+    CustomShopIconCatalog.firstOrNull { it.key == iconKey }?.label ?: "Estrella"
+
+/** Drawable Lucide de cada clave de la galería (null si va por el Canvas). */
+private fun customShopLibraryIcon(iconKey: String): Int? = when (iconKey) {
+    "leaf", "mystery_seed" -> R.drawable.ic_lucide_sprout
+    "water" -> R.drawable.ic_lucide_droplet
+    "book" -> R.drawable.ic_lucide_book_open
+    "walk" -> R.drawable.ic_lucide_footprints
+    "heart" -> R.drawable.ic_lucide_heart
+    "star" -> R.drawable.ic_lucide_star
+    "sun" -> R.drawable.ic_lucide_sun
+    "moon" -> R.drawable.ic_lucide_moon
+    "dice" -> R.drawable.ic_lucide_dices
+    "hourglass" -> R.drawable.ic_lucide_hourglass
+    "coffee" -> R.drawable.ic_lucide_coffee
+    "shield" -> R.drawable.ic_lucide_shield
+    "streak_umbrella" -> R.drawable.ic_lucide_umbrella
+    "life_flask" -> R.drawable.ic_lucide_flask_conical
+    "camping_day" -> R.drawable.ic_lucide_tent
+    "gem" -> R.drawable.ic_lucide_gem
+    "sparkles" -> R.drawable.ic_lucide_sparkles
+    "sword" -> R.drawable.ic_lucide_sword
+    "key" -> R.drawable.ic_lucide_key
+    "gift" -> R.drawable.ic_lucide_gift
+    else -> null
+}
+
+/**
+ * Icono de un objeto propio de tienda en cualquier contexto (rejilla del
+ * editor, filas de Configuración): las claves con equivalente Lucide se
+ * tiñen con [tint] (por defecto el neutro del tema); `light_boots` y
+ * `flower_pot` conservan su dibujo propio a color de [PixelShopIcon].
+ */
+@Composable
+fun PixelShopGalleryIcon(
+    iconKey: String,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+) {
+    val libraryIcon = customShopLibraryIcon(iconKey)
+    if (libraryIcon != null) {
+        Icon(
+            painter = painterResource(libraryIcon),
+            contentDescription = null,
+            tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier,
+        )
+        return
+    }
+    PixelShopIcon(iconKey = iconKey, modifier = modifier)
+}
+
+/**
  * Destino de la barra inferior. [label] es la etiqueta visible y el
  * `contentDescription` exacto. El enum conserva su nombre interno
  * `BLACK_MARKET`; el nombre visible es «Contrabando» (spec UI profesional).
