@@ -4,9 +4,9 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Borrador de edición hecho un lunes tras el setup (Fase 2; Fase 3 añade los
- * caprichos del mercado negro): se aplica el martes (`applyEpochDay` = martes
- * en día epoch). [kind] decide qué campos usar:
+ * Borrador de edición hecho el día de edición tras el setup (Fase 2; Fase 3
+ * añade los caprichos del mercado negro): se aplica al día siguiente
+ * (`applyEpochDay` = día siguiente en día epoch). [kind] decide qué campos usar:
  * CREATE_MISSION/UPDATE_MISSION llevan misión completa; DELETE_MISSION solo
  * `missionId`; ADD_PUNISHMENT solo `name`; DELETE_PUNISHMENT solo
  * `punishmentId`; SAVE_RESURRECTION lleva `name`/`iconKey`/`targetQty`;
@@ -49,8 +49,8 @@ data class PendingConfigChangeEntity(
     val healthKind: String? = null,
     /**
      * BD v10: objeto propio afectado por CREATE/UPDATE/DELETE_CUSTOM_SHOP_ITEM
-     * (en CREATE es la clave `custom_<uuid>` pregenerada que se insertará el
-     * martes). Van al final y anulables, sin valor por defecto: la migración
+     * (en CREATE es la clave `custom_<uuid>` pregenerada que se insertará al
+     * día siguiente). Van al final y anulables, sin valor por defecto: la migración
      * 9→10 las añade con ALTER TABLE y los borradores antiguos quedan en null.
      */
     val shopItemKey: String? = null,

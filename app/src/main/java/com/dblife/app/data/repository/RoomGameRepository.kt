@@ -72,7 +72,6 @@ import com.dblife.app.domain.VerifyType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -88,7 +87,7 @@ import kotlin.random.Random
  * Idempotencia: cada mutación corre en UNA transacción Room y empieza
  * liquidando los periodos vencidos ([settleElapsedPeriods], en su propia
  * transacción para que sus efectos persistan aunque la mutación luego se
- * rechace, p. ej. por el gating de lunes). Las barreras en disco son los
+ * rechace, p. ej. por el gating del día de edición). Las barreras en disco son los
  * UNIQUE de Room: (missionId, periodKey) en progreso y en liquidaciones, e
  * idempotencyKey en compras. En el mercado negro (Fase 3) se suman
  * UNIQUE(dateKey) en ofertas y UNIQUE(offerId) en vales, más la clave
@@ -243,6 +242,11 @@ class RoomGameRepository(
         .observeSettings()
         .map { entity -> entity?.dismissedUpdateVersionCode ?: 0 }
 
+    // Sin fila en `settings` todavía, el día de edición es lunes (1).
+    override val editWeekday: Flow<Int> = appSettingsDao
+        .observeSettings()
+        .map { entity -> entity?.editWeekday ?: 1 }
+
     override val reminders: Flow<List<Reminder>> = combine(
         reminderDao.observeReminders(),
         missionDao.observeMissions(),
@@ -274,7 +278,7 @@ class RoomGameRepository(
         val todayEpochDay = today.toEpochDay()
         val nowMs = clock.now().toEpochMilli()
 
-        // (a) Borradores del lunes cuyo martes ya llegó.
+        // (a) Borradores cuyo día de aplicación (día siguiente al de edición) ya llegó.
         for (change in pendingChangeDao.getDueChanges(todayEpochDay)) {
             applyChange(change, nowMs)
             pendingChangeDao.deleteChange(change.id)
@@ -1106,7 +1110,7 @@ class RoomGameRepository(
                         createdAtEpochMs = clock.now().toEpochMilli(),
                     ),
                 )
-                // Programado: el id real se asigna al aplicar el martes.
+                // Programado: el id real se asigna al aplicar al día siguiente.
                 ChangeScheduling.SCHEDULED_TUESDAY -> {
                     pendingChangeDao.insertChange(
                         PendingConfigChangeEntity(
@@ -1227,7 +1231,7 @@ class RoomGameRepository(
                     key
                 }
                 // Programado: la clave ya queda fijada en el borrador; el
-                // objeto se inserta el martes con esa misma clave.
+                // objeto se inserta al día siguiente con esa misma clave.
                 ChangeScheduling.SCHEDULED_TUESDAY -> {
                     pendingChangeDao.insertChange(
                         customShopItemChange(
@@ -1948,6 +1952,32 @@ class RoomGameRepository(
         }
     }
 
+    /**
+     * Día de edición configurable (BD v11): meta-ajuste que se aplica al
+     * momento, sin restricción de día (no pasa por [schedulingFor]). Sigue
+     * la convención de liquidación fijada por [setCharacterImagePath] y
+     * [setDismissedUpdateVersionCode]: tras validar, liquida primero los
+     * periodos vencidos en su propia transacción y luego guarda el día
+     * (upsert singleton) en otra, leyendo la fila completa para no pisar
+     * la ruta del personaje ni el estado del chequeo de actualización.
+     * La validación va ANTES de liquidar (como en
+     * [setPlayerDisplayName]): un valor fuera de 1..7 lanza sin tocar la
+     * BD, ni siquiera la liquidación previa.
+     */
+    override suspend fun setEditWeekday(weekday: Int) {
+        require(weekday in 1..7) {
+            "El día de edición debe estar entre 1 (lunes) y 7 (domingo) " +
+                "(recibido: $weekday)."
+        }
+        settleElapsedPeriods()
+        database.withTransaction {
+            val current = appSettingsDao.getSettings() ?: AppSettingsEntity()
+            appSettingsDao.upsertSettings(
+                current.copy(editWeekday = weekday),
+            )
+        }
+    }
+
     override suspend fun calendarMonth(yearMonth: YearMonth): List<CalendarDay> {
         // Consulta sin liquidar: se valora lo persistido tal cual (los días
         // pasados sin liquidar cuentan como imperfectos). La liquidación
@@ -2197,7 +2227,7 @@ class RoomGameRepository(
                         createdAtEpochMs = clock.now().toEpochMilli(),
                     ),
                 )
-                // Programado: el id real se asigna al aplicar el martes.
+                // Programado: el id real se asigna al aplicar al día siguiente.
                 ChangeScheduling.SCHEDULED_TUESDAY -> {
                     pendingChangeDao.insertChange(
                         blackItemChange(
@@ -2446,20 +2476,41 @@ class RoomGameRepository(
 
     /**
      * Decide cuándo se aplica una edición. Sin setup: inmediato. Con setup:
-     * solo el lunes, programado para el martes (mañana, `hoy + 1`). Otro
-     * día tras el setup: error en español para que la UI lo muestre.
+     * solo el día de edición guardado en `settings.editWeekday` (leído aquí,
+     * dentro de la transacción del llamante; sin fila, lunes = 1), programado
+     * para el día siguiente (`hoy + 1` a las 00:00; ver enum histórico
+     * [ChangeScheduling.SCHEDULED_TUESDAY]). Otro día tras el setup: error
+     * en español que nombra el día elegido y el siguiente, para que la UI
+     * lo muestre.
      */
-    private fun schedulingFor(player: PlayerStateEntity): ChangeScheduling {
+    private suspend fun schedulingFor(player: PlayerStateEntity): ChangeScheduling {
         if (!player.setupCompleted) return ChangeScheduling.APPLIED_IMMEDIATELY
-        if (clock.today().dayOfWeek == DayOfWeek.MONDAY) return ChangeScheduling.SCHEDULED_TUESDAY
+        val editWeekday = appSettingsDao.getSettings()?.editWeekday ?: 1
+        if (clock.today().dayOfWeek.value == editWeekday) {
+            return ChangeScheduling.SCHEDULED_TUESDAY
+        }
+        val nombreDia = weekdayNameInSpanish(editWeekday)
+        val nombreSiguienteDia = weekdayNameInSpanish(editWeekday % 7 + 1)
         throw IllegalStateException(
-            "Solo el lunes puedes crear, editar o borrar misiones, retos, caprichos, objetos " +
-                "de la tienda y la misión de resurrección; lo que guardes el lunes se aplicará " +
-                "el martes a las 00:00.",
+            "Solo el $nombreDia puedes crear, editar o borrar misiones, retos, caprichos, objetos " +
+                "de la tienda y la misión de resurrección; lo que guardes el $nombreDia se aplicará " +
+                "el $nombreSiguienteDia a las 00:00.",
         )
     }
 
-    /** Día epoch de aplicación de un borrador hecho hoy (lunes → martes). */
+    /** Nombre en español de un día ISO (1 = lunes … 7 = domingo). */
+    private fun weekdayNameInSpanish(weekday: Int): String = when (weekday) {
+        1 -> "lunes"
+        2 -> "martes"
+        3 -> "miércoles"
+        4 -> "jueves"
+        5 -> "viernes"
+        6 -> "sábado"
+        7 -> "domingo"
+        else -> "lunes"
+    }
+
+    /** Día epoch de aplicación de un borrador hecho hoy (día de edición → día siguiente). */
     private fun applyEpochDay(): Long = clock.today().plusDays(1).toEpochDay()
 
     /** Periodo de misión equivalente al límite de un capricho (semana ISO / mes). */

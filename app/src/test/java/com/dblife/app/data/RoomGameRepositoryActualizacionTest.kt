@@ -14,6 +14,7 @@ import com.dblife.app.data.db.MIGRATION_6_7
 import com.dblife.app.data.db.MIGRATION_7_8
 import com.dblife.app.data.db.MIGRATION_8_9
 import com.dblife.app.data.db.MIGRATION_9_10
+import com.dblife.app.data.db.MIGRATION_10_11
 import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.MissionFrequency
 import kotlinx.coroutines.flow.first
@@ -216,7 +217,7 @@ class RoomGameRepositoryActualizacionTest {
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
             .addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
             )
             .allowMainThreadQueries()
             .build()
@@ -239,7 +240,8 @@ class RoomGameRepositoryActualizacionTest {
         }
 
         // Comprobación en crudo: `settings` gana las dos columnas INTEGER
-        // NOT NULL DEFAULT 0 al final y la fila conserva la ruta con ceros.
+        // NOT NULL DEFAULT 0 del chequeo (y `editWeekday` en la v11) al
+        // final y la fila conserva la ruta con ceros.
         try {
             val cruda = android.database.sqlite.SQLiteDatabase.openDatabase(
                 fichero.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
@@ -263,6 +265,7 @@ class RoomGameRepositoryActualizacionTest {
                     listOf(
                         "id", "characterImagePath",
                         "lastUpdateCheckEpochMs", "dismissedUpdateVersionCode",
+                        "editWeekday",
                     ),
                     nombres,
                 )
@@ -332,7 +335,7 @@ class RoomGameRepositoryActualizacionTest {
         val migrada = Room.databaseBuilder(context, AppDatabase::class.java, nombreBd)
             .addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
             )
             .allowMainThreadQueries()
             .build()

@@ -43,11 +43,12 @@ import com.dblife.app.data.entity.ShopItemDefEntity
 import com.dblife.app.data.entity.TimerSessionEntity
 
 /**
- * Base de datos Room (v10: objetos propios de tienda en `shop_item_defs`,
- * efectos `coinsBoostUntilEpochMs`/`protectedEpochDay` en `effect_state` y
- * borradores de objetos propios en `pending_config_changes`; la v9 añadió el
- * estado del chequeo de actualización en `settings`; la v8, el nombre del
- * jugador en `player_state.displayName`).
+ * Base de datos Room (v11: día de edición configurable `settings.editWeekday`;
+ * la v10 añadió objetos propios de tienda en `shop_item_defs`, efectos
+ * `coinsBoostUntilEpochMs`/`protectedEpochDay` en `effect_state` y borradores
+ * de objetos propios en `pending_config_changes`; la v9 añadió el estado del
+ * chequeo de actualización en `settings`; la v8, el nombre del jugador en
+ * `player_state.displayName`).
  */
 @Database(
     entities = [
@@ -71,7 +72,7 @@ import com.dblife.app.data.entity.TimerSessionEntity
         AppSettingsEntity::class,
         ShopItemDefEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -357,5 +358,22 @@ val MIGRATION_9_10: Migration = object : Migration(9, 10) {
         db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `limitCount` INTEGER")
         db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `rarity` TEXT")
         db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `effectType` TEXT")
+    }
+}
+
+/**
+ * Migración explícita 10 → 11 (sin fallback destructivo: los datos previos
+ * se conservan). Añade al final de `settings` (así queda en la entidad) el
+ * día de edición configurable `editWeekday`, INTEGER NOT NULL con defecto
+ * `1` (lunes, ISO 1..7): las partidas anteriores quedan en lunes, como
+ * hasta ahora, y con la ruta del personaje y el estado del chequeo de
+ * actualización intactos. Room valida el esquema tras migrar. La cadena
+ * completa queda 1 → 2 → … → 10 → 11.
+ */
+val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `settings` ADD COLUMN `editWeekday` INTEGER NOT NULL DEFAULT 1",
+        )
     }
 }

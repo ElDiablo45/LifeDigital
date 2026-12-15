@@ -46,7 +46,8 @@ data class Player(
     val streakDays: Int,
     /**
      * True cuando la configuración inicial terminó: a partir de ahí crear,
-     * editar o borrar solo se puede el lunes (aplica el martes).
+     * editar o borrar solo se puede el día de edición guardado (por defecto
+     * lunes; lo guardado aplica al día siguiente a las 00:00).
      */
     val setupCompleted: Boolean = false,
     /**
@@ -378,11 +379,15 @@ enum class ChangeScheduling {
     /** Sin configuración inicial terminada: se aplica al instante. */
     APPLIED_IMMEDIATELY,
 
-    /** Tras el setup, hecho en lunes: se guarda en borrador y aplica el martes. */
+    /**
+     * Tras el setup, hecho el día de edición: se guarda en borrador y aplica
+     * al día siguiente. Nombre histórico (el día siguiente ya no es siempre
+     * martes: depende del día de edición guardado).
+     */
     SCHEDULED_TUESDAY,
 }
 
-/** Resultado de crear una misión (puede quedar programada para el martes). */
+/** Resultado de crear una misión (puede quedar programada para el día siguiente). */
 data class MissionCreateResult(
     val missionId: Long?,
     val scheduledTuesday: Boolean,

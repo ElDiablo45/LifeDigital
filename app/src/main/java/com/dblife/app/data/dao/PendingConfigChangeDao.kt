@@ -9,7 +9,7 @@ import com.dblife.app.data.entity.PendingConfigChangeEntity
 @Dao
 interface PendingConfigChangeDao {
 
-    /** Inserta un borrador de lunes y devuelve el id generado. */
+    /** Inserta un borrador programado (día de edición) y devuelve el id generado. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertChange(change: PendingConfigChangeEntity): Long
 
