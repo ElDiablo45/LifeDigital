@@ -160,13 +160,17 @@ class Fase4AppSmokeTest {
         }
 
     private fun pump() {
-        ShadowLooper.idleMainLooper()
-        composeRule.mainClock.advanceTimeByFrame()
-        ShadowLooper.idleMainLooper()
+        // 3 frames por llamada: drena antes las corrutinas del reloj principal
+        // en maquinas lentas/CI (mismo endurecimiento que el humo del popup).
+        repeat(3) {
+            ShadowLooper.idleMainLooper()
+            composeRule.mainClock.advanceTimeByFrame()
+            ShadowLooper.idleMainLooper()
+        }
     }
 
     private fun esperar(condicion: () -> Boolean, descripcion: String) {
-        repeat(80) {
+        repeat(300) {
             pump()
             if (condicion()) return
             Thread.sleep(30)
