@@ -436,12 +436,29 @@ class ObjetosPropiosSmokeTest {
             { existeTexto("Compra realizada: PRUEBA propio.") },
             "que se confirme la compra del objeto propio",
         )
+        // El inventario vive en su pestaña: se navega por contenido
+        // «Inventario» y la loseta muestra el objeto con su insignia ×1.
+        assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
         esperar(
-            { existeTexto("PRUEBA propio: 1") },
+            { existeTexto("PRUEBA propio") },
             "que el objeto propio aparezca en el inventario",
         )
-        desplazar(9000f)
+        esperar(
+            { existeTexto("×1") },
+            "que la loseta del objeto propio muestre la cantidad ×1",
+        )
         captura("objetos-4-inventario")
+
+        // Al tocar la loseta se abre el detalle, que muestra «Tienes 1».
+        assertTrue(
+            "click en la loseta del objeto propio",
+            clickPorDescripcion("PRUEBA propio, Común, ×1"),
+        )
+        esperar(
+            { existeTexto("Tienes 1") },
+            "que el detalle del objeto propio muestre «Tienes 1»",
+        )
+        captura("objetos-4b-detalle-inventario")
 
         // Activar: consume esta copia y arma el doble de monedas de hoy.
         assertTrue(
@@ -452,6 +469,8 @@ class ObjetosPropiosSmokeTest {
             { existeTexto("Objeto usado: PRUEBA propio.") },
             "que se confirme el uso del objeto propio",
         )
+        // La tira de efectos sigue viviendo en el Mercado.
+        assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar(
             { existeTexto("Doble monedas hoy") },
             "que la tira de efectos muestre el doble de monedas activo",

@@ -290,8 +290,8 @@ class Fase2AppSmokeTest {
         )
 
         // Mercado real (tienda por rarezas): Escudo y Frasco como filas de
-        // la lista con sus precios y chips de rareza, e inventario vacío
-        // porque sus filas solo aparecen con stock > 0.
+        // la lista con sus precios y chips de rareza. El inventario (vacío,
+        // sin losetas con stock > 0) se comprueba en su pestaña, abajo.
         assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Escudo") }, "que el Mercado muestre la fila «Escudo»")
         assertTrue("debe verse la cinta «Tienda del pueblo»", existeTexto("Tienda del pueblo"))
@@ -299,7 +299,6 @@ class Fase2AppSmokeTest {
         assertTrue("precio del escudo visible", existeTexto("40 monedas"))
         assertTrue("precio del frasco visible", existeTexto("60 monedas"))
         assertTrue("chip de rareza del frasco visible", existeTexto("Épica"))
-        assertTrue("debe verse la sección «Inventario»", existeTexto("Inventario"))
         assertTrue(
             "sin stock no hay fila de escudos",
             allNodes().none { textosDe(it).contains("Escudo: 0") },
@@ -308,11 +307,21 @@ class Fase2AppSmokeTest {
             "sin stock no hay fila de frascos",
             allNodes().none { textosDe(it).contains("Frasco de vida: 0") },
         )
+        // El inventario ya no vive en el Mercado: su texto de vacío no está aquí.
+        assertTrue(
+            "el Mercado ya no muestra el inventario vacío",
+            allNodes().none { textosDe(it).contains("Todavía no tienes objetos en el inventario.") },
+        )
+        captura("fase2-5-mercado")
+
+        // En su pestaña, el inventario vacío se explica con el mismo texto.
+        assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
+        assertTrue("debe verse la pantalla «Inventario»", existeTexto("Inventario"))
         assertTrue(
             "el inventario vacío lo explica",
             existeTexto("Todavía no tienes objetos en el inventario."),
         )
-        captura("fase2-5-mercado")
+        captura("fase2-6-inventario-vacio")
 
         val fallo = allNodes().flatMap { textosDe(it) }.distinct()
         if (fallo.isEmpty()) fail("La app no muestra ningún texto")

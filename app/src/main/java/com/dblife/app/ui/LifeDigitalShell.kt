@@ -55,6 +55,7 @@ import com.dblife.app.ui.screens.BlackMarketScreen
 import com.dblife.app.ui.screens.CalendarScreen
 import com.dblife.app.ui.screens.ConfigScreen
 import com.dblife.app.ui.screens.HomeScreen
+import com.dblife.app.ui.screens.InventoryScreen
 import com.dblife.app.ui.screens.MarketScreen
 import com.dblife.app.ui.screens.OnboardingScreen
 import com.dblife.app.ui.screens.ProfileScreen
@@ -86,7 +87,7 @@ internal val LocalOnboardingBypass = staticCompositionLocalOf { false }
 
 /**
  * Shell principal: barra inferior pegada con icono Lucide + etiqueta visible
- * y 4 destinos en español (Inicio, Mercado, Contrabando, Perfil). La
+ * y 5 destinos en español (Inicio, Mercado, Contrabando, Inventario, Perfil). La
  * etiqueta visible es también el `contentDescription` exacto de cada destino
  * y el estado seleccionado vive en la semántica (rol Tab + `selected`,
  * activo en blanco con punto azul bajo la etiqueta).
@@ -256,6 +257,7 @@ fun LifeDigitalShell(
                     )
                     BottomDestination.MARKET -> MarketScreen(repository = repository)
                     BottomDestination.BLACK_MARKET -> BlackMarketScreen(repository = repository)
+                    BottomDestination.INVENTORY -> InventoryScreen(repository = repository)
                     BottomDestination.PROFILE -> ProfileScreen(
                         repository = repository,
                         onOpenStats = { showStatistics = true },
@@ -315,9 +317,9 @@ private fun installedVersionCodeOf(context: Context): Int = try {
 /**
  * Barra inferior pegada profesional (spec UI profesional §3): franja a todo
  * ancho sobre el inset de navegación, fondo [PixelColors.BarBackground]
- * (#0E0E10) con borde superior fino `Border` de 1 dp. Cuatro destinos con
+ * (#0E0E10) con borde superior fino `Border` de 1 dp. Cinco destinos con
  * icono Lucide de línea + etiqueta visible de 11 sp («Inicio», «Mercado»,
- * «Contrabando», «Perfil»): el activo va en blanco con un punto azul bajo la
+ * «Contrabando», «Inventario», «Perfil»): el activo va en blanco con un punto azul bajo la
  * etiqueta y el resto en gris secundario. Cada item pesa igual (`weight(1f)`)
  * y el target clicable ocupa toda la altura (64 dp ≥ 48 dp); la semántica es
  * M3 por destino (rol Tab + `selected` + `contentDescription` exacto, que

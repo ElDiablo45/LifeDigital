@@ -429,11 +429,14 @@ fun PixelShopGalleryIcon(
  * Destino de la barra inferior. [label] es la etiqueta visible y el
  * `contentDescription` exacto. El enum conserva su nombre interno
  * `BLACK_MARKET`; el nombre visible es «Contrabando» (spec UI profesional).
+ * «Inventario» va entre Contrabando y Perfil, con el icono Lucide
+ * `ic_lucide_backpack`.
  */
 enum class BottomDestination(val label: String) {
     HOME("Inicio"),
     MARKET("Mercado"),
     BLACK_MARKET("Contrabando"),
+    INVENTORY("Inventario"),
     PROFILE("Perfil"),
 }
 
@@ -496,10 +499,10 @@ fun PixelCrossIcon(
 /**
  * Icono de la barra inferior: Lucide de línea fina como vector drawables
  * locales (`ic_lucide_home`, `ic_lucide_store`, `ic_lucide_moon`,
- * `ic_lucide_user`), en blanco si el destino está activo y en gris
+ * `ic_lucide_backpack`, `ic_lucide_user`), en blanco si el destino está activo y en gris
  * secundario si no. Decorativo: la etiqueta visible y el nombre accesible
- * de cada destino («Inicio», «Mercado», «Contrabando», «Perfil») viven en
- * la semántica del item de la barra, no aquí.
+ * de cada destino («Inicio», «Mercado», «Contrabando», «Inventario»,
+ * «Perfil») viven en la semántica del item de la barra, no aquí.
  */
 @Composable
 fun PixelBottomIcon(
@@ -511,6 +514,7 @@ fun PixelBottomIcon(
         BottomDestination.HOME -> R.drawable.ic_lucide_home
         BottomDestination.MARKET -> R.drawable.ic_lucide_store
         BottomDestination.BLACK_MARKET -> R.drawable.ic_lucide_moon
+        BottomDestination.INVENTORY -> R.drawable.ic_lucide_backpack
         BottomDestination.PROFILE -> R.drawable.ic_lucide_user
     }
     Icon(

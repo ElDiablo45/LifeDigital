@@ -396,18 +396,42 @@ class FaseMercadoSmokeTest {
             { !existeTexto("Doble de experiencia hasta el fin del día de activación.") },
             "que el detalle del café se cierre tras la compra",
         )
+        // El inventario vive en su pestaña: se navega por contenido
+        // «Inventario» y la loseta muestra el objeto con su insignia ×1.
+        assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
         esperar(
-            { existeTexto("Café del granjero: 1") },
+            { existeTexto("Café del granjero") },
             "que el café aparezca en el inventario",
         )
+        esperar(
+            { existeTexto("×1") },
+            "que la loseta del café muestre la cantidad ×1",
+        )
+        captura("inventario-1-rejilla")
 
-        desplazar(7000f)
-        captura("mercado-1-comprado")
+        // Al tocar la loseta se abre el detalle, que muestra «Tienes 1».
+        assertTrue(
+            "click en la loseta del café",
+            clickPorDescripcion("Café del granjero, Común, ×1"),
+        )
+        esperar(
+            { existeTexto("Tienes 1") },
+            "que el detalle del café muestre «Tienes 1»",
+        )
+        captura("inventario-2-detalle-cafe")
 
         assertTrue(
             "click en «Activar hoy» del café",
             clickPrimerHabilitadoPorTexto("Activar hoy"),
         )
+        // Al agotar el stock el detalle se cierra (vuelve la rejilla).
+        esperar(
+            { !existeTexto("Tienes 1") },
+            "que el detalle se cierre al agotar el stock",
+        )
+
+        // La tira de efectos sigue viviendo en el Mercado.
+        assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar(
             { existeTexto("Café activo: XP doble hoy") },
             "que la tira de efectos muestre el café activo",
