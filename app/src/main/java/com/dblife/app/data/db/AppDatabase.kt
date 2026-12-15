@@ -20,6 +20,7 @@ import com.dblife.app.data.dao.PunishmentDao
 import com.dblife.app.data.dao.PurchaseLogDao
 import com.dblife.app.data.dao.ReminderDao
 import com.dblife.app.data.dao.ResurrectionDao
+import com.dblife.app.data.dao.ShopItemDefDao
 import com.dblife.app.data.dao.TimerSessionDao
 import com.dblife.app.data.entity.AppSettingsEntity
 import com.dblife.app.data.entity.BlackCouponEntity
@@ -38,12 +39,15 @@ import com.dblife.app.data.entity.PunishmentDefEntity
 import com.dblife.app.data.entity.PurchaseLogEntity
 import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
+import com.dblife.app.data.entity.ShopItemDefEntity
 import com.dblife.app.data.entity.TimerSessionEntity
 
 /**
- * Base de datos Room (v9: estado del chequeo de actualización en
- * `settings.lastUpdateCheckEpochMs` y `settings.dismissedUpdateVersionCode`;
- * la v8 añadió el nombre del jugador en `player_state.displayName`).
+ * Base de datos Room (v10: objetos propios de tienda en `shop_item_defs`,
+ * efectos `coinsBoostUntilEpochMs`/`protectedEpochDay` en `effect_state` y
+ * borradores de objetos propios en `pending_config_changes`; la v9 añadió el
+ * estado del chequeo de actualización en `settings`; la v8, el nombre del
+ * jugador en `player_state.displayName`).
  */
 @Database(
     entities = [
@@ -65,8 +69,9 @@ import com.dblife.app.data.entity.TimerSessionEntity
         ReminderEntity::class,
         CosmeticStateEntity::class,
         AppSettingsEntity::class,
+        ShopItemDefEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -87,6 +92,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun cosmeticStateDao(): CosmeticStateDao
     abstract fun appSettingsDao(): AppSettingsDao
+    abstract fun shopItemDefDao(): ShopItemDefDao
 }
 
 /**
@@ -320,5 +326,36 @@ val MIGRATION_8_9: Migration = object : Migration(8, 9) {
         db.execSQL(
             "ALTER TABLE `settings` ADD COLUMN `dismissedUpdateVersionCode` INTEGER NOT NULL DEFAULT 0",
         )
+    }
+}
+
+/**
+ * Migración explícita 9 → 10 (sin fallback destructivo: los datos previos se
+ * conservan). Crea vacía `shop_item_defs` (objetos propios de tienda, con
+ * soft delete) y añade al final de sus tablas (así quedan en las entidades):
+ * `effect_state.coinsBoostUntilEpochMs`/`protectedEpochDay` (anulables, sin
+ * defecto) y las columnas anulables de borrador del objeto propio en
+ * `pending_config_changes` (los borradores antiguos quedan con null en lo
+ * nuevo). El CREATE TABLE reproduce exactamente el esquema que Room espera
+ * para la v10. La cadena completa queda 1 → 2 → … → 10.
+ */
+val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `shop_item_defs` (`key` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `description` TEXT NOT NULL, " +
+                "`priceCoins` INTEGER NOT NULL, `limitType` TEXT NOT NULL, " +
+                "`limitCount` INTEGER NOT NULL, `rarity` TEXT NOT NULL, " +
+                "`iconKey` TEXT NOT NULL, `effectType` TEXT NOT NULL, " +
+                "`deleted` INTEGER NOT NULL, `createdAtEpochMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`key`))",
+        )
+        db.execSQL("ALTER TABLE `effect_state` ADD COLUMN `coinsBoostUntilEpochMs` INTEGER")
+        db.execSQL("ALTER TABLE `effect_state` ADD COLUMN `protectedEpochDay` INTEGER")
+        db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `shopItemKey` TEXT")
+        db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `description` TEXT")
+        db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `limitCount` INTEGER")
+        db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `rarity` TEXT")
+        db.execSQL("ALTER TABLE `pending_config_changes` ADD COLUMN `effectType` TEXT")
     }
 }

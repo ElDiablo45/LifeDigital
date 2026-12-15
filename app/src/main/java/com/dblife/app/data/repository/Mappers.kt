@@ -12,6 +12,7 @@ import com.dblife.app.data.entity.PlayerStateEntity
 import com.dblife.app.data.entity.PunishmentDefEntity
 import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
+import com.dblife.app.data.entity.ShopItemDefEntity
 import com.dblife.app.data.entity.TimerSessionEntity
 import com.dblife.app.domain.BlackCoupon
 import com.dblife.app.domain.BlackItemDef
@@ -30,6 +31,9 @@ import com.dblife.app.domain.PunishmentDef
 import com.dblife.app.domain.PunishmentStatus
 import com.dblife.app.domain.Reminder
 import com.dblife.app.domain.ResurrectionMission
+import com.dblife.app.domain.ShopItem
+import com.dblife.app.domain.ShopEffectType
+import com.dblife.app.domain.ShopRarity
 import com.dblife.app.domain.TimerSession
 import com.dblife.app.domain.TimerStatus
 import com.dblife.app.domain.VerifyType
@@ -87,6 +91,26 @@ internal fun EffectStateEntity.toDomain(): PlayerEffects = PlayerEffects(
     campingRestEpochDay = campingRestEpochDay,
     seedPlantedEpochDay = seedPlantedEpochDay,
     seedPerfectDays = seedPerfectDays,
+    coinsBoostUntilEpochMs = coinsBoostUntilEpochMs,
+    protectedEpochDay = protectedEpochDay,
+)
+
+/**
+ * Mapping entidad Room → dominio (objeto propio de tienda, BD v10). Para una
+ * clave mensual, `weeklyLimit` refleja `limitCount` por compatibilidad; la
+ * compra manda con [ShopItem.limitType]/[ShopItem.limitCount].
+ */
+internal fun ShopItemDefEntity.toDomain(): ShopItem = ShopItem(
+    key = key,
+    title = title,
+    description = description,
+    priceCoins = priceCoins,
+    weeklyLimit = limitCount,
+    iconKey = iconKey,
+    rarity = ShopRarity.valueOf(rarity),
+    effectType = ShopEffectType.valueOf(effectType),
+    limitType = BlackLimitType.valueOf(limitType),
+    limitCount = limitCount,
 )
 
 /** Mapping entidad Room → dominio. */

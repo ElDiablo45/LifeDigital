@@ -16,6 +16,10 @@ data class EffectStateEntity(
     val campingRestEpochDay: Long? = null,
     val seedPlantedEpochDay: Long? = null,
     val seedPerfectDays: Int = 0,
+    /** BD v10: fin del doble de monedas (null = sin boost). */
+    val coinsBoostUntilEpochMs: Long? = null,
+    /** BD v10: día epoch protegido (null = sin protección). */
+    val protectedEpochDay: Long? = null,
 ) {
     companion object {
         const val EFFECTS_ID: Int = 1

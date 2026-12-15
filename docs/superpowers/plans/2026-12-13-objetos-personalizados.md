@@ -38,7 +38,7 @@
 
 - [ ] **Step 1: Tests (rojo)** de dominio/datos: defaults del catálogo llevan rareza/efecto correctos por clave; CRUD propio (crear en inicial aplica ya; tras setupCompleted en martes aplica — patrón lunes→martes existente); validaciones; compra de propio con límite semanal y mensual; borrado con stock sigue usable y sin stock desaparece del inventario; consumo por efecto (propio tipo escudo anula consumiendo el propio quedando el de serie intacto si no hay de serie… orden serie→propio); efectos nuevos (doble monedas no toca XP y caduca al cambiar de día; protegido suprime castigo y conserva racha; día completado sin recompensa y sin doble cobro al liquidar; sacrificio completa cualquier tipo cobrando una vez y anula, con −1 vida y sin revivir a 0); regresión de los 9 de serie (MercadoTest actual en verde sin cambiar aserciones salvo las que el nuevo modelo de datos obligue a tocar, justificándolas).
 - [ ] **Step 2:** Implementa modelo/migración/repo siguiendo los patrones de `black_item_defs`, `CosmeticState` y el mecanismo de cambios pendientes existente.
-- [ ] **Step 3:** Suite completa verde (180 + nuevos). Informe (sin commit): DTO final y firmas exactas entregadas, decisiones de consumo por efecto y del sacrificio, archivos y desviaciones.
+- [x] **Step 3:** Suite completa verde (200 tests). Informe (sin commit). **Hecha (datos)**: BD v10 (`shop_item_defs` + efectos con soft delete), CRUD programado lunes→martes, compra semanal/mensual, consumo por efecto serie→propio y los 4 efectos nuevos con 20 tests nuevos; firmas entregadas en el informe de la Task 1 para la Task 2.
 
 ### Task 2: Editor de objetos y uso en Tienda/Inventario (interfaz-pixel)
 

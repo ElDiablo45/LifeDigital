@@ -113,10 +113,42 @@ data class InventoryItem(
     val quantity: Int,
 )
 
+/** Rareza de un objeto de tienda (etiquetas cerradas del spec §1/§3). */
+enum class ShopRarity {
+    BASICO,
+    COMUN,
+    RARA,
+    EPICA,
+    LEGENDARIA,
+}
+
 /**
- * Objeto comprable del mercado. [weeklyLimit] es el máximo de compras por
- * semana ISO; escudo y frasco conservan su precio de [GameConfig] y el resto
- * de precios/límites los fija esta tabla del rediseño del Mercado.
+ * Efecto reutilizable de un objeto de tienda (catálogo cerrado del spec §2):
+ * los 9 de serie se redefinen con su tipo equivalente y los objetos propios
+ * eligen uno de estos 13. Ningún efecto nuevo es programable por el usuario.
+ */
+enum class ShopEffectType {
+    REROLL_PUNISHMENT,
+    EXTEND_DEADLINE_24H,
+    DOUBLE_XP_TODAY,
+    HALVE_PUNISHMENT,
+    PLANT_SEED,
+    ANNUL_PUNISHMENT,
+    PROTECT_STREAK,
+    LIFE_OR_ANNUL,
+    REST_TOMORROW,
+    DOUBLE_COINS_TODAY,
+    PROTECTED_DAY,
+    COMPLETE_TODAY_NO_REWARD,
+    SACRIFICE_LIFE,
+}
+
+/**
+ * Objeto comprable del mercado. [weeklyLimit] se conserva por compatibilidad
+ * con la UI actual: en los de serie y en los propios semanales es el límite
+ * semanal ISO; en los propios mensuales refleja [limitCount], pero la compra
+ * manda con [limitType]/[limitCount] (mensual). Escudo y frasco conservan su
+ * precio de [GameConfig]; los propios fijan precio y límite en su borrador.
  */
 data class ShopItem(
     val key: String,
@@ -125,6 +157,26 @@ data class ShopItem(
     val priceCoins: Int,
     val weeklyLimit: Int,
     val iconKey: String,
+    val rarity: ShopRarity,
+    val effectType: ShopEffectType,
+    val limitType: BlackLimitType = BlackLimitType.WEEKLY,
+    val limitCount: Int = weeklyLimit,
+)
+
+/**
+ * Borrador de un objeto propio de tienda (BD v10): nombre, descripción,
+ * precio, límite semanal (1..5) o mensual (1..3), rareza, icono de la galería
+ * cerrada ([ShopCatalog.customIconKeys]) y efecto del catálogo cerrado.
+ */
+data class CustomShopItemDraft(
+    val title: String,
+    val description: String,
+    val priceCoins: Int,
+    val limitType: BlackLimitType,
+    val limitCount: Int,
+    val rarity: ShopRarity,
+    val iconKey: String,
+    val effectType: ShopEffectType,
 )
 
 /**
@@ -138,6 +190,10 @@ data class PlayerEffects(
     val campingRestEpochDay: Long? = null,
     val seedPlantedEpochDay: Long? = null,
     val seedPerfectDays: Int = 0,
+    /** BD v10: fin del doble de monedas (hasta el fin del día de activación). */
+    val coinsBoostUntilEpochMs: Long? = null,
+    /** BD v10: día epoch protegido hoy (sin castigo ni caída de racha al liquidar). */
+    val protectedEpochDay: Long? = null,
 )
 
 /** Catálogo del mercado: los 9 objetos del rediseño, en este orden. */
@@ -163,6 +219,8 @@ object ShopCatalog {
             priceCoins = 15,
             weeklyLimit = 2,
             iconKey = DICE,
+            rarity = ShopRarity.BASICO,
+            effectType = ShopEffectType.REROLL_PUNISHMENT,
         ),
         ShopItem(
             key = HOURGLASS,
@@ -171,6 +229,8 @@ object ShopCatalog {
             priceCoins = 20,
             weeklyLimit = 2,
             iconKey = HOURGLASS,
+            rarity = ShopRarity.BASICO,
+            effectType = ShopEffectType.EXTEND_DEADLINE_24H,
         ),
         ShopItem(
             key = COFFEE,
@@ -179,6 +239,8 @@ object ShopCatalog {
             priceCoins = 25,
             weeklyLimit = 2,
             iconKey = COFFEE,
+            rarity = ShopRarity.COMUN,
+            effectType = ShopEffectType.DOUBLE_XP_TODAY,
         ),
         ShopItem(
             key = LIGHT_BOOTS,
@@ -187,6 +249,8 @@ object ShopCatalog {
             priceCoins = 25,
             weeklyLimit = 2,
             iconKey = LIGHT_BOOTS,
+            rarity = ShopRarity.COMUN,
+            effectType = ShopEffectType.HALVE_PUNISHMENT,
         ),
         ShopItem(
             key = MYSTERY_SEED,
@@ -195,6 +259,8 @@ object ShopCatalog {
             priceCoins = 35,
             weeklyLimit = 1,
             iconKey = MYSTERY_SEED,
+            rarity = ShopRarity.RARA,
+            effectType = ShopEffectType.PLANT_SEED,
         ),
         ShopItem(
             key = SHIELD,
@@ -203,6 +269,8 @@ object ShopCatalog {
             priceCoins = GameConfig.shieldPriceCoins,
             weeklyLimit = 2,
             iconKey = SHIELD,
+            rarity = ShopRarity.RARA,
+            effectType = ShopEffectType.ANNUL_PUNISHMENT,
         ),
         ShopItem(
             key = STREAK_UMBRELLA,
@@ -211,6 +279,8 @@ object ShopCatalog {
             priceCoins = 50,
             weeklyLimit = 1,
             iconKey = STREAK_UMBRELLA,
+            rarity = ShopRarity.EPICA,
+            effectType = ShopEffectType.PROTECT_STREAK,
         ),
         ShopItem(
             key = LIFE_FLASK,
@@ -219,6 +289,8 @@ object ShopCatalog {
             priceCoins = GameConfig.lifeFlaskPriceCoins,
             weeklyLimit = 2,
             iconKey = LIFE_FLASK,
+            rarity = ShopRarity.EPICA,
+            effectType = ShopEffectType.LIFE_OR_ANNUL,
         ),
         ShopItem(
             key = CAMPING_DAY,
@@ -227,10 +299,24 @@ object ShopCatalog {
             priceCoins = 80,
             weeklyLimit = 1,
             iconKey = CAMPING_DAY,
+            rarity = ShopRarity.LEGENDARIA,
+            effectType = ShopEffectType.REST_TOMORROW,
         ),
     )
 
     fun item(key: String): ShopItem? = items.firstOrNull { it.key == key }
+
+    /**
+     * Galería cerrada de iconos para objetos propios: los de misión, los de
+     * serie y los Lucide previstos para la galería de la UI. El repositorio
+     * rechaza cualquier otra clave (la UI solo ofrece estas).
+     */
+    val customIconKeys: Set<String> = setOf(
+        "leaf", "water", "book", "walk", "heart", "star", "sun", "moon",
+        DICE, HOURGLASS, COFFEE, LIGHT_BOOTS, MYSTERY_SEED, SHIELD,
+        STREAK_UMBRELLA, LIFE_FLASK, CAMPING_DAY, FLOWER_POT,
+        "gem", "sparkles", "sword", "key", "gift",
+    )
 }
 
 /** Límite de compra de un capricho del mercado negro: 1 por semana ISO o 1 por mes. */

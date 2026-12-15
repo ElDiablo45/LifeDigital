@@ -39,6 +39,28 @@ interface GameRepository {
      */
     val weeklyPurchaseCounts: Flow<Map<String, Int>>
 
+    /**
+     * Compras del mes actual por `itemKey`, contadas desde `purchase_logs`
+     * (para el límite MENSUAL de los objetos propios; BD v10).
+     */
+    val monthlyPurchaseCounts: Flow<Map<String, Int>>
+
+    /**
+     * Catálogo visible de la Tienda (BD v10): los 9 de serie en orden de
+     * catálogo seguidos de los objetos propios no borrados en orden de
+     * creación. Antes el catálogo era estático y síncrono en
+     * [ShopCatalog.items] (que se conserva para la serie); este Flow es la
+     * fuente mixta que consume la UI.
+     */
+    val shopItems: Flow<List<ShopItem>>
+
+    /**
+     * Como [shopItems] pero incluyendo los propios borrados (soft delete):
+     * el Inventario resuelve así título/icono/rareza/efecto de una copia
+     * borrada mientras le quede stock. Sin stock la definición queda dormida.
+     */
+    val shopItemsIncludingDeleted: Flow<List<ShopItem>>
+
     /** Misión de resurrección y su progreso actual. */
     val resurrection: Flow<ResurrectionMission>
 
@@ -105,14 +127,86 @@ interface GameRepository {
     suspend fun completePunishment(id: Long): Boolean
 
     /**
-     * Compra un objeto del catálogo ([ShopCatalog]). Bloqueada con 0 vidas,
-     * si no hay monedas suficientes o si ya se alcanzó el límite semanal ISO
-     * del objeto en esta semana: en esos casos no descuenta nada.
+     * Compra un objeto de serie ([ShopCatalog]) o propio por clave (propio
+     * borrado: false). Bloqueada con 0 vidas, si no hay monedas suficientes
+     * o si ya se alcanzó su límite del periodo actual (semanal ISO o mensual
+     * según su `limitType`, contado desde `purchase_logs`): en esos casos no
+     * descuenta nada.
      *
      * @return true solo si la compra se aplicó (monedas, inventario y
      *         registro idempotente en la misma transacción).
      */
     suspend fun buyItem(itemKey: String): Boolean
+
+    // ------------------------------------------------------------------
+    // Objetos propios de tienda (BD v10)
+    // ------------------------------------------------------------------
+
+    /**
+     * Crea un objeto propio (`custom_<uuid>`, devuelto siempre, también si
+     * queda programado: la clave ya existe como borrador y se aplica el
+     * martes con esa clave). Sin setup, inmediato; tras el setup, solo el
+     * lunes y aplica el martes 00:00, como misiones/castigos/caprichos.
+     * Liquidación previa: tras validar los campos (sin tocar la BD si son
+     * inválidos), liquida los periodos vencidos como el resto de mutaciones.
+     *
+     * @throws IllegalArgumentException nombre vacío, precio < 1, límite fuera
+     *         de 1..5 semanal / 1..3 mensual o icono fuera de
+     *         [ShopCatalog.customIconKeys]. Textos en español.
+     * @throws IllegalStateException tras el setup en un día que no sea lunes.
+     */
+    suspend fun createCustomShopItem(draft: CustomShopItemDraft): String
+
+    /**
+     * Edita un objeto propio existente (solo propios: los de serie y las
+     * claves inexistentes o ya borradas lanzan [IllegalArgumentException]).
+     * @return cuándo se aplica (inmediato sin setup; martes si se hizo el lunes).
+     */
+    suspend fun updateCustomShopItem(key: String, draft: CustomShopItemDraft): ChangeScheduling
+
+    /**
+     * Borra un objeto propio con soft delete: sale de la Tienda el martes
+     * (o ya, sin setup), pero las copias en Inventario siguen siendo usables
+     * hasta agotar el stock. Los de serie no se pueden borrar.
+     * @return cuándo se aplica el borrado.
+     */
+    suspend fun deleteCustomShopItem(key: String): ChangeScheduling
+
+    /**
+     * Activa un efecto instantáneo sin objetivo sobre el OBJETO ELEGIDO
+     * ([DOUBLE_XP_TODAY], [DOUBLE_COINS_TODAY], [PLANT_SEED],
+     * [PROTECT_STREAK], [REST_TOMORROW], [PROTECTED_DAY] y
+     * [COMPLETE_TODAY_NO_REWARD]): consume 1 unidad de esa clave solo si el
+     * efecto se aplica de verdad. Los efectos dirigidos (anular, dado,
+     * reloj, botas, frasco, sacrificio) devuelven false sin consumir. Los
+     * métodos dedicados de serie ([activateCoffee] y familia) delegan en la
+     * misma lógica pero consumen por efecto (serie primero, luego propios).
+     * [COMPLETE_TODAY_NO_REWARD] marca las diarias del periodo actual a
+     * objetivo con `rewarded = false` (sin monedas ni XP ahora ni después).
+     * @return false sin stock, con clave desconocida o si el efecto ya
+     *         estaba activo / no había nada que completar.
+     */
+    suspend fun activateItem(itemKey: String): Boolean
+
+    /**
+     * Sacrificio sobre una misión: exige que el objeto tenga efecto
+     * [SACRIFICE_LIFE], stock y vidas ≥ 1; consume 1 unidad y resta 1 vida
+     * en la misma transacción, y completa la misión de cualquier tipo
+     * (también temporizador/salud, saltándose su verificación a propósito)
+     * cobrando su recompensa normal una sola vez vía el núcleo común de
+     * completado. A 0 vidas no se puede usar (no revive ni consume).
+     * @return false sin stock/vidas, efecto incorrecto, misión inexistente
+     *         o ya completada en el periodo.
+     */
+    suspend fun sacrificeCompleteMission(itemKey: String, missionId: Long): Boolean
+
+    /**
+     * Sacrificio sobre un castigo (firma dedicada, sin parámetro extra en
+     * los gestos existentes): mismas exigencias que
+     * [sacrificeCompleteMission], pero anula el castigo pendiente sin pagar
+     * nada. Coste: 1 unidad del objeto elegido y 1 vida.
+     */
+    suspend fun sacrificeAnnulPunishment(itemKey: String, punishmentId: Long): Boolean
 
     /**
      * Usa el dado para cambiar un castigo pendiente por otro reto al azar
