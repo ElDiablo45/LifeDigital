@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -46,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -1428,6 +1432,12 @@ private fun OnboardingMessage(
  * Fila marcable de plantilla/sugerencia: loseta con el icono del catálogo,
  * nombre y subtítulo descriptivo, y marca de verificación cuando está
  * seleccionada (nunca solo color). Al tocarla se crea/borra al momento.
+ *
+ * Accesibilidad: la misma superficie es `selectable` con rol Checkbox y
+ * la fila fusiona su semántica (`mergeDescendants`), así TalkBack anuncia
+ * el nombre una sola vez junto al estado (marcada/sin marcar) y
+ * uiautomator ve el nodo checkable con su `selected`/`checked`. El
+ * `Surface` ya no lleva `onClick` propio para no duplicar el manejador.
  */
 @Composable
 private fun TemplateRow(
@@ -1445,9 +1455,17 @@ private fun TemplateRow(
             color = if (selected) PixelColors.Accent else pixelBorderColor(),
         ),
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick,
-        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+            }
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onClick = onClick,
+            ),
     ) {
         Row(
             modifier = Modifier.padding(PixelSpacing.StepMedium),

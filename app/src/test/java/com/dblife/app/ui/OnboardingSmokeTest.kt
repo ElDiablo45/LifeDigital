@@ -169,6 +169,24 @@ class OnboardingSmokeTest {
         return false
     }
 
+    /**
+     * Estado `selected` de la fila que contiene [texto]: primer ancestro
+     * (empezando en el propio nodo de texto) que declara la propiedad.
+     * Sin ningún ancestro con estado, la fila no está marcada.
+     */
+    private fun filaMarcada(texto: String): Boolean {
+        pump()
+        var actual: SemanticsNode? = allNodes().firstOrNull { textosDe(it).contains(texto) }
+            ?: return false
+        while (actual != null) {
+            if (actual.config.contains(SemanticsProperties.Selected)) {
+                return actual.config[SemanticsProperties.Selected]
+            }
+            actual = actual.parent
+        }
+        return false
+    }
+
     private fun clickPorTexto(texto: String): Boolean {
         pump()
         var actual: SemanticsNode? = allNodes().firstOrNull { textosDe(it).contains(texto) }
@@ -265,8 +283,16 @@ class OnboardingSmokeTest {
             "«Continuar» debe estar deshabilitado sin misiones",
             estaDeshabilitado("Continuar"),
         )
+        assertTrue(
+            "la plantilla Leer nace desmarcada en la semántica (selected=false)",
+            !filaMarcada("Leer 20 minutos"),
+        )
         assertTrue("click en la plantilla Leer", clickPorTexto("Leer 20 minutos"))
         esperar({ existeTexto("1 misión") }, "que la plantilla cree su misión (contador a 1)")
+        assertTrue(
+            "la plantilla Leer marcada reporta selected=true a accesibilidad",
+            filaMarcada("Leer 20 minutos"),
+        )
 
         // 5) Castigos: una sugerencia marcable.
         assertTrue("click en Continuar tras crear la misión", clickPorTexto("Continuar"))
