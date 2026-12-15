@@ -265,7 +265,7 @@ class ActualizacionPopupSmokeTest {
 
     @Test
     fun versionMayorMuestraPopupYMasTardeLoDescarta() {
-        abrirShellCon(manifiesto(versionCode = 999, versionName = "9.9.9"))
+        abrirShellCon(manifiesto(versionCode = 2_000_000, versionName = "9.9.9"))
 
         esperar({ existeTexto("Nueva versión disponible") }, "que aparezca el popup")
         assertTrue("el popup muestra la versión nueva", existeTexto("v9.9.9"))
@@ -281,7 +281,7 @@ class ActualizacionPopupSmokeTest {
         assertTrue("click en «Más tarde»", clickPorTexto("Más tarde"))
         esperar({ !existeTexto("Nueva versión disponible") }, "que «Más tarde» cierre el popup")
         esperarRepo(
-            { repo().dismissedUpdateVersionCode.first() == 999 },
+            { repo().dismissedUpdateVersionCode.first() == 2_000_000 },
             "que el descartado persista en BD",
         )
         esperarRepo(
@@ -300,7 +300,7 @@ class ActualizacionPopupSmokeTest {
         composeRule.activity.recreate()
         pump()
         pump()
-        abrirShellCon(manifiesto(versionCode = 999, versionName = "9.9.9"))
+        abrirShellCon(manifiesto(versionCode = 2_000_000, versionName = "9.9.9"))
         esperarRepo(
             { repo().lastUpdateCheckEpochMs.first() > 0L },
             "que el segundo arranque vuelva a comprobar",
