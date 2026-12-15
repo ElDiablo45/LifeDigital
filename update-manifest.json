@@ -1,6 +1,6 @@
 {
-  "latestVersionCode": 5,
-  "latestVersionName": "0.7.3",
-  "downloadUrl": "https://github.com/ElDiablo45/LifeDigital/releases/download/v0.7.3/dblife-v0.7.3.apk",
-  "releaseNotes": "dbLife pasa a estar firmado con su clave propia de release: es la ultima vez que hay que desinstalar la version anterior (las siguientes actualizan conservando tus datos). Incluye el toolchain actualizado y menores de accesibilidad."
+  "latestVersionCode": 1004,
+  "latestVersionName": "0.7.7",
+  "downloadUrl": "https://github.com/ElDiablo45/LifeDigital/releases/download/v0.7.7/dblife-v0.7.7.apk",
+  "releaseNotes": "**Full Changelog**: https://github.com/ElDiablo45/LifeDigital/compare/v0.7.6...v0.7.7"
 }
