@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,6 +70,8 @@ import com.dblife.app.domain.VerifyType
 import com.dblife.app.ui.components.PixelActionButton
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.components.PixelTonalButton
+import com.dblife.app.ui.components.nextWeekdayNameInSpanish
+import com.dblife.app.ui.components.weekdayNameInSpanish
 import com.dblife.app.ui.components.pixelBorderColor
 import com.dblife.app.ui.components.pixelCardColor
 import com.dblife.app.ui.components.pixelCardElevatedColor
@@ -133,6 +136,28 @@ fun OnboardingScreen(
     val blackItemDefs by repository.blackItemDefs.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
+
+    // Paso 6 (resumen): «Tu día de edición» se siembra desde el repo al
+    // entrar (en primer arranque el repo emite 1 = lunes) y el usuario lo
+    // puede cambiar antes de terminar; se guarda en `finishOnboarding`.
+    var editWeekdayChoice by rememberSaveable { mutableIntStateOf(1) }
+    var editWeekdayChoiceDirty by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!editWeekdayChoiceDirty) {
+            try {
+                val guardado = repository.editWeekday.first().coerceIn(1, 7)
+                // Recomprobar tras el await: si el usuario ya tocó un chip
+                // mientras se leía, no pisar su elección.
+                if (!editWeekdayChoiceDirty) editWeekdayChoice = guardado
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Sin lectura fiable se queda el defecto (lunes).
+            }
+        }
+    }
+    val editWeekdayChoiceName = weekdayNameInSpanish(editWeekdayChoice)
+    val nextEditWeekdayChoiceName = nextWeekdayNameInSpanish(editWeekdayChoice)
 
     var step by rememberSaveable { mutableIntStateOf(0) }
     var pending by remember { mutableStateOf(false) }
@@ -361,7 +386,7 @@ fun OnboardingScreen(
                             infoMessage = null
                         } else {
                             infoMessage =
-                                "Misión programada: se aplicará el martes."
+                                "Misión programada: se aplicará el $nextEditWeekdayChoiceName."
                         }
                     }
                 } else {
@@ -371,7 +396,7 @@ fun OnboardingScreen(
                         createdMissionIds = createdMissionIds - key
                         infoMessage = if (scheduling == ChangeScheduling.SCHEDULED_TUESDAY) {
                             "La misión seguirá en tu lista: " +
-                                "el borrado se aplicará el martes."
+                                "el borrado se aplicará el $nextEditWeekdayChoiceName."
                         } else {
                             null
                         }
@@ -412,7 +437,7 @@ fun OnboardingScreen(
                     } else {
                         val newId = repository.addPunishment(suggestion.name)
                         if (newId == -1L) {
-                            infoMessage = "Castigo programado: se aplicará el martes."
+                            infoMessage = "Castigo programado: se aplicará el $nextEditWeekdayChoiceName."
                         } else {
                             createdPunishmentIds = createdPunishmentIds + (key to newId)
                             selectedPunishmentKeys = selectedPunishmentKeys + key
@@ -426,7 +451,7 @@ fun OnboardingScreen(
                         createdPunishmentIds = createdPunishmentIds - key
                         infoMessage = if (scheduling == ChangeScheduling.SCHEDULED_TUESDAY) {
                             "El castigo seguirá en tu lista: " +
-                                "el borrado se aplicará el martes."
+                                "el borrado se aplicará el $nextEditWeekdayChoiceName."
                         } else {
                             null
                         }
@@ -456,7 +481,7 @@ fun OnboardingScreen(
             try {
                 val newId = repository.addPunishment(cleanName)
                 if (newId == -1L) {
-                    infoMessage = "Castigo programado: se aplicará el martes."
+                    infoMessage = "Castigo programado: se aplicará el $nextEditWeekdayChoiceName."
                 } else {
                     customPunishmentName = ""
                     infoMessage = "Castigo añadido."
@@ -496,7 +521,7 @@ fun OnboardingScreen(
                             limitType = BlackLimitType.WEEKLY,
                         )
                         if (newId == -1L) {
-                            infoMessage = "Capricho programado: se aplicará el martes."
+                            infoMessage = "Capricho programado: se aplicará el $nextEditWeekdayChoiceName."
                         } else {
                             createdTreatIds = createdTreatIds + (key to newId)
                             selectedTreatKeys = selectedTreatKeys + key
@@ -510,7 +535,7 @@ fun OnboardingScreen(
                         createdTreatIds = createdTreatIds - key
                         infoMessage = if (scheduling == ChangeScheduling.SCHEDULED_TUESDAY) {
                             "El capricho seguirá en tu lista: " +
-                                "el borrado se aplicará el martes."
+                                "el borrado se aplicará el $nextEditWeekdayChoiceName."
                         } else {
                             null
                         }
@@ -546,7 +571,7 @@ fun OnboardingScreen(
                     limitType = customTreatLimit,
                 )
                 if (newId == -1L) {
-                    infoMessage = "Capricho programado: se aplicará el martes."
+                    infoMessage = "Capricho programado: se aplicará el $nextEditWeekdayChoiceName."
                 } else {
                     customTreatName = ""
                     customTreatPriceText = ""
@@ -570,6 +595,9 @@ fun OnboardingScreen(
         errorMessage = null
         scope.launch {
             try {
+                // El día elegido se guarda ANTES de terminar el setup: si
+                // falla, se muestra el error y no se termina el asistente.
+                repository.setEditWeekday(editWeekdayChoice)
                 repository.completeInitialSetup()
                 onFinished()
             } catch (e: CancellationException) {
@@ -1302,8 +1330,64 @@ fun OnboardingScreen(
                             }
                         }
                         Text(
-                            text = "Desde ahora solo podrás editar en lunes; " +
-                                "los cambios se aplicarán el martes.",
+                            text = "Tu día de edición",
+                            fontSize = 18.sp,
+                            lineHeight = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pixelPrimaryText(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (1..7).chunked(3).forEach { rowDays ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    rowDays.forEach { day ->
+                                        val dayName = weekdayNameInSpanish(day)
+                                        val label = dayName.substring(0, 1)
+                                            .uppercase(Locale.ROOT) + dayName.substring(1)
+                                        FilterChip(
+                                            selected = editWeekdayChoice == day,
+                                            onClick = {
+                                                editWeekdayChoice = day
+                                                editWeekdayChoiceDirty = true
+                                            },
+                                            enabled = !pending,
+                                            label = {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(percent = 50),
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                containerColor = pixelCardColor(),
+                                                labelColor = pixelSecondaryText(),
+                                                selectedContainerColor = PixelColors.Accent,
+                                                selectedLabelColor = PixelColors.CardWhite,
+                                                disabledContainerColor = pixelDisabledContainer(),
+                                                disabledSelectedContainerColor = pixelDisabledContainer(),
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp),
+                                        )
+                                    }
+                                    repeat(3 - rowDays.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = "Desde ahora solo podrás editar en $editWeekdayChoiceName; " +
+                                "los cambios se aplicarán el $nextEditWeekdayChoiceName a las 00:00. " +
+                                "Podrás cambiar este día cuando quieras en Configuración.",
                             fontSize = 15.sp,
                             lineHeight = 21.sp,
                             color = pixelSecondaryText(),
@@ -1389,7 +1473,7 @@ fun OnboardingScreen(
             },
             onSavedCreated = { result ->
                 if (result.scheduledTuesday) {
-                    infoMessage = "Misión programada: se aplicará el martes"
+                    infoMessage = "Misión programada: se aplicará el $nextEditWeekdayChoiceName"
                     errorMessage = null
                 } else {
                     infoMessage = null

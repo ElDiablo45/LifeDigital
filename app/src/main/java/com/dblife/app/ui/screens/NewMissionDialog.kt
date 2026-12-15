@@ -74,7 +74,7 @@ import com.dblife.app.ui.components.PixelActionButton
  *   el aviso de programación vía [onSavedCreated]).
  * - Editar (`editingMissionId != null`): título «Editar misión», valores
  *   iniciales y [onUpdate] devuelve el [ChangeScheduling] (el llamante
- *   muestra si se aplicó ya o quedó para el martes vía [onSavedUpdated]).
+ *   muestra si se aplicó ya o quedó para el día siguiente vía [onSavedUpdated]).
  *
  * Selector «Reto si falla»: «Primero de la lista» (null) más una opción por
  * cada [PunishmentDef] recibido; sin retos se muestra la pista
@@ -91,7 +91,7 @@ import com.dblife.app.ui.components.PixelActionButton
  * repositorio el [VerifyType], los minutos y el [HealthKind] reales
  * (en edición, los iniciales de la misión llegan por parámetro).
  *
- * Los errores del repositorio (p. ej. el gating de lunes) se muestran tal
+ * Los errores del repositorio (p. ej. el gating del día de edición) se muestran tal
  * cual en el diálogo y se avisan con [onError], sin sustituirlos por un
  * genérico (solo si el mensaje viniera vacío se usa un texto de reserva).
  */

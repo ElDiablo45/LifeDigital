@@ -209,6 +209,22 @@ class Fase2AppSmokeTest {
         return handled
     }
 
+    /** Desplaza la lista visible (p. ej. Configuración) por semántica. */
+    private fun desplazarLista(deltaYPx: Float) {
+        pump()
+        val node = allNodes().firstOrNull {
+            it.config.contains(SemanticsActions.ScrollBy)
+        }
+        if (node == null) {
+            println("Semántica: ningún nodo con ScrollBy")
+            return
+        }
+        val handled = node.config[SemanticsActions.ScrollBy].action
+            ?.invoke(0f, deltaYPx) ?: false
+        println("Semántica: ScrollBy($deltaYPx) manejado=$handled")
+        repeat(50) { pump() }
+    }
+
     private fun captura(nombre: String) {
         val dir = File(System.getProperty("user.dir"), "build/test-screenshots")
         dir.mkdirs()
@@ -255,7 +271,16 @@ class Fase2AppSmokeTest {
         assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
         esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
-        esperar({ existeTexto("Añadir reto") }, "que se abra Configuración")
+        // La sección «Día de edición» (BD v11) va antes de Personaje/Retos:
+        // se baja la lista hasta componer la sección de retos.
+        var retosVisible = existeTexto("Añadir reto")
+        var bajadasRetos = 0
+        while (!retosVisible && bajadasRetos < 8) {
+            desplazarLista(1800f)
+            retosVisible = existeTexto("Añadir reto")
+            bajadasRetos++
+        }
+        assertTrue("que se abra Configuración", retosVisible)
         captura("fase2-1-configuracion")
         assertTrue("Añadir reto debe nacer deshabilitado sin nombre", estaDeshabilitado("Añadir reto"))
         assertTrue("escribir el reto", escribirEnCampo("PRUEBA caminar 1 km"))
@@ -269,7 +294,10 @@ class Fase2AppSmokeTest {
 
         // Volver a Inicio (Configuración se abrió desde Perfil: «Volver»
         // aterriza en Perfil y la barra lleva a Inicio) y crear «PRUEBA
-        // beber» con ese reto elegido.
+        // beber» con ese reto elegido. La lista quedó bajada hasta Retos:
+        // se vuelve arriba para que el botón Volver se componga.
+        desplazarLista(-30000f)
+        esperar({ existeTexto("Volver") }, "que el botón Volver vuelva a verse")
         assertTrue("click en Volver", clickPorTexto("Volver"))
         assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")

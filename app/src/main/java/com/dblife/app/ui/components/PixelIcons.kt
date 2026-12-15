@@ -441,6 +441,26 @@ enum class BottomDestination(val label: String) {
 }
 
 /**
+ * Nombre en español (minúsculas) de un día de la semana ISO
+ * (1 = lunes … 7 = domingo), para los textos de programación de la UI.
+ * Fuera de rango devuelve «lunes», el defecto histórico.
+ */
+internal fun weekdayNameInSpanish(weekday: Int): String = when (weekday) {
+    1 -> "lunes"
+    2 -> "martes"
+    3 -> "miércoles"
+    4 -> "jueves"
+    5 -> "viernes"
+    6 -> "sábado"
+    7 -> "domingo"
+    else -> "lunes"
+}
+
+/** Nombre del día siguiente al de edición (7 domingo → 1 lunes). */
+internal fun nextWeekdayNameInSpanish(weekday: Int): String =
+    weekdayNameInSpanish(if (weekday in 1..7) weekday % 7 + 1 else 1)
+
+/**
  * Marca ✓ mínima del kit (mismo trazo redondeado que el resto de la familia):
  * «completada» y «día perfecto» se distinguen también por forma, no solo por
  * color. El llamante decide el color (token del tema).

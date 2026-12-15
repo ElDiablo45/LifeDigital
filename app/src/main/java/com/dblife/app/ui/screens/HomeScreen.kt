@@ -107,6 +107,7 @@ import com.dblife.app.ui.components.pixelCardElevation
 import com.dblife.app.ui.components.PixelPrimaryButton
 import com.dblife.app.ui.components.PixelActionButton
 import com.dblife.app.ui.components.PixelTonalButton
+import com.dblife.app.ui.components.nextWeekdayNameInSpanish
 
 /**
  * Pantalla de Inicio (UI profesional): fondo plano `background`, cabecera
@@ -163,6 +164,11 @@ fun HomeScreen(
     val allShopItems by repository.shopItemsIncludingDeleted.collectAsStateWithLifecycle(
         initialValue = ShopCatalog.items,
     )
+    // Día siguiente al de edición (BD v11) para los avisos de programación.
+    val editWeekday by repository.editWeekday.collectAsStateWithLifecycle(
+        initialValue = 1,
+    )
+    val nextWeekdayName = nextWeekdayNameInSpanish(editWeekday)
     fun firstOwnedItemWithEffect(effectType: ShopEffectType) =
         allShopItems.firstOrNull { item ->
             item.effectType == effectType &&
@@ -957,7 +963,7 @@ fun HomeScreen(
             },
             onSavedCreated = { result ->
                 if (result.scheduledTuesday) {
-                    infoMessage = "Misión programada: se aplicará el martes"
+                    infoMessage = "Misión programada: se aplicará el $nextWeekdayName"
                     errorMessage = null
                 } else {
                     infoMessage = null

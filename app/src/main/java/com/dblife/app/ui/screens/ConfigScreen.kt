@@ -79,6 +79,8 @@ import com.dblife.app.ui.components.CustomShopIconCatalog
 import com.dblife.app.ui.components.MissionIconCatalog
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.components.PixelShopGalleryIcon
+import com.dblife.app.ui.components.nextWeekdayNameInSpanish
+import com.dblife.app.ui.components.weekdayNameInSpanish
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
@@ -115,7 +117,8 @@ import com.dblife.app.ui.components.PixelGoldButton
 /**
  * Configuración (Fase 2): se abre desde Inicio (no es una pestaña).
  *
- * Secciones: configuración inicial (terminarla activa el bloqueo de lunes),
+ * Secciones: configuración inicial (terminarla activa el bloqueo del día
+ * de edición elegido, por defecto lunes),
  * personaje (imagen propia para Inicio, cosmética libre cualquier día),
  * misiones (editar/borrar), retos castigo (añadir/borrar), caprichos del
  * mercado negro (Fase 3: añadir/editar/borrar con límite semanal o mensual,
@@ -124,7 +127,8 @@ import com.dblife.app.ui.components.PixelGoldButton
  * misión de resurrección (nombre y objetivo; se conserva el `iconKey` actual).
  *
  * Cada resultado del repositorio se muestra como texto visible:
- * `SCHEDULED_TUESDAY` avisa de que se aplicará el martes y lo aplicado al
+ * `SCHEDULED_TUESDAY` avisa de que se aplicará el día siguiente al de
+ * edición y lo aplicado al
  * instante lo confirma. Las `IllegalStateException` de gating se muestran
  * tal cual, en español, sin sustituirlas por un genérico. Mientras hay una
  * operación en curso (`pending` global), los botones están deshabilitados.
@@ -167,6 +171,13 @@ fun ConfigScreen(
     val characterImagePath by repository.characterImagePath.collectAsStateWithLifecycle(
         initialValue = null,
     )
+    // Día de edición configurable (BD v11): los textos de programación y
+    // el selector de la sección «Día de edición» salen de aquí.
+    val editWeekday by repository.editWeekday.collectAsStateWithLifecycle(
+        initialValue = 1,
+    )
+    val editWeekdayName = weekdayNameInSpanish(editWeekday)
+    val nextWeekdayName = nextWeekdayNameInSpanish(editWeekday)
 
     // Estado de Health Connect para la línea de estado de esta pantalla:
     // se lee con degradación segura (en Robolectric sale «no disponible»).
@@ -209,23 +220,11 @@ fun ConfigScreen(
     var newBlackLimit by remember { mutableStateOf(BlackLimitType.WEEKLY) }
     var newBlackIconKey by remember { mutableStateOf(MissionIconCatalog.first().key) }
     var editingBlackItem by remember { mutableStateOf<BlackItemDef?>(null) }
-    // Formulario de objeto propio (BD v10), con apoyos por defecto sensatos:
-    // Común, gema, doble monedas hoy y límite semanal ×2.
-    var newCustomName by remember { mutableStateOf("") }
-    var newCustomNameTouched by remember { mutableStateOf(false) }
-    var newCustomDescription by remember { mutableStateOf("") }
-    var newCustomPriceText by remember { mutableStateOf("") }
-    var newCustomPriceTouched by remember { mutableStateOf(false) }
-    var newCustomRarity by remember { mutableStateOf(ShopRarity.COMUN) }
-    var newCustomIconKey by remember { mutableStateOf("gem") }
-    var newCustomLimitType by remember { mutableStateOf(BlackLimitType.WEEKLY) }
-    var newCustomLimitCount by remember { mutableIntStateOf(2) }
-    var newCustomEffect by remember {
-        mutableStateOf(ShopEffectType.DOUBLE_COINS_TODAY)
-    }
+    // Creación de objeto propio (BD v10) en diálogo: el estado de los
+    // campos vive en el propio diálogo (apoyos por defecto: Común, gema,
+    // doble monedas hoy y límite semanal ×2) y se descarta al cancelar.
+    var showCreateCustomItem by remember { mutableStateOf(false) }
     var editingCustomItem by remember { mutableStateOf<ShopItem?>(null) }
-    val newCustomPrice = newCustomPriceText.trim().toIntOrNull()
-    val newCustomPriceValid = newCustomPrice != null && newCustomPrice >= 1
     var showAddReminder by remember { mutableStateOf(false) }
     val newBlackPrice = newBlackPriceText.trim().toIntOrNull()
     val newBlackPriceValid = newBlackPrice != null && newBlackPrice >= 1
@@ -265,7 +264,7 @@ fun ConfigScreen(
             try {
                 repository.completeInitialSetup()
                 infoMessage = "Configuración inicial terminada. " +
-                    "Solo puedes editar en lunes; los cambios se aplican el martes."
+                    "Solo puedes editar en $editWeekdayName; los cambios se aplican el $nextWeekdayName."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -287,7 +286,7 @@ fun ConfigScreen(
                 showScheduling(
                     scheduling,
                     appliedText = "Misión «${mission.name}» borrada.",
-                    scheduledText = "Borrado de la misión programado: se aplicará el martes",
+                    scheduledText = "Borrado de la misión programado: se aplicará el $nextWeekdayName",
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -311,7 +310,7 @@ fun ConfigScreen(
                 newPunishmentName = ""
                 errorMessage = null
                 infoMessage = if (newId == -1L) {
-                    "Reto programado: se aplicará el martes"
+                    "Reto programado: se aplicará el $nextWeekdayName"
                 } else {
                     "Reto añadido."
                 }
@@ -336,7 +335,7 @@ fun ConfigScreen(
                 showScheduling(
                     scheduling,
                     appliedText = "Reto «$name» borrado.",
-                    scheduledText = "Borrado del reto programado: se aplicará el martes",
+                    scheduledText = "Borrado del reto programado: se aplicará el $nextWeekdayName",
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -369,7 +368,7 @@ fun ConfigScreen(
                 newBlackIconKey = MissionIconCatalog.first().key
                 errorMessage = null
                 infoMessage = if (newId == -1L) {
-                    "Capricho programado: se aplicará el martes"
+                    "Capricho programado: se aplicará el $nextWeekdayName"
                 } else {
                     "Capricho añadido."
                 }
@@ -394,7 +393,7 @@ fun ConfigScreen(
                 showScheduling(
                     scheduling,
                     appliedText = "Capricho borrado.",
-                    scheduledText = "Borrado del capricho programado: se aplicará el martes",
+                    scheduledText = "Borrado del capricho programado: se aplicará el $nextWeekdayName",
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -406,46 +405,23 @@ fun ConfigScreen(
         }
     }
 
-    fun createCustomShopItem() {
-        val cleanName = newCustomName.trim()
-        val price = newCustomPrice
-        if (pending || cleanName.isEmpty() || price == null || price < 1) return
+    // Día de edición: meta-ajuste inmediato, guardable cualquier día (no
+    // exige que hoy sea ese día ni se programa para el siguiente).
+    fun saveEditWeekday(weekday: Int) {
+        if (pending || weekday == editWeekday) return
         pending = true
         errorMessage = null
         infoMessage = null
         scope.launch {
             try {
-                val key = repository.createCustomShopItem(
-                    CustomShopItemDraft(
-                        title = cleanName,
-                        description = newCustomDescription.trim(),
-                        priceCoins = price,
-                        limitType = newCustomLimitType,
-                        limitCount = newCustomLimitCount,
-                        rarity = newCustomRarity,
-                        iconKey = newCustomIconKey,
-                        effectType = newCustomEffect,
-                    ),
-                )
-                // `createCustomShopItem` devuelve siempre la clave: si aún
-                // no aparece en el catálogo visible, quedó programada para
-                // el martes (en lunes tras el setup).
-                val appliedNow = repository.shopItems.first().any { it.key == key }
-                newCustomName = ""
-                newCustomNameTouched = false
-                newCustomDescription = ""
-                newCustomPriceText = ""
-                newCustomPriceTouched = false
+                repository.setEditWeekday(weekday)
                 errorMessage = null
-                infoMessage = if (appliedNow) {
-                    "Objeto «$cleanName» creado."
-                } else {
-                    "Objeto «$cleanName» programado: se aplicará el martes"
-                }
+                infoMessage = "Día de edición guardado: ${weekdayNameInSpanish(weekday)}. " +
+                    "Los cambios se aplicarán el ${nextWeekdayNameInSpanish(weekday)}."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                showError(e, "No se pudo crear el objeto.")
+                showError(e, "No se pudo guardar el día de edición.")
             } finally {
                 pending = false
             }
@@ -463,7 +439,7 @@ fun ConfigScreen(
                 showScheduling(
                     scheduling,
                     appliedText = "Objeto «${item.title}» borrado.",
-                    scheduledText = "Borrado del objeto programado: se aplicará el martes",
+                    scheduledText = "Borrado del objeto programado: se aplicará el $nextWeekdayName",
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -588,7 +564,7 @@ fun ConfigScreen(
                 showScheduling(
                     scheduling,
                     appliedText = "Misión de resurrección guardada.",
-                    scheduledText = "Misión de resurrección programada: se aplicará el martes",
+                    scheduledText = "Misión de resurrección programada: se aplicará el $nextWeekdayName",
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -816,7 +792,7 @@ fun ConfigScreen(
                         )
                     } else {
                         Text(
-                            text = "Solo puedes editar en lunes; los cambios se aplican el martes",
+                            text = "Solo puedes editar en $editWeekdayName; los cambios se aplican el $nextWeekdayName",
                             fontSize = 15.sp,
                             lineHeight = 21.sp,
                             color = pixelPrimaryText(),
@@ -826,9 +802,47 @@ fun ConfigScreen(
             }
         }
 
+        // --- Día de edición (BD v11) ------------------------------------
+        // Meta-ajuste inmediato y guardable cualquier día: no exige que hoy
+        // sea el día elegido. Los textos de programación del resto de
+        // secciones salen de `editWeekday` collectado arriba.
+        item(key = "dia-edicion-header") {
+            SectionTitle(text = "Día de edición")
+        }
+        item(key = "dia-edicion-card") {
+            Surface(
+                color = pixelCardColor(),
+                border = pixelSubtleBorder(),
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = pixelCardElevation(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Solo el $editWeekdayName puedes crear, editar o borrar " +
+                            "misiones, retos, caprichos, objetos de la tienda y la " +
+                            "misión de resurrección; lo que guardes ese día se " +
+                            "aplicará el $nextWeekdayName a las 00:00. " +
+                            "Este ajuste puedes cambiarlo cualquier día.",
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        color = pixelPrimaryText(),
+                    )
+                    WeekdaySelector(
+                        selectedWeekday = editWeekday,
+                        enabled = !pending,
+                        onSelect = { saveEditWeekday(it) },
+                    )
+                }
+            }
+        }
+
         // --- Personaje (imagen propia de Inicio) -----------------------
         // Cosmético y libre cualquier día: no crea/edita misiones, castigos,
-        // caprichos ni la resurrección, así que no aplica el lunes→martes.
+        // caprichos ni la resurrección, así que no aplica el día de edición.
         // La imagen elegida se copia a almacenamiento interno (ver
         // copyCharacterImage) y aquí se previsualiza en un marco de ~120 dp.
         item(key = "personaje-header") {
@@ -1303,68 +1317,19 @@ fun ConfigScreen(
 
         // --- Objetos de la tienda (BD v10) -----------------------------
         // Solo se listan los objetos PROPIOS (los de serie no se pueden
-        // editar ni borrar). El formulario de creación vive inline, como
-        // el de caprichos; la edición abre diálogo con los mismos campos.
+        // editar ni borrar). La creación abre un diálogo con los mismos
+        // campos que la edición; la cabecera solo lleva el botón de apertura.
         item(key = "objetos-header") {
             SectionTitle(text = "Objetos de la tienda")
         }
-        item(key = "objetos-form") {
-            Surface(
-                color = pixelCardColor(),
-                border = pixelSubtleBorder(),
-                shape = RoundedCornerShape(16.dp),
-                shadowElevation = pixelCardElevation(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
-                ) {
-                    CustomShopItemFormFields(
-                        name = newCustomName,
-                        onNameChange = {
-                            newCustomNameTouched = true
-                            if (it.length <= 60) newCustomName = it
-                        },
-                        nameTouched = newCustomNameTouched,
-                        description = newCustomDescription,
-                        onDescriptionChange = {
-                            if (it.length <= 160) newCustomDescription = it
-                        },
-                        priceText = newCustomPriceText,
-                        onPriceChange = {
-                            newCustomPriceTouched = true
-                            if (it.length <= 9) newCustomPriceText = it
-                        },
-                        priceTouched = newCustomPriceTouched,
-                        rarity = newCustomRarity,
-                        onRarityChange = { newCustomRarity = it },
-                        iconKey = newCustomIconKey,
-                        onIconChange = { newCustomIconKey = it },
-                        limitType = newCustomLimitType,
-                        limitCount = newCustomLimitCount,
-                        onLimitTypeChange = { type ->
-                            newCustomLimitType = type
-                            // Al pasar a mensual, el máximo baja a 3.
-                            val maxCount = if (type == BlackLimitType.MONTHLY) 3 else 5
-                            if (newCustomLimitCount > maxCount) {
-                                newCustomLimitCount = maxCount
-                            }
-                        },
-                        onLimitCountChange = { newCustomLimitCount = it },
-                        effectType = newCustomEffect,
-                        onEffectChange = { newCustomEffect = it },
-                        enabled = !pending,
-                    )
-                    ConfigActionButton(
-                        text = "Crear objeto",
-                        enabled = !pending && newCustomName.isNotBlank() && newCustomPriceValid,
-                        containerColor = pixelActionColor(),
-                        contentColor = pixelOnActionColor(),
-                        onClick = { createCustomShopItem() },
-                    )
-                }
-            }
+        item(key = "objetos-crear") {
+            ConfigActionButton(
+                text = "Crear objeto",
+                enabled = !pending,
+                containerColor = pixelActionColor(),
+                contentColor = pixelOnActionColor(),
+                onClick = { showCreateCustomItem = true },
+            )
         }
         if (customShopItems.isEmpty()) {
             item(key = "objetos-vacio") {
@@ -1788,7 +1753,7 @@ fun ConfigScreen(
                 showScheduling(
                     scheduling,
                     appliedText = "Misión actualizada.",
-                    scheduledText = "Edición programada: se aplicará el martes",
+                    scheduledText = "Edición programada: se aplicará el $nextWeekdayName",
                 )
             },
             onError = { message ->
@@ -1818,7 +1783,37 @@ fun ConfigScreen(
                 showScheduling(
                     scheduling,
                     appliedText = "Capricho actualizado.",
-                    scheduledText = "Edición del capricho programada: se aplicará el martes",
+                    scheduledText = "Edición del capricho programada: se aplicará el $nextWeekdayName",
+                )
+            },
+            onError = { message ->
+                // El diálogo muestra el mensaje tal cual; queda también en
+                // la pantalla de Configuración al cerrarlo.
+                errorMessage = message
+            },
+        )
+    }
+
+    if (showCreateCustomItem) {
+        CreateCustomShopItemDialog(
+            onDismiss = { showCreateCustomItem = false },
+            onCreate = { draft ->
+                val key = repository.createCustomShopItem(draft)
+                // `createCustomShopItem` devuelve siempre la clave: si aún
+                // no aparece en el catálogo visible, quedó programada para
+                // el día siguiente al de edición.
+                if (repository.shopItems.first().any { it.key == key }) {
+                    ChangeScheduling.APPLIED_IMMEDIATELY
+                } else {
+                    ChangeScheduling.SCHEDULED_TUESDAY
+                }
+            },
+            onSavedCreated = { scheduling, cleanName ->
+                showCreateCustomItem = false
+                showScheduling(
+                    scheduling,
+                    appliedText = "Objeto «$cleanName» creado.",
+                    scheduledText = "Objeto «$cleanName» programado: se aplicará el $nextWeekdayName",
                 )
             },
             onError = { message ->
@@ -1842,7 +1837,7 @@ fun ConfigScreen(
                 showScheduling(
                     scheduling,
                     appliedText = "Objeto actualizado.",
-                    scheduledText = "Edición del objeto programada: se aplicará el martes",
+                    scheduledText = "Edición del objeto programada: se aplicará el $nextWeekdayName",
                 )
             },
             onError = { message ->
@@ -2252,7 +2247,7 @@ private fun ReminderMissionChip(
 
 /**
  * Diálogo «Editar capricho» con los mismos campos que el formulario inline.
- * Los errores del repositorio (p. ej. el gating de lunes) se muestran tal
+ * Los errores del repositorio (p. ej. el gating del día de edición) se muestran tal
  * cual en el diálogo y se avisan con [onError], sin sustituirlos por un
  * genérico (solo si el mensaje viniera vacío se usa un texto de reserva).
  */
@@ -2488,8 +2483,8 @@ private fun CustomShopFieldError(text: String) {
 }
 
 /**
- * Campos del editor de objetos propios, compartidos por el formulario
- * inline de creación y el diálogo de edición: nombre (con error junto al
+ * Campos del editor de objetos propios, compartidos por los diálogos
+ * de creación y de edición: nombre (con error junto al
  * campo si quedó vacío tras tocarlo), descripción, precio (error si no es
  * ≥ 1 tras tocarlo), rareza (5 chips con su color), icono (rejilla de la
  * galería cerrada), límite (tipo semanal/mensual + cantidad) y efecto
@@ -2847,9 +2842,215 @@ private fun CustomShopEffectSelector(
     }
 }
 
+/** Selector de día de edición: 7 días ISO (3 + 3 + 1) en chips de 48 dp. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WeekdaySelector(
+    selectedWeekday: Int,
+    enabled: Boolean,
+    onSelect: (Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (1..7).chunked(3).forEach { rowDays ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowDays.forEach { day ->
+                    val name = weekdayNameInSpanish(day)
+                    val label = name.substring(0, 1).uppercase(Locale.ROOT) + name.substring(1)
+                    FilterChip(
+                        selected = selectedWeekday == day,
+                        onClick = { onSelect(day) },
+                        enabled = enabled,
+                        label = {
+                            Text(
+                                text = label,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 1,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = pixelCardColor(),
+                            labelColor = pixelSecondaryText(),
+                            selectedContainerColor = PixelColors.Accent,
+                            selectedLabelColor = PixelColors.CardWhite,
+                            disabledContainerColor = pixelDisabledContainer(),
+                            disabledSelectedContainerColor = pixelDisabledContainer(),
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                    )
+                }
+                // Última fila incompleta: huecos para mantener el ancho.
+                repeat(3 - rowDays.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
 /**
- * Diálogo «Editar objeto» con los mismos campos que el formulario inline.
- * Los errores del repositorio (p. ej. el gating de lunes) se muestran tal
+ * Diálogo «Crear objeto»: mismos campos que [EditCustomShopItemDialog]
+ * con apoyos por defecto (Común, gema, doble monedas hoy, límite semanal
+ * ×2). Cancelar («Cerrar», toque fuera o Atrás) descarta sin guardar;
+ * si el repositorio lanza, el error se muestra tal cual y no se crea nada.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreateCustomShopItemDialog(
+    onDismiss: () -> Unit,
+    onCreate: suspend (CustomShopItemDraft) -> ChangeScheduling,
+    onSavedCreated: (ChangeScheduling, String) -> Unit,
+    onError: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var nameTouched by remember { mutableStateOf(false) }
+    var description by remember { mutableStateOf("") }
+    var priceText by remember { mutableStateOf("") }
+    var priceTouched by remember { mutableStateOf(false) }
+    var rarity by remember { mutableStateOf(ShopRarity.COMUN) }
+    var iconKey by remember { mutableStateOf("gem") }
+    var limitType by remember { mutableStateOf(BlackLimitType.WEEKLY) }
+    var limitCount by remember { mutableIntStateOf(2) }
+    var effectType by remember { mutableStateOf(ShopEffectType.DOUBLE_COINS_TODAY) }
+    var saving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val price = priceText.trim().toIntOrNull()
+    val priceValid = price != null && price >= 1
+
+    fun save() {
+        val cleanName = name.trim()
+        val cleanPrice = price
+        if (saving || cleanName.isEmpty() || cleanPrice == null || cleanPrice < 1) return
+        saving = true
+        errorMessage = null
+        scope.launch {
+            try {
+                val scheduling = onCreate(
+                    CustomShopItemDraft(
+                        title = cleanName,
+                        description = description.trim(),
+                        priceCoins = cleanPrice,
+                        limitType = limitType,
+                        limitCount = limitCount,
+                        rarity = rarity,
+                        iconKey = iconKey,
+                        effectType = effectType,
+                    ),
+                )
+                onSavedCreated(scheduling, cleanName)
+                onDismiss()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Mensaje del repositorio tal cual (en español), sin genérico.
+                val message = e.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo crear el objeto. Inténtalo de nuevo."
+                errorMessage = message
+                onError(message)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        containerColor = pixelCardElevatedColor(),
+        shape = RoundedCornerShape(16.dp),
+        title = {
+            Text(
+                text = "Crear objeto",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = pixelPrimaryText(),
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+            ) {
+                CustomShopItemFormFields(
+                    name = name,
+                    onNameChange = {
+                        nameTouched = true
+                        if (it.length <= 60) name = it
+                    },
+                    nameTouched = nameTouched,
+                    description = description,
+                    onDescriptionChange = {
+                        if (it.length <= 160) description = it
+                    },
+                    priceText = priceText,
+                    onPriceChange = {
+                        priceTouched = true
+                        if (it.length <= 9) priceText = it
+                    },
+                    priceTouched = priceTouched,
+                    rarity = rarity,
+                    onRarityChange = { rarity = it },
+                    iconKey = iconKey,
+                    onIconChange = { iconKey = it },
+                    limitType = limitType,
+                    limitCount = limitCount,
+                    onLimitTypeChange = { type ->
+                        limitType = type
+                        val maxCount = if (type == BlackLimitType.MONTHLY) 3 else 5
+                        if (limitCount > maxCount) limitCount = maxCount
+                    },
+                    onLimitCountChange = { limitCount = it },
+                    effectType = effectType,
+                    onEffectChange = { effectType = it },
+                    enabled = !saving,
+                )
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        fontSize = 14.sp,
+                        color = pixelErrorText(),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            PixelActionButton(
+                text = "Guardar objeto",
+                onClick = { save() },
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
+                enabled = name.isNotBlank() && priceValid && !saving,
+            )
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { if (!saving) onDismiss() },
+                enabled = !saving,
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
+            ) {
+                Text(
+                    text = "Cerrar",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pixelSecondaryText(),
+                )
+            }
+        },
+    )
+}
+
+/**
+ * Diálogo «Editar objeto» con los mismos campos que el de creación.
+ * Los errores del repositorio (p. ej. el gating del día de edición) se muestran tal
  * cual en el diálogo y se avisan con [onError], sin sustituirlos por un
  * genérico (solo si el mensaje viniera vacío se usa un texto de reserva).
  */

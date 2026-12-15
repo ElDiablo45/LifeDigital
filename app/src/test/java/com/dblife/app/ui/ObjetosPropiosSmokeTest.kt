@@ -342,13 +342,62 @@ class ObjetosPropiosSmokeTest {
     fun crearComprarYActivarObjetoPropio() {
         pump()
 
-        // Configuración → «Objetos de la tienda»: formulario de creación.
+        // Configuración → «Objetos de la tienda»: botón que abre el
+        // diálogo de creación (el formulario inline ya no existe).
         assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
         esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
         esperar({ existeTexto("Configuración") }, "que se abra Configuración")
+
+        // Día de edición (BD v11): la explicación nombra el día guardado
+        // (defecto lunes) y cambiarlo a viernes actualiza el texto al
+        // momento, cualquier día (aquí en modo inicial, sin setup).
+        esperarTextoConScroll("Día de edición", "que se vea la sección Día de edición")
+        esperar(
+            {
+                existeTexto(
+                    "Solo el lunes puedes crear, editar o borrar misiones, retos, " +
+                        "caprichos, objetos de la tienda y la misión de resurrección; " +
+                        "lo que guardes ese día se aplicará el martes a las 00:00. " +
+                        "Este ajuste puedes cambiarlo cualquier día.",
+                )
+            },
+            "que la explicación del día de edición nombre lunes/martes por defecto",
+        )
+        assertTrue("click en el chip Viernes (día de edición)", clickPorTexto("Viernes"))
+        esperar(
+            {
+                existeTexto(
+                    "Solo el viernes puedes crear, editar o borrar misiones, retos, " +
+                        "caprichos, objetos de la tienda y la misión de resurrección; " +
+                        "lo que guardes ese día se aplicará el sábado a las 00:00. " +
+                        "Este ajuste puedes cambiarlo cualquier día.",
+                )
+            },
+            "que la explicación del día de edición pase a viernes/sábado al elegir viernes",
+        )
+        esperar(
+            {
+                existeTexto(
+                    "Día de edición guardado: viernes. " +
+                        "Los cambios se aplicarán el sábado.",
+                )
+            },
+            "la confirmación de día de edición guardado (viernes→sábado)",
+        )
+        captura("config-dia-edicion-viernes")
+
         esperarTextoConScroll("Objetos de la tienda", "que se vea la sección de objetos propios")
-        esperarTextoConScroll("Nombre del objeto", "que se vea el formulario del objeto")
+        esperarTextoConScroll("Crear objeto", "que se vea el botón de apertura del diálogo")
+        captura("objetos-0a-boton-crear")
+        assertTrue(
+            "click en «Crear objeto» (apertura del diálogo)",
+            clickPorTexto("Crear objeto"),
+        )
+        esperar(
+            { existeTexto("Nombre del objeto") },
+            "que se abra el diálogo de creación con el campo del nombre",
+        )
 
         assertTrue(
             "escribir el nombre del objeto",
@@ -365,23 +414,23 @@ class ObjetosPropiosSmokeTest {
         // Rareza Común (chip con su color), icono Gema (celda de la
         // galería) y efecto «Doble monedas hoy» (fila del selector): son
         // los apoyos por defecto, pero se ejercitan los tres controles.
-        esperarTextoConScroll("Rareza", "que se vea el selector de rareza")
+        // El diálogo compone todos sus campos (scroll interno, no lazy),
+        // así que basta con que existan en la semántica.
+        esperar({ existeTexto("Rareza") }, "que se vea el selector de rareza")
         assertTrue("click en el chip Común", clickPorTexto("Común"))
-        esperarTextoConScroll("Gema", "que se vea la galería de iconos")
+        esperar({ existeTexto("Gema") }, "que se vea la galería de iconos")
         assertTrue("click en la celda Gema", clickPorTexto("Gema"))
-        esperarTextoConScroll("Doble monedas hoy", "que se vea el selector de efecto")
+        esperar({ existeTexto("Doble monedas hoy") }, "que se vea el selector de efecto")
         assertTrue(
             "click en el efecto Doble monedas hoy",
             clickPorTexto("Doble monedas hoy"),
         )
-        esperarTextoConScroll("Crear objeto", "que se vea el botón de creación")
-        desplazar(-30000f)
-        esperarTextoConScroll("Nombre del objeto", "que el formulario vuelva a verse arriba")
-        desplazar(650f)
         captura("objetos-0-editor")
+        // El confirmar del popup es «Guardar objeto» (distinto de la
+        // apertura «Crear objeto» y del título): nodo único en el árbol.
         assertTrue(
-            "«Crear objeto» debe habilitarse con nombre y precio",
-            clickPorTexto("Crear objeto"),
+            "«Guardar objeto» debe habilitarse con nombre y precio",
+            clickPorTexto("Guardar objeto"),
         )
         desplazar(-30000f)
         esperar(

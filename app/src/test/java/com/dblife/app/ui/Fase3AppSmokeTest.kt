@@ -287,9 +287,18 @@ class Fase3AppSmokeTest {
         assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
         esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
-        esperar(
-            { existeTexto("Caprichos del contrabando") },
+        // La sección «Día de edición» (BD v11) va antes de Personaje/Retos:
+        // se baja la lista hasta componer la sección de caprichos.
+        var caprichosVisible = existeTexto("Caprichos del contrabando")
+        var bajadasCaprichos = 0
+        while (!caprichosVisible && bajadasCaprichos < 10) {
+            desplazarLista(1800f)
+            caprichosVisible = existeTexto("Caprichos del contrabando")
+            bajadasCaprichos++
+        }
+        assertTrue(
             "que se abra Configuración con la sección de caprichos",
+            caprichosVisible,
         )
         esperar({ existeTexto("Añadir capricho") }, "que se vea el formulario de caprichos")
         assertTrue(
@@ -305,17 +314,25 @@ class Fase3AppSmokeTest {
             "que «Añadir capricho» se habilite con nombre y precio",
         )
         assertTrue("click en Añadir capricho", clickPorTexto("Añadir capricho"))
+        // La confirmación se pinta arriba de la lista: se vuelve arriba
+        // para verla y se baja de nuevo hasta la lista de caprichos.
+        desplazarLista(-30000f)
         esperar({ existeTexto("Capricho añadido.") }, "la confirmación de capricho añadido")
-        // La lista queda bajo el formulario: se baja la lista para verla.
-        desplazarLista(2300f)
-        esperar(
-            { existeTexto("PRUEBA hamburguesa") },
+        var caprichoEnLista = existeTexto("PRUEBA hamburguesa")
+        var bajadasLista = 0
+        while (!caprichoEnLista && bajadasLista < 10) {
+            desplazarLista(1800f)
+            caprichoEnLista = existeTexto("PRUEBA hamburguesa")
+            bajadasLista++
+        }
+        assertTrue(
             "que el capricho creado aparezca en la lista",
+            caprichoEnLista,
         )
         captura("fase3-0-config")
 
         // Volver a Inicio: diaria «PRUEBA beber» (diálogo por defecto) +10.
-        desplazarLista(-2300f)
+        desplazarLista(-30000f)
         esperar({ existeTexto("Volver") }, "que el botón Volver vuelva a verse")
         assertTrue("click en Volver", clickPorTexto("Volver"))
         assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
@@ -363,7 +380,14 @@ class Fase3AppSmokeTest {
         assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
         esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
-        esperar({ existeTexto("Añadir capricho") }, "que se vea Configuración")
+        var caprichoFormVisible = existeTexto("Añadir capricho")
+        var bajadasForm = 0
+        while (!caprichoFormVisible && bajadasForm < 10) {
+            desplazarLista(1800f)
+            caprichoFormVisible = existeTexto("Añadir capricho")
+            bajadasForm++
+        }
+        assertTrue("que se vea Configuración", caprichoFormVisible)
         desplazarLista(2300f)
         esperar(
             { existeTexto("PRUEBA hamburguesa") },

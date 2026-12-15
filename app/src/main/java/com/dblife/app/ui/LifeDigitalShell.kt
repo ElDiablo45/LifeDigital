@@ -78,8 +78,8 @@ import kotlinx.coroutines.launch
  * `LocalPixelBreathing`: esos humos abren una BD fresca y ejercitan las
  * pantallas creando misiones/castigos/caprichos en modo inicial libre;
  * sembrar `completeInitialSetup()` en sus setups les rompería los flujos
- * de creación (tras el setup, fuera del lunes el repo lanza y el lunes
- * programa para el martes, ver `schedulingFor` en el repositorio). La app
+ * de creación (tras el setup, fuera del día de edición el repo lanza y
+ * ese día programa para el siguiente, ver `schedulingFor`). La app
  * real nunca lo provee: por defecto la puerta manda. El humo nuevo de
  * onboarding no lo usa.
  */
