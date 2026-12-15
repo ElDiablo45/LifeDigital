@@ -13,8 +13,11 @@ android {
         applicationId = "com.dblife.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.7.3"
+        // En CI (release automática por tag) la versión viene del entorno:
+        // VERSION_NAME = etiqueta sin la v, VERSION_CODE = 1000 + nº de run.
+        // En local mandan estos valores por defecto.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 6
+        versionName = System.getenv("VERSION_NAME") ?: "0.7.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
