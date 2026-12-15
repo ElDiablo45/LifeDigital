@@ -162,14 +162,23 @@ class ActualizacionPopupSmokeTest {
             emptyList()
         }
 
+    // CI (GitHub Actions) es mucho más lenta que el PC local: el chequeo
+    // asíncrono (fetch falso + flows de Room + composición del diálogo)
+    // puede tardar varios segundos reales en completar. Por eso `pump`
+    // adelanta 3 frames por llamada y los presupuestos de espera son
+    // ~4× los originales (300×30 ms ≈ 9 s reales en `esperar`). En verde
+    // el coste no cambia: se sale en cuanto la condición se cumple; el
+    // presupuesto solo se consume al fallar.
     private fun pump() {
-        ShadowLooper.idleMainLooper()
-        composeRule.mainClock.advanceTimeByFrame()
+        repeat(3) {
+            ShadowLooper.idleMainLooper()
+            composeRule.mainClock.advanceTimeByFrame()
+        }
         ShadowLooper.idleMainLooper()
     }
 
     private fun esperar(condicion: () -> Boolean, descripcion: String) {
-        repeat(80) {
+        repeat(300) {
             pump()
             if (condicion()) return
             Thread.sleep(30)
@@ -178,7 +187,7 @@ class ActualizacionPopupSmokeTest {
     }
 
     private fun esperarRepo(condicion: suspend () -> Boolean, descripcion: String) {
-        repeat(60) {
+        repeat(240) {
             pump()
             val ok = runBlocking { withTimeout(3_000) { condicion() } }
             if (ok) return
@@ -256,7 +265,7 @@ class ActualizacionPopupSmokeTest {
 
     @Test
     fun versionMayorMuestraPopupYMasTardeLoDescarta() {
-        abrirShellCon(manifiesto(versionCode = 999, versionName = "9.9.9"))
+        abrirShellCon(manifiesto(versionCode = 2_000_000, versionName = "9.9.9"))
 
         esperar({ existeTexto("Nueva versión disponible") }, "que aparezca el popup")
         assertTrue("el popup muestra la versión nueva", existeTexto("v9.9.9"))
@@ -272,7 +281,7 @@ class ActualizacionPopupSmokeTest {
         assertTrue("click en «Más tarde»", clickPorTexto("Más tarde"))
         esperar({ !existeTexto("Nueva versión disponible") }, "que «Más tarde» cierre el popup")
         esperarRepo(
-            { repo().dismissedUpdateVersionCode.first() == 999 },
+            { repo().dismissedUpdateVersionCode.first() == 2_000_000 },
             "que el descartado persista en BD",
         )
         esperarRepo(
@@ -291,7 +300,7 @@ class ActualizacionPopupSmokeTest {
         composeRule.activity.recreate()
         pump()
         pump()
-        abrirShellCon(manifiesto(versionCode = 999, versionName = "9.9.9"))
+        abrirShellCon(manifiesto(versionCode = 2_000_000, versionName = "9.9.9"))
         esperarRepo(
             { repo().lastUpdateCheckEpochMs.first() > 0L },
             "que el segundo arranque vuelva a comprobar",

@@ -1,0 +1,93 @@
+name: Release automática
+
+# Al empujar una etiqueta vX.Y.Z: compila con la versión de la etiqueta,
+# corre los tests, crea la Release de GitHub con la APK y actualiza
+# update-manifest.json en main para que la app avise de la actualización.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del tag
+        uses: actions/checkout@v4
+
+      - name: Calcular versión desde el tag
+        id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "code=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Tests y APK de release
+        env:
+          VERSION_CODE: ${{ steps.ver.outputs.code }}
+          VERSION_NAME: ${{ steps.ver.outputs.name }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest assembleDebug --console=plain
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          cp "$APK" "dblife-${{ steps.ver.outputs.tag }}.apk"
+          ls -la "dblife-${{ steps.ver.outputs.tag }}.apk"
+
+      - name: Crear release en GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "dbLife ${{ steps.ver.outputs.tag }}"
+          generate_release_notes: true
+          files: dblife-${{ steps.ver.outputs.tag }}.apk
+
+      - name: Actualizar manifiesto en main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VNAME: ${{ steps.ver.outputs.name }}
+          VCODE: ${{ steps.ver.outputs.code }}
+        run: |
+          set -e
+          BODY=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq '.body // ""')
+          export RELEASE_BODY="$BODY"
+          git fetch origin main
+          git worktree add ../main-wt origin/main
+          python3 - <<'PY'
+          import json, os, pathlib
+          notes = (os.environ.get("RELEASE_BODY") or "").strip().replace("\r\n", "\n")
+          notes = " ".join(notes.split())[:280] or "Nueva versión disponible."
+          tag = os.environ["TAG"]
+          data = {
+              "latestVersionCode": int(os.environ["VCODE"]),
+              "latestVersionName": os.environ["VNAME"],
+              "downloadUrl": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}/dblife-{tag}.apk",
+              "releaseNotes": notes,
+          }
+          pathlib.Path("../main-wt/update-manifest.json").write_text(
+              json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+          cd ../main-wt
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add update-manifest.json
+          if git diff --cached --quiet; then
+            echo "El manifiesto ya estaba actualizado; nada que commitear."
+          else
+            git commit -m "Manifiesto de versiones $TAG (automatico)"
+            git push origin HEAD:main
+          fi

@@ -30,6 +30,6 @@
 
 ### Task 2: Publicación en main + activación de Pages (agente principal)
 
-- [ ] PR `desarrollo` → `main` solo con `docs/` (merge normal tras visto bueno rápido del usuario si pide verla antes en local).
-- [ ] Activar Pages desde `main` + `/docs` vía API de GitHub y verificar que `https://eldiablo45.github.io/LifeDigital/` devuelve 200 con el título dbLife y que el JS del changelog carga las releases reales (v0.7.1 con su fecha/hora).
+- [x] PR `desarrollo` → `main` solo con `docs/` (merge normal tras visto bueno rápido del usuario si pide verla antes en local). **Hecha**: PR #7 fusionada.
+- [x] Activar Pages desde `main` + `/docs` vía API de GitHub y verificar que `https://eldiablo45.github.io/LifeDigital/` devuelve 200 con el título dbLife y que el JS del changelog carga las releases reales (v0.7.1 con su fecha/hora). **Hecha**: Pages `built` desde `main:/docs`; la URL pública sirve el HTML con hero/chip v0.7.1 (el changelog se rellena en el navegador vía API; verificado en local con CDP en desktop y móvil).
 - [ ] Sin cambios en la app Android en esta tarea.

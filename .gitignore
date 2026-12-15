@@ -17,6 +17,7 @@ output.json
 *.jks
 *.keystore
 key.properties
+keystore.properties
 *.p12
 *.pem
 *.key
