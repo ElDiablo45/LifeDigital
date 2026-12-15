@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -21,29 +19,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Firma de release: solo si existe keystore.properties local (gitignored).
-    // Sin el, assembleRelease genera APK sin firmar (a proposito: nada de
-    // publicar builds debug como si fueran la identidad de la app).
-    val releaseKeystoreProps = Properties().apply {
-        val propsFile = rootProject.file("keystore.properties")
-        if (propsFile.exists()) load(propsFile.inputStream())
-    }
-    signingConfigs {
-        create("release") {
-            if (releaseKeystoreProps.containsKey("storeFile")) {
-                storeFile = file(releaseKeystoreProps.getProperty("storeFile"))
-                storePassword = releaseKeystoreProps.getProperty("storePassword")
-                keyAlias = releaseKeystoreProps.getProperty("keyAlias")
-                keyPassword = releaseKeystoreProps.getProperty("keyPassword")
-            }
-        }
-    }
-
     buildTypes {
         release {
-            if (releaseKeystoreProps.containsKey("storeFile")) {
-                signingConfig = signingConfigs.getByName("release")
-            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
