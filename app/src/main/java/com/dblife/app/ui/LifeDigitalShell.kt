@@ -239,6 +239,7 @@ fun LifeDigitalShell(
                 ConfigScreen(
                     repository = repository,
                     onBack = { showConfig = false },
+                    updateChecker = updateChecker,
                 )
             } else if (showCalendar) {
                 CalendarScreen(

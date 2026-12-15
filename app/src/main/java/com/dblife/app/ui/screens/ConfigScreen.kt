@@ -1,5 +1,6 @@
 package com.dblife.app.ui.screens
 
+import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -44,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.BlackItemDef
@@ -74,6 +78,13 @@ import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.ShopEffectType
 import com.dblife.app.domain.ShopItem
 import com.dblife.app.domain.VerifyType
+import com.dblife.app.system.update.ApkDownloadError
+import com.dblife.app.system.update.ApkDownloadResult
+import com.dblife.app.system.update.ApkDownloader
+import com.dblife.app.system.update.ApkInstallOutcome
+import com.dblife.app.system.update.ApkInstaller
+import com.dblife.app.system.update.UpdateChecker
+import com.dblife.app.system.update.UpdateInfo
 import com.dblife.app.ui.components.CharacterImage
 import com.dblife.app.ui.components.CustomShopIconCatalog
 import com.dblife.app.ui.components.MissionIconCatalog
@@ -85,6 +96,7 @@ import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -113,6 +125,8 @@ import com.dblife.app.ui.components.pixelSurfaceVariantColor
 import com.dblife.app.ui.components.PixelPrimaryButton
 import com.dblife.app.ui.components.PixelActionButton
 import com.dblife.app.ui.components.PixelGoldButton
+import com.dblife.app.ui.components.PixelTonalButton
+import com.dblife.app.ui.components.UpdateDialog
 
 /**
  * Configuración (Fase 2): se abre desde Inicio (no es una pestaña).
@@ -123,8 +137,10 @@ import com.dblife.app.ui.components.PixelGoldButton
  * misiones (editar/borrar), retos castigo (añadir/borrar), caprichos del
  * mercado negro (Fase 3: añadir/editar/borrar con límite semanal o mensual,
  * tras los retos y antes de la resurrección), recordatorios y estado de
- * Health Connect (Fase 4, tras los caprichos y antes de la resurrección) y
- * misión de resurrección (nombre y objetivo; se conserva el `iconKey` actual).
+ * Health Connect (Fase 4, tras los caprichos y antes de la resurrección),
+ * misión de resurrección (nombre y objetivo; se conserva el `iconKey` actual)
+ * y actualizaciones (tras «Día de edición»: versión instalada y búsqueda
+ * manual con descarga e instalador dentro de la app).
  *
  * Cada resultado del repositorio se muestra como texto visible:
  * `SCHEDULED_TUESDAY` avisa de que se aplicará el día siguiente al de
@@ -139,6 +155,9 @@ fun ConfigScreen(
     repository: GameRepository,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    updateChecker: UpdateChecker = UpdateChecker(),
+    apkDownloaderProvider: (Context) -> ApkDownloader = { context -> ApkDownloader(context) },
+    apkInstaller: ApkInstaller = ApkInstaller(),
 ) {
     val player by repository.player.collectAsStateWithLifecycle(
         initialValue = Player(
@@ -205,10 +224,45 @@ fun ConfigScreen(
         ),
     )
 
+    // Versión instalada para la sección «Actualizaciones»: leída del
+    // PackageManager igual que en el shell y en Perfil (BuildConfig no se
+    // genera en este proyecto: AGP sin `buildFeatures.buildConfig`). La
+    // comparación con el manifiesto se hace por código; el texto muestra
+    // el nombre instalado. Si no se puede leer, código 0 y nombre vacío.
+    val installedVersion = remember(context) {
+        try {
+            val packageInfo =
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            Pair(
+                packageInfo.versionName.orEmpty(),
+                PackageInfoCompat.getLongVersionCode(packageInfo).toInt(),
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+    val installedVersionName = installedVersion?.first.orEmpty()
+    val installedVersionCode = installedVersion?.second ?: 0
+    val installedVersionLabel =
+        if (installedVersionName.isBlank()) "desconocida" else "v$installedVersionName"
+
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf(false) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Sección Actualizaciones (búsqueda manual): máquina de estados
+    // propia, sin pasar por `pending` global (que deshabilitaría media
+    // pantalla). Idle → buscando (`updateChecking`) → popup
+    // (`updateInfoToShow`) → permiso (`showInstallPermissionDialog`) o
+    // descarga (`downloadingUpdate` + `downloadJob`) → idle con aviso.
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateInfoToShow by remember { mutableStateOf<UpdateInfo?>(null) }
+    var showInstallPermissionDialog by remember { mutableStateOf(false) }
+    var downloadingUpdate by remember { mutableStateOf(false) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+    var downloadCancelledByUser by remember { mutableStateOf(false) }
+    var downloadDownloadedBytes by remember { mutableLongStateOf(0L) }
+    var downloadTotalBytes by remember { mutableLongStateOf(-1L) }
     // Sección Personaje: ocupado propio (copia/borrado en IO) y error visible
     // dentro de la propia sección, sin pasar por los avisos generales.
     var characterBusy by remember { mutableStateOf(false) }
@@ -253,6 +307,137 @@ fun ConfigScreen(
     fun showError(e: Exception, fallback: String) {
         errorMessage = e.message?.takeIf { it.isNotBlank() } ?: fallback
         infoMessage = null
+    }
+
+    // Búsqueda manual de actualización: ignora el throttle de 24 h y el
+    // descartado previo (lo pide la persona a mano) y persiste el instante
+    // del intento como hace el shell, haya info o fallo. El resultado se
+    // pinta con los avisos info/error generales de esta pantalla.
+    fun checkForUpdatesManually() {
+        if (pending || updateChecking || downloadingUpdate) return
+        updateChecking = true
+        errorMessage = null
+        infoMessage = null
+        scope.launch {
+            try {
+                val nowMs = System.currentTimeMillis()
+                val info = try {
+                    updateChecker.fetchLatest()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                try {
+                    repository.setLastUpdateCheckEpochMs(nowMs)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Sin persistencia, el resultado se muestra igual; el
+                    // siguiente arranque reintentará el chequeo de apertura.
+                }
+                when {
+                    info == null -> {
+                        errorMessage = "No se pudo comprobar si hay actualizaciones. " +
+                            "Revisa tu conexión e inténtalo de nuevo."
+                        infoMessage = null
+                    }
+                    info.latestVersionCode <= installedVersionCode -> {
+                        errorMessage = null
+                        infoMessage = "Ya tienes la última versión ($installedVersionLabel)."
+                    }
+                    else -> {
+                        errorMessage = null
+                        infoMessage = null
+                        updateInfoToShow = info
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                updateChecking = false
+            }
+        }
+    }
+
+    // «Actualizar» del popup (dentro de la app, no el navegador): primero
+    // el permiso de instalación —sin él NO se descarga— y, con él, la
+    // descarga en `cacheDir/updates` y la apertura del instalador del
+    // sistema en el hilo principal (este `scope` es el de composición).
+    fun startUpdateDownload(info: UpdateInfo) {
+        if (updateChecking || downloadingUpdate) return
+        if (!apkInstaller.canRequestInstalls(context)) {
+            updateInfoToShow = null
+            showInstallPermissionDialog = true
+            return
+        }
+        updateInfoToShow = null
+        downloadingUpdate = true
+        downloadCancelledByUser = false
+        downloadDownloadedBytes = 0L
+        downloadTotalBytes = -1L
+        val downloader = apkDownloaderProvider(context)
+        downloadJob = scope.launch {
+            try {
+                val result = downloader.downloadApk(
+                    url = info.downloadUrl,
+                    apkVersionName = info.latestVersionName,
+                ) { downloaded, total ->
+                    // `onProgress` llega en IO: se salta a Main con un
+                    // lanzamiento en este scope antes de pintar el progreso.
+                    scope.launch {
+                        downloadDownloadedBytes = downloaded
+                        downloadTotalBytes = total
+                    }
+                }
+                when (result) {
+                    is ApkDownloadResult.Success -> {
+                        when (apkInstaller.openInstaller(context, result.file)) {
+                            ApkInstallOutcome.InstallerOpened -> {
+                                errorMessage = null
+                                infoMessage = "Se ha abierto el instalador: " +
+                                    "confirma «Instalar» para terminar de actualizar."
+                            }
+                            ApkInstallOutcome.NeedsInstallPermission -> {
+                                showInstallPermissionDialog = true
+                            }
+                            is ApkInstallOutcome.Error -> {
+                                errorMessage =
+                                    "No se pudo abrir el instalador. Inténtalo de nuevo."
+                                infoMessage = null
+                            }
+                        }
+                    }
+                    is ApkDownloadResult.Failure -> {
+                        errorMessage = downloadErrorText(result.error)
+                        infoMessage = null
+                    }
+                }
+            } catch (e: CancellationException) {
+                if (downloadCancelledByUser) {
+                    // Cancelar la descarga es un abandono válido (el
+                    // sistema borra el parcial y propaga la cancelación):
+                    // se vuelve a idle con un aviso tranquilo, sin error.
+                    errorMessage = null
+                    infoMessage = "Descarga cancelada."
+                } else {
+                    throw e
+                }
+            } catch (e: Exception) {
+                errorMessage = "No se pudo descargar la actualización. Inténtalo de nuevo."
+                infoMessage = null
+            } finally {
+                downloadingUpdate = false
+                downloadJob = null
+                downloadCancelledByUser = false
+            }
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        if (!downloadingUpdate) return
+        downloadCancelledByUser = true
+        downloadJob?.cancel()
     }
 
     fun finishInitialSetup() {
@@ -835,6 +1020,50 @@ fun ConfigScreen(
                         selectedWeekday = editWeekday,
                         enabled = !pending,
                         onSelect = { saveEditWeekday(it) },
+                    )
+                }
+            }
+        }
+
+        // --- Actualizaciones (búsqueda manual) --------------------------
+        // Compacta y arriba (tras «Día de edición») para verse sin scroll
+        // eterno: versión instalada y un único botón primario de 48 dp,
+        // deshabilitado mientras comprueba o descarga.
+        item(key = "actualizaciones-header") {
+            SectionTitle(text = "Actualizaciones")
+        }
+        item(key = "actualizaciones-card") {
+            Surface(
+                color = pixelCardColor(),
+                border = pixelSubtleBorder(),
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = pixelCardElevation(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = if (installedVersionName.isBlank()) {
+                            "Versión actual: desconocida"
+                        } else {
+                            "Versión actual: v$installedVersionName"
+                        },
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        color = pixelPrimaryText(),
+                    )
+                    ConfigActionButton(
+                        text = when {
+                            updateChecking -> "Buscando…"
+                            downloadingUpdate -> "Descargando…"
+                            else -> "Buscar actualización"
+                        },
+                        enabled = !pending && !updateChecking && !downloadingUpdate,
+                        containerColor = pixelActionColor(),
+                        contentColor = pixelOnActionColor(),
+                        onClick = { checkForUpdatesManually() },
                     )
                 }
             }
@@ -1718,6 +1947,49 @@ fun ConfigScreen(
             }
         }
         }
+    }
+
+    // Popup de actualización tras la búsqueda manual: el mismo
+    // `UpdateDialog` del arranque en el shell, sin tocar su comportamiento
+    // allí. «Más tarde» persiste el descartado como en el shell;
+    // «Actualizar» descarga dentro de la app (ver startUpdateDownload).
+    val updateInfoBeingShown = updateInfoToShow
+    if (updateInfoBeingShown != null) {
+        UpdateDialog(
+            info = updateInfoBeingShown,
+            onLater = {
+                updateInfoToShow = null
+                scope.launch {
+                    try {
+                        repository.setDismissedUpdateVersionCode(
+                            updateInfoBeingShown.latestVersionCode,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // El diálogo ya está cerrado; si el guardado falla,
+                        // la versión podrá avisarse en un chequeo próximo.
+                    }
+                }
+            },
+            onUpdate = { startUpdateDownload(updateInfoBeingShown) },
+        )
+    }
+    if (showInstallPermissionDialog) {
+        InstallPermissionDialog(
+            onOpenSettings = {
+                showInstallPermissionDialog = false
+                apkInstaller.openInstallPermissionSettings(context)
+            },
+            onCancel = { showInstallPermissionDialog = false },
+        )
+    }
+    if (downloadingUpdate) {
+        DownloadUpdateDialog(
+            downloadedBytes = downloadDownloadedBytes,
+            totalBytes = downloadTotalBytes,
+            onCancelDownload = { cancelUpdateDownload() },
+        )
     }
 
     val missionBeingEdited = editingMission
@@ -3197,6 +3469,154 @@ private fun EditCustomShopItemDialog(
                     color = pixelSecondaryText(),
                 )
             }
+        },
+    )
+}
+
+/**
+ * Texto en español por tipo de fallo de descarga, tal como sugiere el
+ * KDoc de `ApkDownloader` en la capa de sistema. El detalle técnico de
+ * `Network`/`Io` no se pinta: es para diagnóstico, no para la persona.
+ */
+private fun downloadErrorText(error: ApkDownloadError): String = when (error) {
+    ApkDownloadError.InvalidUrl -> "La dirección de descarga no es válida."
+    is ApkDownloadError.Http ->
+        "El servidor de descargas no respondió (código ${error.code})."
+    ApkDownloadError.TooLarge -> "El archivo descargado es demasiado grande."
+    ApkDownloadError.EmptyResponse -> "La descarga venía vacía."
+    is ApkDownloadError.Network ->
+        "Sin conexión o la descarga se cortó. Inténtalo de nuevo."
+    is ApkDownloadError.Io -> "No se pudo guardar la actualización en el móvil."
+}
+
+/** Bytes en MB con un decimal (coma decimal en español), para el progreso. */
+private fun formatUpdateMegabytes(bytes: Long): String =
+    String.format(Locale("es", "ES"), "%.1f MB", bytes.coerceAtLeast(0L) / 1_048_576.0)
+
+/**
+ * Diálogo «Permiso necesario» (actualización dentro de la app): Android
+ * exige permitir instalar actualizaciones para dbLife en los Ajustes del
+ * sistema; sin ese permiso no se descarga ni se abre el instalador.
+ * «Abrir ajustes» lleva allí vía `ApkInstaller`; «Cancelar» (o el Atrás
+ * del sistema) vuelve a Configuración sin descargar nada.
+ */
+@Composable
+private fun InstallPermissionDialog(
+    onOpenSettings: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        containerColor = pixelCardElevatedColor(),
+        shape = RoundedCornerShape(16.dp),
+        title = {
+            Text(
+                text = "Permiso necesario",
+                fontSize = 20.sp,
+                lineHeight = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = pixelPrimaryText(),
+            )
+        },
+        text = {
+            Text(
+                text = "Android exige permitir instalar actualizaciones " +
+                    "para dbLife en Ajustes. Ábrelo, permite la instalación " +
+                    "para dbLife y vuelve a intentarlo.",
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                color = pixelSecondaryText(),
+            )
+        },
+        confirmButton = {
+            PixelActionButton(
+                text = "Abrir ajustes",
+                onClick = onOpenSettings,
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
+            )
+        },
+        dismissButton = {
+            PixelTonalButton(
+                text = "Cancelar",
+                onClick = onCancel,
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
+            )
+        },
+    )
+}
+
+/**
+ * Diálogo de progreso «Descargando actualización…»: barra lineal
+ * determinista con porcentaje y MB cuando el servidor anuncia el total
+ * (`totalBytes > 0`) e indeterminada si no lo anuncia (-1). No se cierra
+ * con el Atrás ni tocando fuera: la única salida es «Cancelar descarga»,
+ * que cancela el `Job` (el sistema borra el parcial) y vuelve a
+ * Configuración con el aviso tranquilo de cancelación.
+ */
+@Composable
+private fun DownloadUpdateDialog(
+    downloadedBytes: Long,
+    totalBytes: Long,
+    onCancelDownload: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { /* Solo se sale cancelando la descarga. */ },
+        containerColor = pixelCardElevatedColor(),
+        shape = RoundedCornerShape(16.dp),
+        title = {
+            Text(
+                text = "Descargando actualización…",
+                fontSize = 20.sp,
+                lineHeight = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = pixelPrimaryText(),
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
+            ) {
+                if (totalBytes > 0L) {
+                    val percent = ((downloadedBytes * 100L) / totalBytes)
+                        .toInt().coerceIn(0, 100)
+                    LinearProgressIndicator(
+                        progress = {
+                            (downloadedBytes.toFloat() / totalBytes.toFloat())
+                                .coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = pixelPrimaryColor(),
+                        trackColor = pixelSecondaryText().copy(alpha = 0.3f),
+                    )
+                    Text(
+                        text = "$percent % · ${formatUpdateMegabytes(downloadedBytes)} " +
+                            "de ${formatUpdateMegabytes(totalBytes)}",
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        color = pixelSecondaryText(),
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = pixelPrimaryColor(),
+                        trackColor = pixelSecondaryText().copy(alpha = 0.3f),
+                    )
+                    Text(
+                        text = "${formatUpdateMegabytes(downloadedBytes)} descargados",
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        color = pixelSecondaryText(),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            PixelActionButton(
+                text = "Cancelar descarga",
+                onClick = onCancelDownload,
+                modifier = Modifier.height(PixelSpacing.ButtonHeight),
+            )
         },
     )
 }

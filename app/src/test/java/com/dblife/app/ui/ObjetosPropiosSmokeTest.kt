@@ -448,7 +448,8 @@ class ObjetosPropiosSmokeTest {
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")
         crearYCompletarDiaria("PRUEBA diaria uno", 10)
 
-        // Tienda: el propio aparece tras los de serie con rareza/precio.
+        // Tienda: SOLO el propio (sin objetos de serie ni «Ropa y estilo»),
+        // con su rareza y precio, arriba del todo en la lista.
         assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Tienda del pueblo") }, "que se abra la tienda")
         esperar(
@@ -459,7 +460,14 @@ class ObjetosPropiosSmokeTest {
             },
             "que la fila del objeto propio aparezca con su rareza y precio",
         )
-        desplazar(2200f)
+        assertTrue(
+            "«Dado del destino» (serie) NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Dado del destino") },
+        )
+        assertTrue(
+            "«Ropa y estilo» NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Ropa y estilo") },
+        )
         captura("objetos-2-tienda")
 
         // Detalle: descripción propia y límite real «2/semana».
@@ -485,12 +493,21 @@ class ObjetosPropiosSmokeTest {
             { existeTexto("Compra realizada: PRUEBA propio.") },
             "que se confirme la compra del objeto propio",
         )
-        // El inventario vive en su pestaña: se navega por contenido
-        // «Inventario» y la loseta muestra el objeto con su insignia ×1.
+        // El inventario vive en su pestaña: rejilla de solo iconos. El
+        // nombre NO se ve en la rejilla; la loseta se afirma por su
+        // semántica y por su insignia ×1 visible.
         assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
         esperar(
-            { existeTexto("PRUEBA propio") },
-            "que el objeto propio aparezca en el inventario",
+            {
+                allNodes().any { nodo ->
+                    descDe(nodo).any { it.contains("PRUEBA propio, Común, ×1") }
+                }
+            },
+            "que el objeto propio aparezca en el inventario (semántica de la loseta)",
+        )
+        assertTrue(
+            "en la rejilla el nombre NO se muestra visible (solo iconos)",
+            !existeTexto("PRUEBA propio"),
         )
         esperar(
             { existeTexto("×1") },
@@ -498,10 +515,15 @@ class ObjetosPropiosSmokeTest {
         )
         captura("objetos-4-inventario")
 
-        // Al tocar la loseta se abre el detalle, que muestra «Tienes 1».
+        // Al tocar la loseta se abre el detalle: ahí SÍ se ve el nombre y
+        // se muestra «Tienes 1».
         assertTrue(
             "click en la loseta del objeto propio",
             clickPorDescripcion("PRUEBA propio, Común, ×1"),
+        )
+        esperar(
+            { existeTexto("PRUEBA propio") },
+            "que el detalle del inventario muestre el nombre del objeto propio",
         )
         esperar(
             { existeTexto("Tienes 1") },

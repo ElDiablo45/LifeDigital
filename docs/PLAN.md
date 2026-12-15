@@ -174,6 +174,10 @@ Con `Clock` inyectado, todo esto se testea sin tocar la hora real del móvil.
 - Ropa y accesorios comprables con monedas (algunos además exigen nivel) para personalizar el muñeco.
 - Tendero pixel art que atiende la tienda; la compra reproduce la animación de compra.
 
+> **Decisión del usuario (2026-12-15):** «la tienda no quiero que aparezca nada, solo los objetos que crees tú» y «Quitarla también» (por la sección «Ropa y estilo»). La **Tienda del pueblo solo lista objetos propios** creados en Configuración; los objetos de serie y los cosméticos ya no se ofrecen en la tienda (el dominio los conserva y lo ya comprado se usa/equipa desde la pestaña Inventario). Esta decisión **sustituye a PLAN/spec en este punto** (lo descrito arriba sobre escudo/frasco/ropa comprables en la tienda y la spec de objetos personalizados).
+>
+> **Firma de releases (bloqueante para pasar a `main`):** cada release de GitHub Actions se firma con una clave debug nueva (certificados distintos por versión), así que Android rechaza la instalación in-place de una actualización sobre otra firma. La actualización dentro de la app descarga y abre el instalador, pero el último paso falla hasta unificar **una clave estable fuera de git** (PC + secreto en CI). Decisión pendiente del usuario.
+
 ### Economía (estudio previo, más adelante)
 - Los valores de esta sección (recompensas 10/50/200, escudo 40, frasco 60, precios de ropa y del
   mercado negro) son **provisionales** mientras no se haga el estudio de economía.

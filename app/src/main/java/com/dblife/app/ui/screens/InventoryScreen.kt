@@ -10,11 +10,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -31,13 +30,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -53,6 +52,7 @@ import com.dblife.app.domain.Player
 import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.ShopEffectType
+import com.dblife.app.ui.components.CharacterImage
 import com.dblife.app.ui.components.PixelTonalButton
 import com.dblife.app.ui.components.pixelCardColor
 import com.dblife.app.ui.components.pixelCardElevation
@@ -93,18 +93,24 @@ private data class InventoryEntry(
 )
 
 /**
- * Inventario profesional (pestaña propia de la barra inferior): fondo plano
- * del tema único, título «Inventario» y, si hay objetos, rejilla de losetas
- * oscuras `surface` con borde del color de la rareza y resplandor suave solo
- * en la loseta (patrón de la tienda), icono Lucide blanco centrado e insignia
- * de cantidad en píldora de rareza. Al tocar una loseta se abre el detalle en
- * `Dialog` (misma carta que el detalle de tienda) con rareza, «Tienes N»,
- * descripción, efecto y las acciones de uso según el objeto. Si el stock
- * llega a 0 al usar, la entrada desaparece de la lista resuelta y el detalle
- * se cierra solo.
+ * Inventario (pestaña propia de la barra inferior), como la referencia del
+ * usuario: fondo plano del tema único, el muñeco centrado arriba en una
+ * franja de ~140 dp sin marco de tarjeta (sobre el fondo, igual que en
+ * Inicio), título «Inventario» grande a la izquierda y, si hay objetos,
+ * rejilla de SOLO ICONOS en 5 columnas de losetas cuadradas `surface` con
+ * borde del color de la rareza y resplandor suave solo en el borde, icono
+ * Lucide blanco centrado e insignia «×N» siempre visible. Sin nombre
+ * visible bajo el icono: la semántica fusionada de cada loseta conserva
+ * «<nombre>, <rareza>, ×<cantidad>». Al tocar una loseta se abre el detalle
+ * en `Dialog` (misma carta que el detalle de tienda) con rareza,
+ * «Tienes N», descripción, efecto y las acciones de uso según el objeto.
+ * Si el stock llega a 0 al usar, la entrada desaparece de la lista resuelta
+ * y el detalle se cierra solo. Sin objetos: avatar + título + tarjeta con
+ * «Todavía no tienes objetos en el inventario.».
  *
- * Rejilla: 4 columnas; por debajo de 340 dp de ancho disponible baja a 3
- * para que las losetas no se recorten en pantallas estrechas (320 dp).
+ * Rejilla: `GridCells.Fixed(5)` siempre. A 320 dp de ancho de pantalla
+ * (márgenes laterales de 16 dp y huecos de 8 dp) cada loseta mide
+ * (320 − 32 − 4·8) / 5 = 51,2 dp, por encima de los 48 dp mínimos.
  */
 @Composable
 fun InventoryScreen(
@@ -132,6 +138,11 @@ fun InventoryScreen(
     )
     val cosmetics by repository.cosmetics.collectAsStateWithLifecycle(
         initialValue = CosmeticState(),
+    )
+    // Imagen del personaje elegida en Configuración (null si no hay ninguna),
+    // igual que en Inicio: se pinta en la franja superior sin marco.
+    val characterImagePath by repository.characterImagePath.collectAsStateWithLifecycle(
+        initialValue = null,
     )
 
     val scope = rememberCoroutineScope()
@@ -665,10 +676,26 @@ fun InventoryScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepMedium),
         ) {
+            // Franja del muñeco (~140 dp, centrado, sin marco de tarjeta):
+            // el personaje entero (cabeza→pies, `Fit` en `CharacterImage`)
+            // sobre el fondo plano, como en la foto de referencia y en la
+            // cabecera de Inicio.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CharacterImage(
+                    path = characterImagePath,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Text(
                 text = "Inventario",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 32.sp,
+                lineHeight = 38.sp,
+                fontWeight = FontWeight.ExtraBold,
                 color = pixelPrimaryText(),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -723,25 +750,25 @@ fun InventoryScreen(
                     )
                 }
             } else {
-                BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    // 4 columnas; en estrecho (p. ej. 320 dp) 3, sin recortar losetas.
-                    val columns = if (maxWidth < 340.dp) 3 else 4
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(columns),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = PixelSpacing.ScrollEndPadding),
-                        horizontalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
-                        verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepSmall),
-                    ) {
-                        items(inventoryEntries, key = { it.key }) { entry ->
-                            InventoryTile(
-                                entry = entry,
-                                onClick = {
-                                    errorMessage = null
-                                    selectedKey = entry.key
-                                },
-                            )
-                        }
+                // Rejilla de solo iconos: 5 columnas fijas con hueco de 8 dp.
+                // A 320 dp de pantalla la loseta mide 51,2 dp (≥ 48 dp).
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(5),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = PixelSpacing.ScrollEndPadding),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(inventoryEntries, key = { it.key }) { entry ->
+                        InventoryTile(
+                            entry = entry,
+                            onClick = {
+                                errorMessage = null
+                                selectedKey = entry.key
+                            },
+                        )
                     }
                 }
             }
@@ -764,82 +791,99 @@ fun InventoryScreen(
 }
 
 /**
- * Loseta de la rejilla: `surface` oscura con borde del color de la rareza y
- * resplandor suave solo en su borde (banda translúcida + sombra tintada,
- * patrón de la tienda), icono Lucide blanco centrado, insignia «×N» arriba
- * a la izquierda en píldora del color de rareza con texto oscuro y el nombre
- * debajo a 2 líneas como máximo. Semántica fusionada
- * «<nombre>, <rareza>, ×<cantidad>».
+ * Loseta cuadrada de la rejilla (solo icono, sin nombre visible), recompuesta
+ * limpia tras comparar con la foto de referencia campo a campo:
+ * - Ocupa toda la celda (`aspectRatio(1f)`); radio de esquina PROPORCIONAL
+ *   al lado (~13 % de la loseta, como en la foto: a 320 dp ≈ 6,7 dp y a
+ *   411 dp ≈ 9 dp, no un fijo que en estrecho redondea de más).
+ * - Fondo `surface` y borde de 2 dp del color de la rareza.
+ * - Resplandor suave SOLO en el borde: dos bandas translúcidas tras la
+ *   loseta (`drawBehind`) expandidas 2 y 4 dp, cuyo radio es siempre
+ *   esquina+expansión (sin el halo rectangular desacoplado ni la sombra
+ *   tintada desplazada de antes). Caen en el hueco de 8 dp entre losetas
+ *   sin encoger la loseta ni restar tamaño táctil.
+ * - Insignia «×N» SIEMPRE visible (también ×1) en la esquina superior
+ *   izquierda: píldora del color de rareza con texto oscuro a 14 sp,
+ *   pegada al borde (2 dp arriba, 3 dp a la izquierda) como en la foto.
+ * - Icono Lucide blanco centrado horizontalmente y centrado VERTICAL en el
+ *   área que queda bajo la insignia (reserva superior de 18 dp): su borde
+ *   superior queda siempre por debajo de la píldora (a 320 dp la píldora
+ *   termina ~19 dp y el icono empieza ~22 dp; a 411 dp, ~26 dp), así la
+ *   insignia nunca tapa el glifo —ni la punta de la gema— aunque «×10»
+ *   ensanche la píldora. Tamaño proporcional (~50 % del lado, como en la
+ *   foto; el glifo Lucide lleva además su propio margen interno).
+ * Sin `clip` de tarjeta: nada recorta la insignia en pantallas estrechas.
+ * Semántica fusionada «<nombre>, <rareza>, ×<cantidad>» intacta.
  */
 @Composable
 private fun InventoryTile(
     entry: InventoryEntry,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    // Banda translúcida del color de rareza alrededor de la loseta: el
-    // resplandor suave visible en captura (la sombra tintada sola apenas
-    // se percibe sobre el fondo oscuro), como en `RarityIconTile`.
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .background(entry.rarity.color.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
-            .padding(3.dp),
+            .aspectRatio(1f),
     ) {
+        val tile = maxWidth
+        val corner = (tile * 0.13f).coerceIn(6.dp, 12.dp)
+        val shape = RoundedCornerShape(corner)
+        val iconSize = (tile * 0.50f).coerceIn(24.dp, 36.dp)
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 96.dp)
-                .shadow(
-                    elevation = 8.dp,
-                    shape = shape,
-                    ambientColor = entry.rarity.color,
-                    spotColor = entry.rarity.color,
-                )
+                .fillMaxSize()
+                // Resplandor tras el borde en dos pasos (2 dp al 22 % y
+                // 4 dp al 10 %): halo suave y uniforme alrededor, con el
+                // radio creciendo con la expansión.
+                .drawBehind {
+                    listOf(4.dp to 0.10f, 2.dp to 0.22f).forEach { (expandDp, alpha) ->
+                        val expand = expandDp.toPx()
+                        val radius = (corner + expandDp).toPx()
+                        drawRoundRect(
+                            color = entry.rarity.color.copy(alpha = alpha),
+                            topLeft = Offset(-expand, -expand),
+                            size = Size(size.width + expand * 2, size.height + expand * 2),
+                            cornerRadius = CornerRadius(radius, radius),
+                        )
+                    }
+                }
                 .background(PixelColors.Surface, shape)
-                .border(1.5.dp, entry.rarity.color, shape)
-                .clip(shape)
+                .border(2.dp, entry.rarity.color, shape)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "${entry.title}, ${entry.rarity.label}, ×${entry.quantity}"
+                    contentDescription =
+                        "${entry.title}, ${entry.rarity.label}, ×${entry.quantity}"
                 }
                 .clickable { onClick() },
         ) {
-            Column(
+            // Icono centrado en el área libre bajo la insignia: la reserva
+            // superior garantiza la separación vertical píldora↔glifo.
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 6.dp, end = 6.dp, top = 14.dp, bottom = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                    .padding(top = 18.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                WhiteShopIcon(iconKey = entry.iconKey, modifier = Modifier.size(28.dp))
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = entry.title,
-                    fontSize = 12.sp,
-                    lineHeight = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PixelColors.TextPrimary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                WhiteShopIcon(iconKey = entry.iconKey, modifier = Modifier.size(iconSize))
             }
-            // Insignia de cantidad: píldora del color de la rareza, texto oscuro.
+            // Insignia de cantidad en la esquina, pegada al borde.
             Surface(
                 color = entry.rarity.color,
                 shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(6.dp),
+                    .padding(start = 3.dp, top = 2.dp),
             ) {
                 Text(
-                    text = "×${entry.quantity}",
-                    fontSize = 12.sp,
+                    // Tope visible a «×99+» para que la píldora nunca
+                    // desborde la loseta (la semántica conserva la cifra real).
+                    text = if (entry.quantity > 99) "×99+" else "×${entry.quantity}",
+                    fontSize = 14.sp,
                     lineHeight = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = PixelColors.Background,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                 )
             }
         }

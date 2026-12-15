@@ -32,8 +32,8 @@ import java.io.FileOutputStream
  * mismo patrón directo por semántica que Fase 1): abre la shell real,
  * entra en Configuración, añade un reto castigo, vuelve a Inicio, crea una
  * misión enlazada a ese reto, comprueba que la tarjeta de resurrección NO
- * aparece con vidas > 0 y que el Mercado muestra las filas del Escudo y el
- * Frasco con precios y rarezas, y el inventario vacío (sin filas a 0).
+ * aparece con vidas > 0, que el Mercado (solo objetos propios) muestra su
+ * estado vacío guía sin objetos de serie, y el inventario vacío.
  * Guarda capturas fase2-*.png en build/test-screenshots/.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -317,16 +317,47 @@ class Fase2AppSmokeTest {
             allNodes().none { textosDe(it).contains("Misión de resurrección") },
         )
 
-        // Mercado real (tienda por rarezas): Escudo y Frasco como filas de
-        // la lista con sus precios y chips de rareza. El inventario (vacío,
-        // sin losetas con stock > 0) se comprueba en su pestaña, abajo.
+        // Mercado real: la Tienda SOLO lista objetos propios del usuario;
+        // sin ninguno se ve el estado vacío guía y ningún objeto de serie
+        // (Escudo, Frasco…) ni la antigua «Ropa y estilo». El inventario
+        // (vacío, sin losetas con stock > 0) se comprueba en su pestaña.
         assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
-        esperar({ existeTexto("Escudo") }, "que el Mercado muestre la fila «Escudo»")
         assertTrue("debe verse la cinta «Tienda del pueblo»", existeTexto("Tienda del pueblo"))
-        assertTrue("debe verse «Frasco de vida» en la lista", existeTexto("Frasco de vida"))
-        assertTrue("precio del escudo visible", existeTexto("40 monedas"))
-        assertTrue("precio del frasco visible", existeTexto("60 monedas"))
-        assertTrue("chip de rareza del frasco visible", existeTexto("Épica"))
+        esperar(
+            {
+                existeTexto(
+                    "Todavía no tienes objetos en la tienda. " +
+                        "Crea los tuyos en Configuración → Objetos de la tienda.",
+                )
+            },
+            "que sin objetos propios la tienda guíe a Configuración",
+        )
+        // Esperar al HUD real antes de las ausencias: la guía también se
+        // ve con el initialValue vacío, sin que shopItems haya emitido.
+        esperar(
+            {
+                allNodes().any {
+                    descDe(it).any { descripcion -> descripcion.startsWith("Monedas:") }
+                }
+            },
+            "que el HUD del Mercado pinte las monedas",
+        )
+        assertTrue(
+            "«Escudo» (serie) NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Escudo") },
+        )
+        assertTrue(
+            "«Frasco de vida» (serie) NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Frasco de vida") },
+        )
+        assertTrue(
+            "«Dado del destino» (serie) NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Dado del destino") },
+        )
+        assertTrue(
+            "«Ropa y estilo» NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Ropa y estilo") },
+        )
         assertTrue(
             "sin stock no hay fila de escudos",
             allNodes().none { textosDe(it).contains("Escudo: 0") },
@@ -348,6 +379,12 @@ class Fase2AppSmokeTest {
         assertTrue(
             "el inventario vacío lo explica",
             existeTexto("Todavía no tienes objetos en el inventario."),
+        )
+        // La cabecera pinta el muñeco (`CharacterImage` decodifica en IO):
+        // se espera a su semántica «Tu personaje» antes de capturar.
+        esperar(
+            { allNodes().any { descDe(it).contains("Tu personaje") } },
+            "que el Inventario vacío pinte el muñeco arriba («Tu personaje»)",
         )
         captura("fase2-6-inventario-vacio")
 

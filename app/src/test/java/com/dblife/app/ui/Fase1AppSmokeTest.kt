@@ -286,7 +286,27 @@ class Fase1AppSmokeTest {
         )
 
         assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
-        esperar({ existeTexto("Escudo") }, "que Mercado muestre el Escudo de la Fase 2")
+        esperar(
+            { existeTexto("Tienda del pueblo") },
+            "que Mercado abra la Tienda del pueblo",
+        )
+        esperar(
+            {
+                existeTexto(
+                    "Todavía no tienes objetos en la tienda. " +
+                        "Crea los tuyos en Configuración → Objetos de la tienda.",
+                )
+            },
+            "que sin objetos propios la tienda guíe a Configuración",
+        )
+        esperar(
+            { allNodes().any { descDe(it).contains("Monedas: 10") } },
+            "que el HUD del Mercado pinte Monedas: 10",
+        )
+        assertTrue(
+            "ningún objeto de serie (Escudo) aparece en la tienda",
+            !existeTexto("Escudo"),
+        )
         captura("3-mercado")
 
         // Diagnóstico si algo cambia: vuelca los textos visibles.

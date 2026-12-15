@@ -191,8 +191,13 @@ private fun JSONObject.requiredNonBlankString(name: String): String? {
     return raw.trim().ifEmpty { null }
 }
 
-/** URL `https` sin espacios y con host; cualquier otra cosa, false. */
-private fun String.isHttpsUrl(): Boolean {
+/**
+ * URL `https` sin espacios y con host; cualquier otra cosa, false.
+ * `internal` (antes `private` de este fichero) para compartir la misma
+ * validación defensiva con la descarga del APK ([ApkDownloader]) sin
+ * duplicarla; la API pública de este fichero no cambia.
+ */
+internal fun String.isHttpsUrl(): Boolean {
     if (any { it.isWhitespace() }) return false
     return try {
         val parsed = URL(this)

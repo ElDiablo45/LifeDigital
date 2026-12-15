@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider de la autoactualización (system/update): expone SOLO
+     la carpeta de descargas de la caché (cacheDir/updates/), donde
+     ApkDownloader deja el APK. Nada de filesDir entero ni de
+     almacenamiento externo: el instalador del sistema recibe un
+     content:// acotado a esa carpeta. -->
+<paths>
+    <cache-path
+        name="updates"
+        path="updates/" />
+</paths>

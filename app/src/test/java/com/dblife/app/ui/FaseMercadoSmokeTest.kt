@@ -2,6 +2,7 @@ package com.dblife.app.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -12,8 +13,17 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.dblife.app.LifeDigitalApp
+import com.dblife.app.domain.BlackLimitType
+import com.dblife.app.domain.CustomShopItemDraft
+import com.dblife.app.domain.MissionFrequency
+import com.dblife.app.domain.ShopCatalog
+import com.dblife.app.domain.ShopEffectType
+import com.dblife.app.domain.ShopRarity
 import com.dblife.app.ui.theme.LocalPixelBreathing
 import com.dblife.app.ui.theme.PixelTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -28,13 +38,18 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Prueba de humo del Mercado rediseñado (tienda) sin emulador ni móvil
- * físico (Robolectric, mismo patrón directo por semántica que Fase 1/2):
- * crea y completa 3 misiones diarias hasta reunir 30 monedas, abre el
- * Mercado, comprueba las 9 filas por rareza con su precio, toca la fila
- * del Café del granjero (25) para abrir su detalle (con el límite
- * semanal), lo compra desde dentro, lo activa desde el inventario y
- * verifica la tira de efectos («Café activo»). Capturas mercado-*.png.
+ * Prueba de humo del Mercado (tienda) sin emulador ni móvil físico
+ * (Robolectric, mismo patrón directo por semántica que Fase 1/2): crea y
+ * completa 3 misiones diarias hasta reunir 30 monedas y abre el Mercado
+ * vacío (guía a Configuración, sin ningún objeto de serie ni «Ropa y
+ * estilo»). Después siembra vía repositorio (modo inicial: aplica al
+ * instante) un objeto PROPIO «PRUEBA café propio» (25, Común, doble XP
+ * hoy), comprueba que es lo único listado, lo compra desde su detalle
+ * (con el límite semanal), lo activa desde el Inventario (rejilla de
+ * solo iconos: el nombre se afirma por semántica en la loseta y visible
+ * en el detalle) y verifica la tira de efectos («Café activo»).
+ * Capturas mercado-*.png e inventario-*.png. Otro test fija la rejilla
+ * del Inventario a 320 dp de ancho (loseta ≥ 48 dp, insignia legible).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -153,6 +168,44 @@ class FaseMercadoSmokeTest {
 
     private fun hayMonedas(cantidad: Int): Boolean =
         allNodes().any { descDe(it).contains("Monedas: $cantidad") }
+
+    private fun existeDescripcion(descripcion: String): Boolean =
+        allNodes().any { descDe(it).contains(descripcion) }
+
+    /**
+     * Siembra un objeto propio vía repositorio (modo inicial, sin setup:
+     * aplica al instante, patrón de FasePersonajeContadoresSmokeTest).
+     * Devuelve su clave y afirma el prefijo `custom_` del repo.
+     */
+    private fun sembrarObjetoPropio(
+        titulo: String,
+        descripcion: String,
+        precio: Int,
+        rareza: ShopRarity,
+        efecto: ShopEffectType,
+        icono: String = "coffee",
+        limite: Int = 2,
+    ): String {
+        val repository =
+            (composeRule.activity.applicationContext as LifeDigitalApp).container.repository
+        val key = runBlocking {
+            repository.createCustomShopItem(
+                CustomShopItemDraft(
+                    title = titulo,
+                    description = descripcion,
+                    priceCoins = precio,
+                    limitType = BlackLimitType.WEEKLY,
+                    limitCount = limite,
+                    rarity = rareza,
+                    iconKey = icono,
+                    effectType = efecto,
+                ),
+            )
+        }
+        assertTrue("la clave propia debe empezar por custom_: $key", key.startsWith("custom_"))
+        pump()
+        return key
+    }
 
     private fun clickPorTexto(texto: String): Boolean {
         pump()
@@ -298,6 +351,241 @@ class FaseMercadoSmokeTest {
         println("Captura guardada: ${out.absolutePath}")
     }
 
+    /**
+     * Deja tiempo a la decodificación en IO de la imagen propia (mismo
+     * patrón que FasePersonajeContadoresSmokeTest): la semántica
+     * «Tu personaje» es igual para defecto y propia, así que solo la
+     * captura delata si ya se asentó la nueva.
+     */
+    private fun asentarDecodificacion() {
+        repeat(40) {
+            pump()
+            Thread.sleep(25)
+        }
+        pump()
+    }
+
+    /**
+     * Siembra una imagen PROPIA vertical (120×240: cabeza amarilla arriba,
+     * cuerpo azul abajo) vía `setCharacterImagePath` y afirma la ruta en
+     * el Flow (patrón de FasePersonajeContadoresSmokeTest, sin tocar la
+     * galería del sistema).
+     */
+    private fun sembrarImagenPropiaRetrato() {
+        val activity = composeRule.activity
+        val repository =
+            (activity.applicationContext as LifeDigitalApp).container.repository
+        val imagen = File(activity.filesDir, "character_image_inventario.png")
+        val bitmap = Bitmap.createBitmap(120, 240, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val piel = Paint().apply { color = android.graphics.Color.rgb(250, 220, 120) }
+        canvas.drawCircle(60f, 52f, 34f, piel)
+        val ropa = Paint().apply { color = android.graphics.Color.rgb(60, 110, 220) }
+        canvas.drawRect(26f, 96f, 94f, 224f, ropa)
+        FileOutputStream(imagen).use { out ->
+            assertTrue(
+                "el PNG temporal se escribe",
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out),
+            )
+        }
+        runBlocking {
+            repository.setCharacterImagePath(imagen.absolutePath)
+            org.junit.Assert.assertEquals(
+                imagen.absolutePath,
+                repository.characterImagePath.first(),
+            )
+        }
+        pump()
+    }
+
+    /**
+     * Siembra REJILLA LLENA vía repositorio (sin pasar por la Tienda):
+     * 4 mensuales (+800) financian los 9 objetos de serie (×1/×2), 10
+     * objetos PROPIOS de las 5 rarezas comprados ×3/×2/×1/×3/×1 y
+     * ×2/×1/×1/×2/×1 (precio 10, límite semanal 5) y la mochila
+     * cosmética poseída. Total 20 entradas = 4 filas completas de 5,
+     * como la foto de referencia. Las compras devuelven true o el
+     * test falla en el origen.
+     */
+    private fun sembrarRejillaLlena() {
+        val repository =
+            (composeRule.activity.applicationContext as LifeDigitalApp).container.repository
+        val comprasPropias = mutableListOf<Pair<String, Int>>()
+        runBlocking {
+            repeat(4) { indice ->
+                val resultado = repository.createMission(
+                    name = "PRUEBA mensual rejilla $indice",
+                    iconKey = "moon",
+                    frequency = MissionFrequency.MONTHLY,
+                    targetQty = 1,
+                )
+                val id = resultado.missionId
+                    ?: error("La misión mensual $indice debía crearse de inmediato")
+                repository.addProgress(id, 1)
+            }
+        }
+        pump()
+        fun comprar(clave: String, veces: Int) {
+            runBlocking {
+                repeat(veces) {
+                    assertTrue(
+                        "compra de $clave (${it + 1}/$veces)",
+                        repository.buyItem(clave),
+                    )
+                }
+            }
+            pump()
+        }
+        // Serie en orden de catálogo: Básico ×2/×2, Común ×1/×2,
+        // Rara ×1/×2, Épica ×1/×1 y Legendaria ×1.
+        comprar(ShopCatalog.DICE, 2)
+        comprar(ShopCatalog.HOURGLASS, 2)
+        comprar(ShopCatalog.COFFEE, 1)
+        comprar(ShopCatalog.LIGHT_BOOTS, 2)
+        comprar(ShopCatalog.MYSTERY_SEED, 1)
+        comprar(ShopCatalog.SHIELD, 2)
+        comprar(ShopCatalog.STREAK_UMBRELLA, 1)
+        comprar(ShopCatalog.LIFE_FLASK, 1)
+        comprar(ShopCatalog.CAMPING_DAY, 1)
+        // Propios: una de cada rareza, cantidades variadas (la gema ×3
+        // es la loseta conflictiva insignia↔icono a 320 dp).
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA gema común",
+            descripcion = "Gema propia de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.COMUN,
+            efecto = ShopEffectType.DOUBLE_XP_TODAY,
+            icono = "gem",
+            limite = 5,
+        ) to 3
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA estrella rara",
+            descripcion = "Estrella propia de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.RARA,
+            efecto = ShopEffectType.DOUBLE_COINS_TODAY,
+            icono = "star",
+            limite = 5,
+        ) to 2
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA llave épica",
+            descripcion = "Llave propia de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.EPICA,
+            efecto = ShopEffectType.PLANT_SEED,
+            icono = "key",
+            limite = 5,
+        ) to 1
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA regalo legendaria",
+            descripcion = "Regalo propio de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.LEGENDARIA,
+            efecto = ShopEffectType.PROTECT_STREAK,
+            icono = "gift",
+            limite = 5,
+        ) to 3
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA hoja básica",
+            descripcion = "Hoja propia de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.BASICO,
+            efecto = ShopEffectType.REST_TOMORROW,
+            icono = "leaf",
+            limite = 5,
+        ) to 1
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA sol épica",
+            descripcion = "Sol propio de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.EPICA,
+            efecto = ShopEffectType.DOUBLE_COINS_TODAY,
+            icono = "sun",
+            limite = 5,
+        ) to 2
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA libro rara",
+            descripcion = "Libro propio de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.RARA,
+            efecto = ShopEffectType.COMPLETE_TODAY_NO_REWARD,
+            icono = "book",
+            limite = 5,
+        ) to 1
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA corazón legendaria",
+            descripcion = "Corazón propio de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.LEGENDARIA,
+            efecto = ShopEffectType.LIFE_OR_ANNUL,
+            icono = "heart",
+            limite = 5,
+        ) to 1
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA agua básica",
+            descripcion = "Agua propia de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.BASICO,
+            efecto = ShopEffectType.EXTEND_DEADLINE_24H,
+            icono = "water",
+            limite = 5,
+        ) to 2
+        comprasPropias += sembrarObjetoPropio(
+            titulo = "PRUEBA espada común",
+            descripcion = "Espada propia de prueba para la rejilla llena.",
+            precio = 10,
+            rareza = ShopRarity.COMUN,
+            efecto = ShopEffectType.HALVE_PUNISHMENT,
+            icono = "sword",
+            limite = 5,
+        ) to 1
+        comprasPropias.forEach { (clave, veces) -> comprar(clave, veces) }
+        // Cosmético poseído (mochila, nivel 2): la 20ª loseta.
+        runBlocking {
+            assertTrue(
+                "compra de la mochila cosmética",
+                repository.buyCosmetic(com.dblife.app.domain.CosmeticCatalog.BACKPACK),
+            )
+        }
+        pump()
+    }
+
+    /** Afirma por semántica las 20 losetas de la rejilla llena (sin nombres visibles). */
+    private fun afirmarRejillaLlena() {
+        val esperadas = listOf(
+            "Dado del destino, Básico, ×2",
+            "Reloj de arena, Básico, ×2",
+            "Café del granjero, Común, ×1",
+            "Botas ligeras, Común, ×2",
+            "Semilla misteriosa, Rara, ×1",
+            "Escudo, Rara, ×2",
+            "Paraguas de racha, Épica, ×1",
+            "Frasco de vida, Épica, ×1",
+            "Día de acampada, Legendaria, ×1",
+            "PRUEBA gema común, Común, ×3",
+            "PRUEBA estrella rara, Rara, ×2",
+            "PRUEBA llave épica, Épica, ×1",
+            "PRUEBA regalo legendaria, Legendaria, ×3",
+            "PRUEBA hoja básica, Básico, ×1",
+            "PRUEBA sol épica, Épica, ×2",
+            "PRUEBA libro rara, Rara, ×1",
+            "PRUEBA corazón legendaria, Legendaria, ×1",
+            "PRUEBA agua básica, Básico, ×2",
+            "PRUEBA espada común, Común, ×1",
+            "Mochila, Rara, ×1",
+        )
+        esperadas.forEach { descripcion ->
+            esperar(
+                { existeDescripcion(descripcion) },
+                "que la loseta «$descripcion» aparezca en la rejilla",
+            )
+        }
+        assertTrue(
+            "en la rejilla los nombres NO se muestran visibles (solo iconos)",
+            listOf("PRUEBA gema común", "Escudo", "Mochila").none { existeTexto(it) },
+        )
+    }
+
     // ---------- Flujo Mercado ----------
 
     private fun crearYCompletarDiaria(nombre: String, monedasEsperadas: Int) {
@@ -336,92 +624,136 @@ class FaseMercadoSmokeTest {
     }
 
     @Test
-    fun comprarCafeYActivarloMuestraEfecto() {
+    fun comprarCafePropioYActivarloMuestraEfecto() {
         pump()
 
-        // 3 diarias completadas (+10 cada una) = 30 monedas para el café (25).
+        // 3 diarias completadas (+10 cada una) = 30 monedas para el café
+        // propio (25) que se siembra más abajo.
         crearYCompletarDiaria("PRUEBA-uno", 10)
         crearYCompletarDiaria("PRUEBA-dos", 20)
         crearYCompletarDiaria("PRUEBA-tres", 30)
 
+        // Tienda SIN propios: estado vacío guía a Configuración, ningún
+        // objeto de serie («Dado del destino») y sin «Ropa y estilo».
         assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Tienda del pueblo") }, "que se abra la nueva tienda")
-        esperar({ existeTexto("Escudo") }, "que la fila del Escudo aparezca en la lista")
-
-        // Los 9 objetos con su rareza y su precio según el catálogo.
-        verificarTarjeta("Dado del destino", "15 monedas", "Básico")
-        verificarTarjeta("Reloj de arena", "20 monedas", "Básico")
-        verificarTarjeta("Café del granjero", "25 monedas", "Común")
-        verificarTarjeta("Botas ligeras", "25 monedas", "Común")
-        verificarTarjeta("Semilla misteriosa", "35 monedas", "Rara")
-        verificarTarjeta("Escudo", "40 monedas", "Rara")
-        verificarTarjeta("Paraguas de racha", "50 monedas", "Épica")
-        verificarTarjeta("Frasco de vida", "60 monedas", "Épica")
-        verificarTarjeta("Día de acampada", "80 monedas", "Legendaria")
-
-        desplazar(1150f)
-        captura("mercado-0-tienda")
-
-        // Tocar la fila abre el detalle (misma carta grande): descripción,
-        // límite semanal y el «Comprar» dentro, habilitado con 30 monedas.
+        esperar(
+            {
+                existeTexto(
+                    "Todavía no tienes objetos en la tienda. " +
+                        "Crea los tuyos en Configuración → Objetos de la tienda.",
+                )
+            },
+            "que la tienda vacía guíe a Configuración → Objetos de la tienda",
+        )
+        // Esperar a que el HUD pinte el saldo real (30) antes de afirmar
+        // ausencias/capturar: las aserciones de «sin serie» deben correr
+        // con el catálogo ya emitido, no con el initialValue vacío.
+        esperar({ hayMonedas(30) }, "que el HUD del Mercado pinte Monedas: 30")
         assertTrue(
-            "click en la fila del café",
-            clickPorDescripcion("Café del granjero, Común, 25 monedas"),
+            "«Dado del destino» (serie) NO debe aparecer en la tienda",
+            allNodes().none { textosDe(it).contains("Dado del destino") },
+        )
+        assertTrue(
+            "«Ropa y estilo» NO debe aparecer en la tienda",
+            allNodes().none { textosDe(it).contains("Ropa y estilo") },
+        )
+        captura("mercado-0-tienda-vacia")
+
+        // Sembrar el objeto propio vía repo (inicial: aplica al instante).
+        sembrarObjetoPropio(
+            titulo = "PRUEBA café propio",
+            descripcion = "Objeto propio de prueba con doble XP hasta el fin del día.",
+            precio = 25,
+            rareza = ShopRarity.COMUN,
+            efecto = ShopEffectType.DOUBLE_XP_TODAY,
         )
         esperar(
-            { existeTexto("Doble de experiencia hasta el fin del día de activación.") },
-            "que se abra el detalle del café con su descripción",
+            { existeDescripcion("PRUEBA café propio, Común, 25 monedas") },
+            "que la fila del objeto propio aparezca en la tienda",
+        )
+        // Con el propio ya visible, la serie sigue sin aparecer.
+        assertTrue(
+            "«Dado del destino» (serie) NO debe aparecer con el propio listado",
+            allNodes().none { textosDe(it).contains("Dado del destino") },
+        )
+        assertTrue(
+            "«Ropa y estilo» NO debe aparecer con el propio listado",
+            allNodes().none { textosDe(it).contains("Ropa y estilo") },
+        )
+        verificarTarjeta("PRUEBA café propio", "25 monedas", "Común")
+        captura("mercado-1-tienda-propia")
+
+        // Tocar la fila abre el detalle (misma carta grande): descripción
+        // propia, límite semanal y el «Comprar» dentro (30 monedas).
+        assertTrue(
+            "click en la fila del café propio",
+            clickPorDescripcion("PRUEBA café propio, Común, 25 monedas"),
+        )
+        esperar(
+            { existeTexto("Objeto propio de prueba con doble XP hasta el fin del día.") },
+            "que se abra el detalle del café propio con su descripción",
         )
         esperar(
             { existeTexto("2/semana") },
-            "que el detalle del café muestre su límite semanal",
+            "que el detalle del café propio muestre su límite semanal",
         )
-        captura("mercado-0b-detalle-cafe")
-        val botonCafe = nodoComprarTrasTitulo("Café del granjero")
-        assertTrue("debe localizarse el «Comprar» del detalle del café", botonCafe != null)
+        captura("mercado-1b-detalle-cafe-propio")
+        val botonCafe = nodoComprarTrasTitulo("PRUEBA café propio")
+        assertTrue("debe localizarse el «Comprar» del detalle del café propio", botonCafe != null)
         assertTrue(
-            "el «Comprar» del detalle del café NO debe estar deshabilitado",
+            "el «Comprar» del detalle del café propio NO debe estar deshabilitado",
             !estaDeshabilitado(botonCafe!!),
         )
 
-        assertTrue("click en Comprar del café", clickNodo(botonCafe))
+        assertTrue("click en Comprar del café propio", clickNodo(botonCafe))
         esperar({ existeTexto("Monedas: 5") }, "que el contador baje a 5 monedas")
         esperar(
-            { existeTexto("Compra realizada: Café del granjero.") },
-            "que se confirme la compra del café",
+            { existeTexto("Compra realizada: PRUEBA café propio.") },
+            "que se confirme la compra del café propio",
         )
-        // M5: al comprar desde el detalle, el detalle se cierra (su
+        // Al comprar desde el detalle, el detalle se cierra (su
         // descripción, solo presente ahí dentro, abandona el árbol).
         esperar(
-            { !existeTexto("Doble de experiencia hasta el fin del día de activación.") },
-            "que el detalle del café se cierre tras la compra",
+            { !existeTexto("Objeto propio de prueba con doble XP hasta el fin del día.") },
+            "que el detalle del café propio se cierre tras la compra",
         )
-        // El inventario vive en su pestaña: se navega por contenido
-        // «Inventario» y la loseta muestra el objeto con su insignia ×1.
+        // El inventario vive en su pestaña: rejilla de solo iconos. El
+        // nombre NO se ve en la rejilla; la loseta se afirma por su
+        // semántica «<nombre>, <rareza>, ×1» y su insignia ×1 visible.
         assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
         esperar(
-            { existeTexto("Café del granjero") },
-            "que el café aparezca en el inventario",
+            { existeDescripcion("PRUEBA café propio, Común, ×1") },
+            "que la loseta del café propio aparezca en el inventario (semántica)",
+        )
+        assertTrue(
+            "en la rejilla el nombre NO se muestra visible (solo iconos)",
+            !existeTexto("PRUEBA café propio"),
         )
         esperar(
             { existeTexto("×1") },
-            "que la loseta del café muestre la cantidad ×1",
+            "que la loseta del café propio muestre la cantidad ×1",
         )
         captura("inventario-1-rejilla")
 
-        // Al tocar la loseta se abre el detalle, que muestra «Tienes 1».
+        // Al tocar la loseta se abre el detalle: ahí SÍ se ve el nombre y
+        // se muestra «Tienes 1».
         assertTrue(
-            "click en la loseta del café",
-            clickPorDescripcion("Café del granjero, Común, ×1"),
+            "click en la loseta del café propio",
+            clickPorDescripcion("PRUEBA café propio, Común, ×1"),
+        )
+        esperar(
+            { existeTexto("PRUEBA café propio") },
+            "que el detalle del inventario muestre el nombre del objeto",
         )
         esperar(
             { existeTexto("Tienes 1") },
-            "que el detalle del café muestre «Tienes 1»",
+            "que el detalle del café propio muestre «Tienes 1»",
         )
         captura("inventario-2-detalle-cafe")
 
         assertTrue(
-            "click en «Activar hoy» del café",
+            "click en «Activar hoy» del café propio",
             clickPrimerHabilitadoPorTexto("Activar hoy"),
         )
         // Al agotar el stock el detalle se cierra (vuelve la rejilla).
@@ -442,5 +774,112 @@ class FaseMercadoSmokeTest {
 
         val fallo = allNodes().flatMap { textosDe(it) }.distinct()
         if (fallo.isEmpty()) fail("La app no muestra ningún texto")
+    }
+
+    /**
+     * Rejilla del Inventario a 320 dp: siembra una mensual vía repo (+200),
+     * un objeto propio de 25 y lo compra dos veces (×2). A ese ancho la
+     * loseta de 5 columnas mide (320 − 32 − 4·8) / 5 = 51,2 dp (≥ 48 dp);
+     * la captura fija que la insignia ×2 no se corta y que el nombre no
+     * se ve en la rejilla (solo iconos).
+     */
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h891dp-xhdpi")
+    fun inventario320RejillaCincoColumnasSinCortarInsignia() {
+        pump()
+        val repository =
+            (composeRule.activity.applicationContext as LifeDigitalApp).container.repository
+        val keyPropia = sembrarObjetoPropio(
+            titulo = "PRUEBA estrecha",
+            descripcion = "Objeto propio para la rejilla estrecha.",
+            precio = 25,
+            rareza = ShopRarity.COMUN,
+            efecto = ShopEffectType.DOUBLE_XP_TODAY,
+        )
+        runBlocking {
+            val resultado = repository.createMission(
+                name = "PRUEBA mensual estrecha",
+                iconKey = "moon",
+                frequency = MissionFrequency.MONTHLY,
+                targetQty = 1,
+            )
+            val id = resultado.missionId
+                ?: error("La misión mensual debía crearse de inmediato")
+            repository.addProgress(id, 1)
+            assertTrue("primera compra del objeto propio", repository.buyItem(keyPropia))
+            assertTrue("segunda compra del objeto propio", repository.buyItem(keyPropia))
+        }
+        pump()
+
+        assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
+        esperar({ existeTexto("Inventario") }, "que se abra el Inventario a 320 dp")
+        esperar(
+            { existeDescripcion("PRUEBA estrecha, Común, ×2") },
+            "que la loseta aparezca por su semántica con ×2",
+        )
+        esperar({ existeTexto("×2") }, "que la insignia ×2 se vea a 320 dp")
+        // Medir la loseta: a 320dp debe seguir ≥48dp (objetivo táctil).
+        val loseta = allNodes().first { descDe(it).contains("PRUEBA estrecha, Común, ×2") }
+        val densidad = composeRule.activity.resources.displayMetrics.density
+        assertTrue(
+            "la loseta a 320dp mide ≥48dp " +
+                "(anchoPx=${loseta.boundsInWindow.width}, densidad=$densidad)",
+            loseta.boundsInWindow.width >= 48f * densidad - 1f,
+        )
+        assertTrue(
+            "a 320 dp el nombre NO se muestra visible en la rejilla",
+            !existeTexto("PRUEBA estrecha"),
+        )
+        captura("inventario-320-rejilla")
+    }
+
+    /**
+     * Rejilla LLENA a 411 dp con imagen PROPIA del personaje: siembra los
+     * 20 objetos (series + propios de las 5 rarezas ×1/×2/×3 + mochila),
+     * fija una imagen vertical propia vía repo y captura para comparar
+     * campo a campo con la foto de referencia (avatar entero sin marco,
+     * título, losetas cuadradas con insignia ×N sin tapar el icono).
+     */
+    @Test
+    fun inventario411RejillaLlenaConImagenPropia() {
+        pump()
+        sembrarRejillaLlena()
+        sembrarImagenPropiaRetrato()
+
+        assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
+        esperar({ existeTexto("Inventario") }, "que se abra el Inventario a 411 dp")
+        afirmarRejillaLlena()
+        esperar(
+            { existeDescripcion("Tu personaje") },
+            "que el Inventario pinte la imagen propia sembrada",
+        )
+        asentarDecodificacion()
+        captura("inventario-411-rejilla-llena")
+    }
+
+    /**
+     * Rejilla LLENA a 320 dp: misma siembra; la loseta de la gema (×3,
+     * la conflictiva insignia↔icono) debe seguir midiendo ≥ 48 dp y la
+     * captura fija insignia legible sin recortes y sin solapar el glifo.
+     */
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h891dp-xhdpi")
+    fun inventario320RejillaLlenaSinSolapeInsignia() {
+        pump()
+        sembrarRejillaLlena()
+
+        assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
+        esperar({ existeTexto("Inventario") }, "que se abra el Inventario a 320 dp")
+        afirmarRejillaLlena()
+        esperar({ existeTexto("×3") }, "que las insignias ×3 se vean a 320 dp")
+        val loseta = allNodes().first { descDe(it).contains("PRUEBA gema común, Común, ×3") }
+        val densidad = composeRule.activity.resources.displayMetrics.density
+        assertTrue(
+            "la loseta a 320dp mide ≥48dp " +
+                "(anchoPx=${loseta.boundsInWindow.width}, densidad=$densidad)",
+            loseta.boundsInWindow.width >= 48f * densidad - 1f,
+        )
+        asentarDecodificacion()
+        captura("inventario-320-rejilla-llena")
     }
 }
