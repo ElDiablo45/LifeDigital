@@ -1,6 +1,6 @@
 {
-  "latestVersionCode": 3,
-  "latestVersionName": "0.7.1",
-  "downloadUrl": "https://github.com/ElDiablo45/LifeDigital/releases/download/v0.7.1/dblife-v0.7.1.apk",
-  "releaseNotes": "Sistema de avisos de actualización al abrir la app. Incluye el asistente de configuración inicial, tu personaje propio en Inicio y los contadores por sección. Actualizar conserva tus datos."
+  "latestVersionCode": 4,
+  "latestVersionName": "0.7.2",
+  "downloadUrl": "https://github.com/ElDiablo45/LifeDigital/releases/download/v0.7.2/dblife-v0.7.2.apk",
+  "releaseNotes": "Toolchain actualizado (compatible con Android Studio y Java 25) y menores de accesibilidad: las plantillas del onboarding anuncian su selección y el botón Completar ya no se corta con la letra grande. Actualizar conserva tus datos."
 }
