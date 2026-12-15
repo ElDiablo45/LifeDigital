@@ -182,7 +182,9 @@ interface GameRepository {
      * métodos dedicados de serie ([activateCoffee] y familia) delegan en la
      * misma lógica pero consumen por efecto (serie primero, luego propios).
      * [COMPLETE_TODAY_NO_REWARD] marca las diarias del periodo actual a
-     * objetivo con `rewarded = false` (sin monedas ni XP ahora ni después).
+     * objetivo con la barrera de recompensa cerrada (`rewarded = true`
+     * interno con el qty a objetivo; nunca paga: sin monedas ni XP ahora
+     * ni después, tampoco si Health Connect baja y re-cruza el objetivo).
      * @return false sin stock, con clave desconocida o si el efecto ya
      *         estaba activo / no había nada que completar.
      */

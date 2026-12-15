@@ -783,8 +783,12 @@ class RoomGameRepository(
         // XP al completar (rediseño del Mercado): la de la frecuencia,
         // duplicada si el café está activo en este instante, y el nivel
         // recalculado, todo en la misma transacción que monedas/progreso.
-        // El café NO multiplica las monedas.
-        val xpAwarded = if (outcome.justCompleted) {
+        // El café NO multiplica las monedas. La barrera `alreadyRewarded`
+        // manda también aquí: si el periodo ya pagó (o quedó con la barrera
+        // cerrada, p. ej. COMPLETE_TODAY_NO_REWARD o un sacrificio) y la
+        // sync de salud baja el qty y lo vuelve a cruzar, ni monedas ni XP
+        // se pagan dos veces.
+        val xpAwarded = if (outcome.justCompleted && !state.alreadyRewarded) {
             val nowMs = clock.now().toEpochMilli()
             val coffeeActive = ensureEffects().xpBoostUntilEpochMs
                 ?.let { boostUntil -> nowMs < boostUntil } == true
@@ -1548,7 +1552,7 @@ class RoomGameRepository(
 
     /** Inicio de mañana según el reloj inyectado (fin de los boosts de hoy). */
     private fun startOfTomorrowMs(): Long = clock.today().plusDays(1)
-        .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        .atStartOfDay(zoneId).toInstant().toEpochMilli()
 
     override suspend fun activateItem(itemKey: String): Boolean {
         settleElapsedPeriods()
@@ -1625,8 +1629,12 @@ class RoomGameRepository(
                     // Nada que completar: el efecto no se aplica y no consume.
                     if (incompletas.isEmpty()) return@withTransaction false
                     if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
-                    // A objetivo con rewarded intacto (false si aún no pagó):
-                    // ni paga ahora ni pagará al liquidar ni al re-marcar.
+                    // Barrera de recompensa cerrada (rewarded=true interno con
+                    // qty a objetivo; nunca paga): con el qty ya a objetivo
+                    // ninguna vía manual/temporizador puede cobrar, y `true`
+                    // bloquea también el re-cobro si la sync de Health Connect
+                    // baja el progreso y luego vuelve a cruzar el objetivo
+                    // (mismo estado que deja una misión completada por sacrificio).
                     for (entity in dailyMissions) {
                         val existing = completionDao.getCompletion(entity.id, periodKey)
                         if (existing == null) {
@@ -1635,7 +1643,7 @@ class RoomGameRepository(
                                     missionId = entity.id,
                                     periodKey = periodKey,
                                     qty = entity.targetQty,
-                                    rewarded = false,
+                                    rewarded = true,
                                     updatedAtEpochMs = nowMs,
                                 ),
                             )
@@ -1643,6 +1651,7 @@ class RoomGameRepository(
                             completionDao.updateCompletion(
                                 existing.copy(
                                     qty = entity.targetQty,
+                                    rewarded = true,
                                     updatedAtEpochMs = nowMs,
                                 ),
                             )

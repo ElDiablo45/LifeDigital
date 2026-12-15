@@ -21,8 +21,11 @@ import com.dblife.app.data.repository.RoomGameRepository
 import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.ChangeScheduling
 import com.dblife.app.domain.CustomShopItemDraft
+import com.dblife.app.domain.HealthDataSource
 import com.dblife.app.domain.HealthKind
+import com.dblife.app.domain.HealthSample
 import com.dblife.app.domain.MissionFrequency
+import com.dblife.app.domain.RecordingKind
 import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.ShopEffectType
@@ -42,6 +45,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -576,7 +580,7 @@ class RoomGameRepositoryObjetosPropiosTest {
         assertEquals(190, repository.player.first().coins)
         assertEquals(100, repository.player.first().xp)
 
-        // Marcarlas a mano ya no paga (progreso a objetivo, rewarded=false).
+        // Marcarlas a mano ya no paga (barrera cerrada: rewarded=true interno).
         val repetido = repository.addProgress(diaria1, 1)
         assertFalse(repetido.justCompleted)
         assertEquals(0, repetido.coinsAwarded)
@@ -594,6 +598,84 @@ class RoomGameRepositoryObjetosPropiosTest {
         val martes = repository.addProgress(diaria2, 1)
         assertTrue(martes.justCompleted)
         assertEquals(GameConfig.dailyRewardCoins, martes.coinsAwarded)
+    }
+
+    /**
+     * Regresión B1: el día completado sin recompensa sobre una misión de
+     * salud nunca paga, ni siquiera si Health Connect baja el progreso por
+     * debajo del objetivo y luego lo vuelve a cruzar (barrera de recompensa
+     * cerrada: `rewarded=true` interno con el qty a objetivo al activar).
+     */
+    @Test
+    fun diaCompletadoSinRecompensaEnSaludNuncaPagaTrasBajadaYRecruceDeHC() = runBlocking {
+        val fakeSalud = FakeHealthDataSource().apply {
+            permissions[HealthKind.STEPS] = true
+            samplesByKind[HealthKind.STEPS] = listOf(HealthSample(3_000, RecordingKind.ACTIVE))
+        }
+        val repoSalud = RoomGameRepository(database, clock, fakeSalud)
+
+        val resultado = repository.createMission(
+            name = "Caminar 10000 pasos",
+            iconKey = "walk",
+            frequency = MissionFrequency.DAILY,
+            targetQty = 10_000,
+            verifyType = VerifyType.HEALTH_CONNECT,
+            healthKind = HealthKind.STEPS,
+        )
+        val saludId = resultado.missionId ?: error("la misión de salud debía crearse de inmediato")
+        val key = repository.createCustomShopItem(
+            draft(priceCoins = 10, effectType = ShopEffectType.COMPLETE_TODAY_NO_REWARD),
+        )
+        ganarMonedas() // 200 monedas, 100 XP (compra previa al efecto)
+        assertTrue(repository.buyItem(key))
+        assertEquals(190, repository.player.first().coins)
+        assertEquals(100, repository.player.first().xp)
+
+        assertTrue(repository.activateItem(key))
+        val trasActivar = repository.missions.first().single { it.mission.id == saludId }
+        assertTrue(trasActivar.completed)
+        assertEquals(10_000, trasActivar.currentQty)
+        assertEquals(190, repository.player.first().coins) // sin cobro al activar
+        assertEquals(100, repository.player.first().xp)
+
+        // El total verificado (3000) está por debajo del objetivo: la sync
+        // fija el progreso al total (puede quedar incompleta) pero no paga.
+        assertEquals(1, repoSalud.refreshHealthProgress())
+        assertEquals(190, repository.player.first().coins)
+        assertEquals(100, repository.player.first().xp)
+        assertEquals(3_000, repository.missions.first().single { it.mission.id == saludId }.currentQty)
+
+        // El total alcanza el objetivo: la barrera cerrada impide el cobro
+        // que daría `rewarded=false` al re-cruzar el objetivo.
+        fakeSalud.samplesByKind[HealthKind.STEPS] = listOf(HealthSample(10_000, RecordingKind.ACTIVE))
+        assertEquals(1, repoSalud.refreshHealthProgress())
+        assertEquals(190, repository.player.first().coins)
+        assertEquals(100, repository.player.first().xp)
+        assertTrue(repository.missions.first().single { it.mission.id == saludId }.completed)
+
+        // La liquidación trata el lunes como completado: sin castigo ni pago.
+        irA(dia(1))
+        repository.settleElapsedPeriods()
+        assertTrue(
+            repository.punishments.first().none { it.sourcePeriodKey == "2026-12-07" },
+        )
+        assertEquals(190, repository.player.first().coins)
+        assertEquals(100, repository.player.first().xp)
+    }
+
+    /** Fuente de salud falsa: permisos y muestras por tipo (patrón de la Fase 4). */
+    private class FakeHealthDataSource : HealthDataSource {
+        val permissions: MutableMap<HealthKind, Boolean> = mutableMapOf()
+        val samplesByKind: MutableMap<HealthKind, List<HealthSample>> = mutableMapOf()
+
+        override suspend fun hasPermission(kind: HealthKind): Boolean =
+            permissions[kind] ?: false
+
+        override suspend fun readSamples(
+            kind: HealthKind,
+            from: Instant,
+            to: Instant,
+        ): List<HealthSample> = samplesByKind[kind].orEmpty()
     }
 
     @Test
