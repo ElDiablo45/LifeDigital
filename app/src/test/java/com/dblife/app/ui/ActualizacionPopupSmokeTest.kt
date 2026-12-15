@@ -162,14 +162,23 @@ class ActualizacionPopupSmokeTest {
             emptyList()
         }
 
+    // CI (GitHub Actions) es mucho más lenta que el PC local: el chequeo
+    // asíncrono (fetch falso + flows de Room + composición del diálogo)
+    // puede tardar varios segundos reales en completar. Por eso `pump`
+    // adelanta 3 frames por llamada y los presupuestos de espera son
+    // ~4× los originales (300×30 ms ≈ 9 s reales en `esperar`). En verde
+    // el coste no cambia: se sale en cuanto la condición se cumple; el
+    // presupuesto solo se consume al fallar.
     private fun pump() {
-        ShadowLooper.idleMainLooper()
-        composeRule.mainClock.advanceTimeByFrame()
+        repeat(3) {
+            ShadowLooper.idleMainLooper()
+            composeRule.mainClock.advanceTimeByFrame()
+        }
         ShadowLooper.idleMainLooper()
     }
 
     private fun esperar(condicion: () -> Boolean, descripcion: String) {
-        repeat(80) {
+        repeat(300) {
             pump()
             if (condicion()) return
             Thread.sleep(30)
@@ -178,7 +187,7 @@ class ActualizacionPopupSmokeTest {
     }
 
     private fun esperarRepo(condicion: suspend () -> Boolean, descripcion: String) {
-        repeat(60) {
+        repeat(240) {
             pump()
             val ok = runBlocking { withTimeout(3_000) { condicion() } }
             if (ok) return
