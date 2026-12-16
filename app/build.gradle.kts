@@ -5,6 +5,15 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Clave de firma estable: fuera de git, nunca depende del user.home del
+// daemon de Gradle (en CI la ruta llega por DBLIFE_KEYSTORE_PATH y el
+// daemon/autogeneración de AGP creó una clave efímera en la v0.8.0).
+// Si el fichero no existe (máquina nueva) no se declara ninguna config:
+// debug autogenera su clave como hasta ahora y release queda sin firmar.
+val claveEstablePath = System.getenv("DBLIFE_KEYSTORE_PATH")
+    ?: "${System.getProperty("user.home")}/.android/debug.keystore"
+val claveEstable = file(claveEstablePath).takeIf { it.exists() }
+
 android {
     namespace = "com.dblife.app"
     compileSdk = 36
@@ -22,8 +31,27 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (claveEstable != null) {
+            create("estable") {
+                storeFile = claveEstable
+                storePassword = System.getenv("DBLIFE_KEYSTORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("DBLIFE_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("DBLIFE_KEY_PASSWORD") ?: "android"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (claveEstable != null) {
+                signingConfig = signingConfigs.getByName("estable")
+            }
+        }
         release {
+            if (claveEstable != null) {
+                signingConfig = signingConfigs.getByName("estable")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
