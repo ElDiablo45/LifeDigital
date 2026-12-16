@@ -54,6 +54,7 @@ import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.ShopEffectType
 import com.dblife.app.ui.components.CharacterImage
+import com.dblife.app.ui.components.PixelPrimaryButton
 import com.dblife.app.ui.components.PixelTonalButton
 import com.dblife.app.ui.components.pixelCardColor
 import com.dblife.app.ui.components.pixelCardElevation
@@ -100,8 +101,9 @@ private data class InventoryEntry(
  * Inicio), título «Inventario» grande a la izquierda y, si hay objetos,
  * rejilla de SOLO ICONOS en 5 columnas de losetas cuadradas `surface` con
  * borde del color de la rareza y resplandor suave solo en el borde, icono
- * Lucide blanco centrado e insignia «×N» siempre visible. Sin nombre
- * visible bajo el icono: la semántica fusionada de cada loseta conserva
+ * Lucide blanco centrado en toda la loseta y SIN contador visible (loseta
+ * limpia): la cantidad se ve al tocar, en el detalle («Tienes N»). Sin
+ * nombre visible bajo el icono: la semántica fusionada de cada loseta conserva
  * «<nombre>, <rareza>, ×<cantidad>». Al tocar una loseta se abre el detalle
  * en `Dialog` (misma carta que el detalle de tienda) con rareza,
  * «Tienes N», descripción, efecto y las acciones de uso según el objeto.
@@ -818,23 +820,19 @@ private val ColorLosetaInventario = Color(0xFF101012)
  *   mientras que estos pasos se ven igual de suaves en captura y en
  *   dispositivo. Caen en el hueco de 8 dp entre losetas (extensión máxima
  *   5 dp < hueco) sin encoger la loseta ni restar tamaño táctil.
- * - Insignia «×N» SIEMPRE visible (también ×1) en la esquina superior
- *   izquierda: píldora del color de rareza con texto oscuro a 14 sp,
- *   pegada al borde (3 dp a la izquierda, 2 dp arriba) y sin relleno
- *   vertical propio para que sea lo más baja posible sin perder
- *   legibilidad: termina ~20 dp desde arriba a cualquier ancho.
- * - Icono Lucide blanco centrado horizontalmente y centrado VERTICAL en el
- *   área que queda bajo la insignia (reserva superior de 18 dp): el glifo
- *   visible queda siempre por debajo de la píldora (a 320 dp la píldora
- *   termina ~20 dp y el glifo empieza ~23-25 dp según el icono —el sol,
- *   el caso más alto, a ~23,4 dp—; a 411 dp, ~29-31 dp), así la insignia
- *   nunca tapa el glifo —ni la punta de la gema— aunque «×10» ensanche la
- *   píldora. Caja proporcional al 52 % del lado: como el trazo Lucide deja
- *   su margen interno dentro de la caja, el glifo visible ocupa ~45-48 %
- *   del lado (medido en captura), igual que en la foto, con aire limpio
- *   alrededor.
- * Sin `clip` de tarjeta: nada recorta la insignia en pantallas estrechas.
- * Semántica fusionada «<nombre>, <rareza>, ×<cantidad>» intacta.
+ * - Loseta LIMPIA, sin contador visible: no hay píldora «×N» ni reserva
+ *   superior; la cantidad se ve únicamente al tocar la loseta, dentro del
+ *   detalle («Tienes N» de `InventoryDetailDialog`).
+ * - Icono Lucide blanco centrado en TODA la loseta (ópticamente centrado
+ *   al quitar la píldora y su reserva de 18 dp). Caja proporcional al
+ *   52 % del lado (clamp 24-48 dp, la misma de antes): como el trazo
+ *   Lucide deja su margen interno dentro de la caja, el glifo visible
+ *   ocupa ~45-48 % del lado (medido en captura), con aire limpio
+ *   alrededor y sin tocar los bordes. La celda no cambia: a 320 dp la
+ *   loseta sigue midiendo ~51,2 dp (≥ 48 dp).
+ * Sin `clip` de tarjeta: nada recorta el icono en pantallas estrechas.
+ * Semántica fusionada «<nombre>, <rareza>, ×<cantidad>» intacta (la
+ * cantidad ya no se ve, pero TalkBack y los humos la siguen anunciando).
  */
 @Composable
 private fun InventoryTile(
@@ -882,37 +880,16 @@ private fun InventoryTile(
                 }
                 .clickable { onClick() },
         ) {
-            // Icono centrado en el área libre bajo la insignia: la reserva
-            // superior garantiza la separación vertical píldora↔glifo.
-            Box(
+            // Loseta limpia: solo el icono, centrado en toda la loseta
+            // (sin píldora «×N» ni reserva superior). La cantidad se ve
+            // al tocar, en el detalle («Tienes N»); la semántica fusionada
+            // de arriba conserva «<nombre>, <rareza>, ×<cantidad>».
+            WhiteShopIcon(
+                iconKey = entry.iconKey,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 18.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                WhiteShopIcon(iconKey = entry.iconKey, modifier = Modifier.size(iconSize))
-            }
-            // Insignia de cantidad en la esquina, pegada al borde.
-            Surface(
-                color = entry.rarity.color,
-                shape = RoundedCornerShape(percent = 50),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 3.dp, top = 2.dp),
-            ) {
-                Text(
-                    // Tope visible a «×99+» para que la píldora nunca
-                    // desborde la loseta (la semántica conserva la cifra real).
-                    text = if (entry.quantity > 99) "×99+" else "×${entry.quantity}",
-                    fontSize = 14.sp,
-                    lineHeight = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = PixelColors.Background,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 0.dp),
-                )
-            }
+                    .align(Alignment.Center)
+                    .size(iconSize),
+            )
         }
     }
 }
@@ -922,7 +899,9 @@ private fun InventoryTile(
  * grande que el detalle de tienda (loseta grande con resplandor de rareza,
  * puntito + texto de rareza, nombre), con la cantidad («Tienes N»), la
  * descripción, la línea de efecto en español y las acciones de uso dentro.
- * Se cierra con la ✕ («Cerrar»), tocando fuera y con Atrás (el `Dialog`).
+ * Las acciones habilitadas se pintan azules sólidas del kit (primario,
+ * como «Comprar»); las deshabilitadas, tonales apagadas. Se cierra con la
+ * ✕ («Cerrar»), tocando fuera y con Atrás (el `Dialog`).
  */
 @Composable
 private fun InventoryDetailDialog(
@@ -1002,15 +981,31 @@ private fun InventoryDetailDialog(
                     )
                 }
                 actions.forEach { action ->
-                    // Botón tonal neutro del kit, como las antiguas filas del inventario.
-                    PixelTonalButton(
-                        text = action.label,
-                        onClick = action.onClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(PixelSpacing.ButtonHeight),
-                        enabled = action.enabled,
-                    )
+                    // Azul cuando la acción está disponible («se puede
+                    // activar/usar ahora», como «Comprar» de la tienda:
+                    // `PixelPrimaryButton` azul sólido del kit con texto
+                    // blanco); apagada/tonal cuando está deshabilitada,
+                    // para que el azul signifique inequívocamente que se
+                    // puede. El botón «Cerrar» (✕) no se tiñe de azul.
+                    if (action.enabled) {
+                        PixelPrimaryButton(
+                            text = action.label,
+                            onClick = action.onClick,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(PixelSpacing.ButtonHeight),
+                            enabled = true,
+                        )
+                    } else {
+                        PixelTonalButton(
+                            text = action.label,
+                            onClick = action.onClick,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(PixelSpacing.ButtonHeight),
+                            enabled = false,
+                        )
+                    }
                 }
             }
         }

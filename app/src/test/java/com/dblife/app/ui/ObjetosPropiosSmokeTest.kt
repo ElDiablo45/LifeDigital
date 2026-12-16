@@ -495,7 +495,8 @@ class ObjetosPropiosSmokeTest {
         )
         // El inventario vive en su pestaña: rejilla de solo iconos. El
         // nombre NO se ve en la rejilla; la loseta se afirma por su
-        // semántica y por su insignia ×1 visible.
+        // semántica y el contador ×1 NO se ve (loseta limpia; la
+        // cantidad va en el detalle, «Tienes 1»).
         assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
         esperar(
             {
@@ -509,9 +510,9 @@ class ObjetosPropiosSmokeTest {
             "en la rejilla el nombre NO se muestra visible (solo iconos)",
             !existeTexto("PRUEBA propio"),
         )
-        esperar(
-            { existeTexto("×1") },
-            "que la loseta del objeto propio muestre la cantidad ×1",
+        assertTrue(
+            "en la rejilla el contador ×1 NO se muestra visible (loseta limpia)",
+            !existeTexto("×1"),
         )
         captura("objetos-4-inventario")
 

@@ -49,7 +49,8 @@ import java.io.FileOutputStream
  * solo iconos: el nombre se afirma por semántica en la loseta y visible
  * en el detalle) y verifica la tira de efectos («Café activo»).
  * Capturas mercado-*.png e inventario-*.png. Otro test fija la rejilla
- * del Inventario a 320 dp de ancho (loseta ≥ 48 dp, insignia legible).
+ * del Inventario a 320 dp de ancho (loseta ≥ 48 dp, sin contador visible
+ * en la rejilla; la cantidad se afirma en el detalle con «Tienes N»).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -448,7 +449,7 @@ class FaseMercadoSmokeTest {
         comprar(ShopCatalog.LIFE_FLASK, 1)
         comprar(ShopCatalog.CAMPING_DAY, 1)
         // Propios: una de cada rareza, cantidades variadas (la gema ×3
-        // es la loseta conflictiva insignia↔icono a 320 dp).
+        // es la loseta de mayor cantidad a 320 dp).
         comprasPropias += sembrarObjetoPropio(
             titulo = "PRUEBA gema común",
             descripcion = "Gema propia de prueba para la rejilla llena.",
@@ -583,6 +584,11 @@ class FaseMercadoSmokeTest {
         assertTrue(
             "en la rejilla los nombres NO se muestran visibles (solo iconos)",
             listOf("PRUEBA gema común", "Escudo", "Mochila").none { existeTexto(it) },
+        )
+        assertTrue(
+            "en la rejilla el contador «×N» NO se muestra visible " +
+                "(loseta limpia, solo icono centrado; la cantidad va en el detalle)",
+            listOf("×1", "×2", "×3").none { existeTexto(it) },
         )
     }
 
@@ -720,7 +726,8 @@ class FaseMercadoSmokeTest {
         )
         // El inventario vive en su pestaña: rejilla de solo iconos. El
         // nombre NO se ve en la rejilla; la loseta se afirma por su
-        // semántica «<nombre>, <rareza>, ×1» y su insignia ×1 visible.
+        // semántica «<nombre>, <rareza>, ×1» y el contador ×1 NO se ve
+        // en la rejilla (loseta limpia; la cantidad va en el detalle).
         assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
         esperar(
             { existeDescripcion("PRUEBA café propio, Común, ×1") },
@@ -730,9 +737,9 @@ class FaseMercadoSmokeTest {
             "en la rejilla el nombre NO se muestra visible (solo iconos)",
             !existeTexto("PRUEBA café propio"),
         )
-        esperar(
-            { existeTexto("×1") },
-            "que la loseta del café propio muestre la cantidad ×1",
+        assertTrue(
+            "en la rejilla el contador ×1 NO se muestra visible (loseta limpia)",
+            !existeTexto("×1"),
         )
         captura("inventario-1-rejilla")
 
@@ -780,12 +787,13 @@ class FaseMercadoSmokeTest {
      * Rejilla del Inventario a 320 dp: siembra una mensual vía repo (+200),
      * un objeto propio de 25 y lo compra dos veces (×2). A ese ancho la
      * loseta de 5 columnas mide (320 − 32 − 4·8) / 5 = 51,2 dp (≥ 48 dp);
-     * la captura fija que la insignia ×2 no se corta y que el nombre no
-     * se ve en la rejilla (solo iconos).
+     * la captura fija la loseta limpia sin contador visible (solo icono
+     * centrado), que el nombre no se ve en la rejilla y que al tocar la
+     * loseta el detalle muestra la cantidad («Tienes 2»).
      */
     @Test
     @Config(sdk = [36], qualifiers = "w320dp-h891dp-xhdpi")
-    fun inventario320RejillaCincoColumnasSinCortarInsignia() {
+    fun inventario320RejillaCincoColumnasSinContadorVisible() {
         pump()
         val repository =
             (composeRule.activity.applicationContext as LifeDigitalApp).container.repository
@@ -817,7 +825,10 @@ class FaseMercadoSmokeTest {
             { existeDescripcion("PRUEBA estrecha, Común, ×2") },
             "que la loseta aparezca por su semántica con ×2",
         )
-        esperar({ existeTexto("×2") }, "que la insignia ×2 se vea a 320 dp")
+        assertTrue(
+            "en la rejilla el contador ×2 NO se muestra visible a 320 dp (loseta limpia)",
+            !existeTexto("×2"),
+        )
         // Medir la loseta: a 320dp debe seguir ≥48dp (objetivo táctil).
         val loseta = allNodes().first { descDe(it).contains("PRUEBA estrecha, Común, ×2") }
         val densidad = composeRule.activity.resources.displayMetrics.density
@@ -831,6 +842,17 @@ class FaseMercadoSmokeTest {
             !existeTexto("PRUEBA estrecha"),
         )
         captura("inventario-320-rejilla")
+
+        // Al tocar la loseta, la cantidad SÍ se ve dentro del detalle.
+        assertTrue(
+            "click en la loseta estrecha",
+            clickPorDescripcion("PRUEBA estrecha, Común, ×2"),
+        )
+        esperar(
+            { existeTexto("Tienes 2") },
+            "que el detalle a 320 dp muestre «Tienes 2»",
+        )
+        captura("inventario-320-detalle")
     }
 
     /**
@@ -838,7 +860,7 @@ class FaseMercadoSmokeTest {
      * 20 objetos (series + propios de las 5 rarezas ×1/×2/×3 + mochila),
      * fija una imagen vertical propia vía repo y captura para comparar
      * campo a campo con la foto de referencia (avatar entero sin marco,
-     * título, losetas cuadradas con insignia ×N sin tapar el icono).
+     * título, losetas cuadradas limpias con solo el icono centrado).
      */
     @Test
     fun inventario411RejillaLlenaConImagenPropia() {
@@ -858,20 +880,20 @@ class FaseMercadoSmokeTest {
     }
 
     /**
-     * Rejilla LLENA a 320 dp: misma siembra; la loseta de la gema (×3,
-     * la conflictiva insignia↔icono) debe seguir midiendo ≥ 48 dp y la
-     * captura fija insignia legible sin recortes y sin solapar el glifo.
+     * Rejilla LLENA a 320 dp: misma siembra; la loseta de la gema (×3)
+     * debe seguir midiendo ≥ 48 dp y la captura fija la loseta limpia
+     * sin contador visible (la ausencia de «×N» visible se afirma en
+     * `afirmarRejillaLlena`).
      */
     @Test
     @Config(sdk = [36], qualifiers = "w320dp-h891dp-xhdpi")
-    fun inventario320RejillaLlenaSinSolapeInsignia() {
+    fun inventario320RejillaLlenaSinContadorVisible() {
         pump()
         sembrarRejillaLlena()
 
         assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
         esperar({ existeTexto("Inventario") }, "que se abra el Inventario a 320 dp")
         afirmarRejillaLlena()
-        esperar({ existeTexto("×3") }, "que las insignias ×3 se vean a 320 dp")
         val loseta = allNodes().first { descDe(it).contains("PRUEBA gema común, Común, ×3") }
         val densidad = composeRule.activity.resources.displayMetrics.density
         assertTrue(
