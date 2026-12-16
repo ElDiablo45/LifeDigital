@@ -326,8 +326,8 @@
     /* ---------- Capturas ---------- */
     .gallery {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 32px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
       align-items: start;
       min-width: 0;
     }
@@ -586,7 +586,7 @@
 
     /* ---------- Responsive ---------- */
     @media (max-width: 1000px) {
-      .gallery { gap: 24px; }
+      .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
       .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
@@ -660,7 +660,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
           </a>
         </div>
-        <p class="version-chip" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="version-chip">v0.7.1</span></p>
+        <p class="version-chip" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="version-chip">v0.8.0</span></p>
       </div>
     </section>
 
@@ -669,26 +669,32 @@
       <div class="container">
         <div class="section-head">
           <h2>Capturas</h2>
-          <p>Así se ve dbLife en el móvil: tus misiones, la tienda y tu perfil.</p>
+          <p>Así se ve dbLife en el móvil: Inicio, Inventario, el bloqueo por castigo y el Mercado.</p>
         </div>
         <div class="gallery">
           <figure class="shot">
             <div class="phone-frame">
-              <img src="img/inicio.jpg" width="420" height="943" alt="Captura de la pantalla de inicio de dbLife con el nivel, las vidas, las monedas y las misiones diarias" loading="lazy" decoding="async">
+              <img src="img/inicio.jpg" width="420" height="911" alt="Captura de la pantalla de Inicio de dbLife con el personaje, el nivel, las vidas, las monedas y una misión diaria con su progreso" loading="lazy" decoding="async">
             </div>
-            <figcaption>Inicio<span>Tus misiones diarias, semanales y mensuales</span></figcaption>
+            <figcaption>Inicio<span>Tu personaje y tus misiones diarias, semanales y mensuales</span></figcaption>
           </figure>
           <figure class="shot">
             <div class="phone-frame">
-              <img src="img/tienda.jpg" width="420" height="943" alt="Captura de la Tienda del pueblo de dbLife con objetos por rarezas y precios en monedas" loading="lazy" decoding="async">
+              <img src="img/inventario.jpg" width="420" height="911" alt="Captura del Inventario de dbLife con una rejilla de losetas con iconos centrados y sin contador visible" loading="lazy" decoding="async">
             </div>
-            <figcaption>Tienda<span>Objetos por rarezas, a cambio de monedas</span></figcaption>
+            <figcaption>Inventario<span>Losetas limpias sin contador: la cantidad se ve en el detalle, al tocar cada objeto</span></figcaption>
           </figure>
           <figure class="shot">
             <div class="phone-frame">
-              <img src="img/perfil.jpg" width="420" height="943" alt="Captura del perfil de dbLife con el nivel, las monedas, las vidas y el equipamiento" loading="lazy" decoding="async">
+              <img src="img/castigo.jpg" width="420" height="911" alt="Captura del bloqueo por castigo pendiente en el Mercado de dbLife, con un candado rojo, el aviso de castigo pendiente y candados en Contrabando, Mercado y Perfil" loading="lazy" decoding="async">
             </div>
-            <figcaption>Perfil<span>Tu nivel, tus vidas y lo que llevas equipado</span></figcaption>
+            <figcaption>Castigo pendiente<span>Bloqueo con bloom rojo y candados hasta completarlo; el Inventario siempre abierto</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <div class="phone-frame">
+              <img src="img/tienda.jpg" width="420" height="911" alt="Captura de la Tienda del pueblo de dbLife en el Mercado, con un único objeto propio de rareza común y su precio en monedas" loading="lazy" decoding="async">
+            </div>
+            <figcaption>Mercado<span>La Tienda del pueblo solo muestra los objetos que creas tú</span></figcaption>
           </figure>
         </div>
       </div>
@@ -705,7 +711,7 @@
           <article class="feature-card">
             <span class="feature-icon" aria-hidden="true"><i data-lucide="list-checks"></i></span>
             <h3>Misiones diarias, semanales y mensuales</h3>
-            <p>Crea tus hábitos, sigue tu progreso en cada periodo y gana monedas al completarlos. La recompensa se paga una sola vez por periodo.</p>
+            <p>Crea tus hábitos, sigue tu progreso en cada periodo y gana monedas al completarlos. La recompensa se paga una sola vez por periodo. Los avisos de efectos activos aparecen arriba en Inicio con el tiempo que les queda y desaparecen al expirar. Y si queda un castigo pendiente, verás un bloom rojo y candados en Contrabando, Mercado y Perfil, con las misiones bloqueadas hasta completarlo; el Inventario permanece siempre abierto por si tienes un objeto para anularlo.</p>
           </article>
           <article class="feature-card">
             <span class="feature-icon" aria-hidden="true"><i data-lucide="timer"></i></span>
@@ -714,13 +720,13 @@
           </article>
           <article class="feature-card">
             <span class="feature-icon" aria-hidden="true"><i data-lucide="store"></i></span>
-            <h3>Tienda por rarezas y Contrabando</h3>
-            <p>Gasta tus monedas en la Tienda del pueblo, ordenada por rarezas, y visita el Contrabando para conseguir tu capricho del día.</p>
+            <h3>Inventario, tu tienda y Contrabando</h3>
+            <p>La Tienda del pueblo solo muestra los objetos que creas tú en Configuración, uno a uno: ya no hay objetos de serie. En Inventario, las losetas se ven limpias, sin contador visible: al tocar una ves cuántos tienes («Tienes N») y el botón de uso en azul cuando puedes activarlo. En Contrabando, tu capricho del día. La barra inferior reúne Contrabando · Mercado · Inicio · Inventario · Perfil.</p>
           </article>
           <article class="feature-card">
             <span class="feature-icon" aria-hidden="true"><i data-lucide="shield-check"></i></span>
             <h3>100 % local, sin cuentas</h3>
-            <p>Sin cuentas, sin servidor y sin conexión obligatoria: tu progreso y tus datos se quedan en tu móvil.</p>
+            <p>Sin cuentas ni servidor: tu progreso y tus datos se quedan en tu móvil. Eliges tu día de edición en la configuración inicial y puedes cambiarlo en Configuración; los cambios se aplican al día siguiente. Y el botón «Buscar actualización» de Configuración comprueba si hay una versión nueva, la descarga dentro de la app y abre el instalador del sistema; es la única conexión que hace la app.</p>
           </article>
         </div>
       </div>
@@ -742,13 +748,13 @@
             <article class="release-card">
               <div class="release-head">
                 <div>
-                  <h3 class="release-tag">v0.7.1</h3>
-                  <p class="release-name">dbLife v0.7.1</p>
-                  <p class="release-date"><time datetime="2026-12-14T03:20:13Z">14 dic 2026, 04:20</time></p>
+                  <h3 class="release-tag">v0.8.0</h3>
+                  <p class="release-name">dbLife v0.8.0</p>
                 </div>
                 <span class="badge">Última versión</span>
               </div>
               <div class="release-body">
+                <p>Bloqueo por castigo con bloom rojo, avisos de efectos en Inicio, Inventario rehecho y botón de buscar actualización en Configuración.</p>
                 <p>No se han podido cargar las novedades automáticamente. Mientras tanto, puedes descargar la última versión o ver todas las versiones en GitHub.</p>
               </div>
               <div class="release-actions fallback-actions">
@@ -771,7 +777,7 @@
         <a href="https://github.com/ElDiablo45/LifeDigital/releases" target="_blank" rel="noopener noreferrer">Todas las versiones</a>
         <a href="https://github.com/ElDiablo45/LifeDigital/releases/latest" target="_blank" rel="noopener noreferrer">Descargar última versión</a>
       </nav>
-      <p class="footer-version"><span id="version-footer">v0.7.1</span></p>
+      <p class="footer-version"><span id="version-footer">v0.8.0</span></p>
     </div>
   </footer>
 
@@ -915,7 +921,7 @@
       function showFallback() {
         if (loading) loading.hidden = true;
         if (fallback) fallback.hidden = false;
-        /* El chip del hero y la versión del pie conservan el v0.7.1 estático del HTML. */
+        /* El chip del hero y la versión del pie conservan el v0.8.0 estático del HTML. */
       }
 
       function paint(releases) {
