@@ -35,6 +35,26 @@ jobs:
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Firma estable: la clave de depuración de este PC adoptada como
+      # única de firma (mismo certificado en builds locales y releases,
+      # para que Android acepte las actualizaciones in-place). Vive como
+      # secreto base64; jamás en el repo. Si falta, el workflow FALLA en
+      # vez de publicar con una firma nueva que rompería las actualizaciones.
+      - name: Restaurar clave de firma estable
+        env:
+          DBLIFE_DEBUG_KEYSTORE_B64: ${{ secrets.DBLIFE_DEBUG_KEYSTORE_B64 }}
+        run: |
+          : "${DBLIFE_DEBUG_KEYSTORE_B64:?Falta el secreto DBLIFE_DEBUG_KEYSTORE_B64 (clave de firma estable)}"
+          mkdir -p "$HOME/.android"
+          printf '%s' "$DBLIFE_DEBUG_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          # Huella pública esperada: si el secreto no fuera esta clave, se
+          # aborta en vez de publicar una release con otra firma.
+          EXPECTED="31:5F:37:05:15:96:11:17:DE:DF:AD:45:50:2C:EF:B4:3E:BD:11:BD:8B:44:65:97:B2:2B:C2:35:4F:C7:9A:3C"
+          ACTUAL=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk '/SHA256:/ {print $2}')
+          [ "$ACTUAL" = "$EXPECTED" ] || { echo "La clave restaurada no coincide con la huella estable; abortando."; exit 1; }
+          ls -la "$HOME/.android/debug.keystore"
+
       - name: Tests y APK de release
         env:
           VERSION_CODE: ${{ steps.ver.outputs.code }}
