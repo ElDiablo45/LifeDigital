@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -524,7 +525,11 @@ fun InventoryScreen(
                             add(
                                 InventoryAction(
                                     "Usar",
-                                    !usePending && entry.quantity > 0,
+                                    // Con castigo pendiente, este objeto no:
+                                    // completaría misiones (progresar está
+                                    // bloqueado; el Inventario libre es para
+                                    // anular/proteger, no para progresar).
+                                    !usePending && entry.quantity > 0 && punishment == null,
                                 ) {
                                     runUse(entry.title, {
                                         "No se pudo usar ${entry.title}."
@@ -790,28 +795,44 @@ fun InventoryScreen(
     }
 }
 
+/** Fondo plano de la loseta de la rejilla: casi negro, apenas más claro que el fondo de pantalla (`#0A0A0B`) para que se distinga sin borde de tarjeta, como en la foto de referencia. */
+private val ColorLosetaInventario = Color(0xFF101012)
+
 /**
  * Loseta cuadrada de la rejilla (solo icono, sin nombre visible), recompuesta
  * limpia tras comparar con la foto de referencia campo a campo:
  * - Ocupa toda la celda (`aspectRatio(1f)`); radio de esquina PROPORCIONAL
- *   al lado (~13 % de la loseta, como en la foto: a 320 dp ≈ 6,7 dp y a
- *   411 dp ≈ 9 dp, no un fijo que en estrecho redondea de más).
- * - Fondo `surface` y borde de 2 dp del color de la rareza.
- * - Resplandor suave SOLO en el borde: dos bandas translúcidas tras la
- *   loseta (`drawBehind`) expandidas 2 y 4 dp, cuyo radio es siempre
- *   esquina+expansión (sin el halo rectangular desacoplado ni la sombra
- *   tintada desplazada de antes). Caen en el hueco de 8 dp entre losetas
- *   sin encoger la loseta ni restar tamaño táctil.
+ *   al lado (~26 % de la loseta, como en la foto: a 320 dp ≈ 13,3 dp y a
+ *   411 dp ≈ 18 dp, no un fijo que en estrecho redondea de más).
+ * - Fondo plano `#101012` (sin textura) y borde FINO de 1 dp del color de
+ *   la rareza.
+ * - Resplandor/halo SOLO exterior y difuso: seis bandas translúcidas tras
+ *   la loseta (`drawBehind`) expandidas en pasos iguales hasta el ~7 % del
+ *   lado (3,6 dp a 320 dp; 4,9 dp a 411 dp), cuyo radio es siempre
+ *   esquina+expansión y cuyos alfas por capa (0,030 → 0,089 de fuera a
+ *   dentro) suman una caída acumulada suave 0,03 → 0,28 junto al borde,
+ *   sin escalón duro ni doble línea pegada a la loseta (las antiguas dos
+ *   bandas de 2/3 dp se leían como un anillo). La sombra tintada de Compose
+ *   y el filtro de desenfoque de Canvas no se usan a propósito: en las
+ *   capturas Robolectric se renderizan como rectángulo duro o no se ven,
+ *   mientras que estos pasos se ven igual de suaves en captura y en
+ *   dispositivo. Caen en el hueco de 8 dp entre losetas (extensión máxima
+ *   5 dp < hueco) sin encoger la loseta ni restar tamaño táctil.
  * - Insignia «×N» SIEMPRE visible (también ×1) en la esquina superior
  *   izquierda: píldora del color de rareza con texto oscuro a 14 sp,
- *   pegada al borde (2 dp arriba, 3 dp a la izquierda) como en la foto.
+ *   pegada al borde (3 dp a la izquierda, 2 dp arriba) y sin relleno
+ *   vertical propio para que sea lo más baja posible sin perder
+ *   legibilidad: termina ~20 dp desde arriba a cualquier ancho.
  * - Icono Lucide blanco centrado horizontalmente y centrado VERTICAL en el
- *   área que queda bajo la insignia (reserva superior de 18 dp): su borde
- *   superior queda siempre por debajo de la píldora (a 320 dp la píldora
- *   termina ~19 dp y el icono empieza ~22 dp; a 411 dp, ~26 dp), así la
- *   insignia nunca tapa el glifo —ni la punta de la gema— aunque «×10»
- *   ensanche la píldora. Tamaño proporcional (~50 % del lado, como en la
- *   foto; el glifo Lucide lleva además su propio margen interno).
+ *   área que queda bajo la insignia (reserva superior de 18 dp): el glifo
+ *   visible queda siempre por debajo de la píldora (a 320 dp la píldora
+ *   termina ~20 dp y el glifo empieza ~23-25 dp según el icono —el sol,
+ *   el caso más alto, a ~23,4 dp—; a 411 dp, ~29-31 dp), así la insignia
+ *   nunca tapa el glifo —ni la punta de la gema— aunque «×10» ensanche la
+ *   píldora. Caja proporcional al 52 % del lado: como el trazo Lucide deja
+ *   su margen interno dentro de la caja, el glifo visible ocupa ~45-48 %
+ *   del lado (medido en captura), igual que en la foto, con aire limpio
+ *   alrededor.
  * Sin `clip` de tarjeta: nada recorta la insignia en pantallas estrechas.
  * Semántica fusionada «<nombre>, <rareza>, ×<cantidad>» intacta.
  */
@@ -826,17 +847,23 @@ private fun InventoryTile(
             .aspectRatio(1f),
     ) {
         val tile = maxWidth
-        val corner = (tile * 0.13f).coerceIn(6.dp, 12.dp)
+        val corner = (tile * 0.26f).coerceIn(12.dp, 20.dp)
         val shape = RoundedCornerShape(corner)
-        val iconSize = (tile * 0.50f).coerceIn(24.dp, 36.dp)
+        val iconSize = (tile * 0.52f).coerceIn(24.dp, 48.dp)
+        // Halo difuso: extensión total ~7 % del lado (máx. 5 dp < hueco de
+        // 8 dp entre losetas) en 6 pasos iguales; los alfas por capa, de
+        // fuera a dentro, componen la caída acumulada 0,03 → 0,28.
+        val haloExtent = (tile * 0.07f).coerceIn(3.dp, 5.dp)
+        val haloAlphas = listOf(0.030f, 0.031f, 0.043f, 0.056f, 0.071f, 0.089f)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                // Resplandor tras el borde en dos pasos (2 dp al 22 % y
-                // 4 dp al 10 %): halo suave y uniforme alrededor, con el
-                // radio creciendo con la expansión.
+                // Resplandor exterior en seis pasos iguales: halo suave y
+                // uniforme alrededor, con el radio creciendo con la
+                // expansión, sin anillo pegajoso junto al borde.
                 .drawBehind {
-                    listOf(4.dp to 0.10f, 2.dp to 0.22f).forEach { (expandDp, alpha) ->
+                    haloAlphas.forEachIndexed { index, alpha ->
+                        val expandDp = haloExtent * ((index + 1) / haloAlphas.size.toFloat())
                         val expand = expandDp.toPx()
                         val radius = (corner + expandDp).toPx()
                         drawRoundRect(
@@ -847,8 +874,8 @@ private fun InventoryTile(
                         )
                     }
                 }
-                .background(PixelColors.Surface, shape)
-                .border(2.dp, entry.rarity.color, shape)
+                .background(ColorLosetaInventario, shape)
+                .border(1.dp, entry.rarity.color, shape)
                 .semantics(mergeDescendants = true) {
                     contentDescription =
                         "${entry.title}, ${entry.rarity.label}, ×${entry.quantity}"
@@ -883,7 +910,7 @@ private fun InventoryTile(
                     color = PixelColors.Background,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 0.dp),
                 )
             }
         }

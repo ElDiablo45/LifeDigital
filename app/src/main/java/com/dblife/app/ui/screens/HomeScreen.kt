@@ -66,6 +66,8 @@ import com.dblife.app.domain.MissionFrequency
 import com.dblife.app.domain.MissionProgress
 import com.dblife.app.domain.PendingPunishment
 import com.dblife.app.domain.Player
+import com.dblife.app.domain.PunishmentStatus
+import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ResurrectionMission
 import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.ShopEffectType
@@ -73,11 +75,15 @@ import com.dblife.app.domain.TimerSession
 import com.dblife.app.domain.TimerStatus
 import com.dblife.app.domain.VerifyType
 import com.dblife.app.system.timer.TimerService
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.dblife.app.ui.components.CharacterImage
 import com.dblife.app.ui.components.PixelCheckIcon
 import com.dblife.app.ui.components.PixelHudCoinIcon
+import com.dblife.app.ui.components.PixelLockIcon
 import com.dblife.app.ui.components.PixelStreakSegment
 import com.dblife.app.ui.components.PixelMissionIcon
 import com.dblife.app.ui.components.PixelProgressBar
@@ -135,6 +141,13 @@ fun HomeScreen(
     val punishments by repository.punishments.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
+    // Bloqueo por castigo pendiente (solo UI): con al menos un castigo
+    // PENDING se bloquean las acciones de misión (completar, +1, temporizador,
+    // salud y crear misión) con candado visible en la tarjeta. Quedan
+    // operativas las tarjetas de castigo (la salida), la resurrección, los
+    // avisos de efectos y toda la lectura. El Flow ya solo emite PENDING;
+    // el `any` lo deja explícito.
+    val punishmentBlocked = punishments.any { it.status == PunishmentStatus.PENDING }
     val punishmentDefs by repository.punishmentDefs.collectAsStateWithLifecycle(
         initialValue = emptyList(),
     )
@@ -152,6 +165,12 @@ fun HomeScreen(
     )
     val timerSessions by repository.timerSessions.collectAsStateWithLifecycle(
         initialValue = emptyList(),
+    )
+    // Efectos activos de objetos del mercado para los avisos de la cabecera
+    // de Inicio (`buildActiveEffectNotices`): el repositorio ya caduca los
+    // boosts al pasar su instante; aquí solo se pinta lo vigente.
+    val effects by repository.effects.collectAsStateWithLifecycle(
+        initialValue = PlayerEffects(),
     )
     // Imagen del personaje elegida en Configuración (null si no hay ninguna):
     // se pinta en el hueco reservado de la cabecera, sin dibujar nada si falta.
@@ -176,6 +195,24 @@ fun HomeScreen(
         }
     val firstAnnulItem = firstOwnedItemWithEffect(ShopEffectType.ANNUL_PUNISHMENT)
     val firstSacrificeItem = firstOwnedItemWithEffect(ShopEffectType.SACRIFICE_LIFE)
+
+    // Avisos de efectos activos (cabecera de Inicio, sobre el personaje):
+    // ticker de presentación de 20 s sobre la MISMA fuente que ya usan la
+    // tira del Mercado/Inventario y la cuenta atrás del temporizador
+    // (`System.currentTimeMillis()`; en la app real el reloj del dominio es
+    // `SystemClock`, así que ambas lecturas coinciden). Es solo
+    // presentación: la verdad de si un efecto aplica la decide el
+    // repositorio al activar/usar/liquidar.
+    var effectsNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20_000L)
+            effectsNowMs = System.currentTimeMillis()
+        }
+    }
+    val activeEffectNotices = remember(effects, effectsNowMs) {
+        buildActiveEffectNotices(effects, effectsNowMs)
+    }
 
     // Estado de Health Connect leído desde la UI (Fase 4): se refresca al
     // abrir Inicio y cada vez que vuelve de pedir el permiso. En
@@ -222,6 +259,17 @@ fun HomeScreen(
         } catch (e: Exception) {
             errorMessage = e.message?.takeIf { it.isNotBlank() }
                 ?: "No se pudieron liquidar los periodos vencidos."
+        }
+    }
+
+    // Si el castigo aparece con el diálogo de nueva misión o el de
+    // sacrificio de una MISIÓN abiertos, se cierran: ambas acciones están
+    // bloqueadas hasta cumplirlo. El sacrificio de un CASTIGO sí se
+    // conserva abierto (sacrificar para anularlo es una vía de salida).
+    LaunchedEffect(punishmentBlocked) {
+        if (punishmentBlocked) {
+            showNewMission = false
+            sacrificeMissionTarget = null
         }
     }
 
@@ -650,6 +698,17 @@ fun HomeScreen(
                     }
                 }
 
+                // Avisos de efectos activos (uno por efecto vigente, sin
+                // hueco si no hay ninguno): van arriba del todo, tras el
+                // saldo y Nivel/XP y ANTES del personaje, dentro de la
+                // cabecera que no scrollea, como el resto de avisos de
+                // Inicio. Al expirar un efecto su aviso desaparece solo
+                // (filtro `> ahora` de `buildActiveEffectNotices`, con el
+                // ticker de 20 s y cada emisión del Flow de efectos).
+                activeEffectNotices.forEach { notice ->
+                    ActiveEffectNoticeCard(notice)
+                }
+
                 // Hueco del personaje: alto reservado fijo de ~168 dp a
                 // todo ancho bajo Nivel/XP (los accesos a
                 // Configuración/Calendario/Estadísticas viven solo en
@@ -695,6 +754,7 @@ fun HomeScreen(
                     text = "+ Nueva misión",
                     onClick = { showNewMission = true },
                     modifier = Modifier.height(PixelSpacing.ButtonHeight),
+                    enabled = !punishmentBlocked,
                 )
             }
 
@@ -821,6 +881,7 @@ fun HomeScreen(
                             EmptyMissions(
                                 onCreateMission = { showNewMission = true },
                                 modifier = Modifier.fillMaxWidth(),
+                                createEnabled = !punishmentBlocked,
                             )
                         }
                     }
@@ -859,6 +920,7 @@ fun HomeScreen(
                                     progress = progress,
                                     busy = pendingMissionId != null ||
                                         busyTimerMissionId != null || busyHealth,
+                                    blockedByPunishment = punishmentBlocked,
                                     runningSession = timerSessions.firstOrNull {
                                         it.missionId == progress.mission.id &&
                                             it.status == TimerStatus.RUNNING
@@ -1078,6 +1140,237 @@ internal fun punishmentDeadlineLabel(punishment: PendingPunishment): String {
     val lastDay = punishment.deadlineEndExclusive.minusDays(1)
     val formatter = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es"))
     return "hasta el ${lastDay.format(formatter)}"
+}
+
+/**
+ * Aviso de un efecto activo para la cabecera de Inicio: título visible
+ * («Efecto · <Nombre>»), secundario con la duración o el estado, la
+ * descripción accesible completa (nombre + tiempo restante) y el icono
+ * Lucide del efecto.
+ */
+internal data class ActiveEffectNotice(
+    val primaryText: String,
+    val secondaryText: String,
+    val semanticsDescription: String,
+    val iconRes: Int,
+)
+
+/**
+ * Efectos vigentes de [effects] en el instante de presentación [nowMs],
+ * en el orden en que se apilan en Inicio. Puro y sin Android (salvo las
+ * constantes de recursos): la caducidad es el filtro `> ahora` (y, para
+ * los efectos por día, la comparación con el día de [nowMs]`), así que al
+ * pasar el instante el aviso desaparece sin tocar el dominio, que ya
+ * caduca los efectos al activar/usar/liquidar. Con la lógica del repo:
+ *
+ * - Doble XP y Doble monedas: fin = inicio de mañana de la activación
+ *   (`activateCoffee`/`activateItem`); cuenta atrás real hasta ese instante.
+ * - Paraguas de racha: SIN fecha de fin. Solo se desarma al liquidar un
+ *   día NO perfecto (sobrevive a los perfectos), así que su texto no
+ *   anuncia un fin de hoy falso: «Activo hasta el próximo día no perfecto».
+ * - Día protegido: vale solo para el día de activación (se consume al
+ *   liquidar ese día); si el día guardado es hoy, termina al final de hoy.
+ * - Descanso de acampada: reservado para mañana al activarse; mañana es
+ *   «Reservado para mañana» y, llegado ese día, activo hasta su final.
+ * - Semilla plantada: estado de varios días sin fecha de fin (florece tras
+ *   3 días perfectos y un fallo solo reinicia el contador), así que se
+ *   anuncia el progreso sin cuenta atrás. Desaparece cuando el repositorio
+ *   la cosecha y limpia `seedPlantedEpochDay`.
+ *
+ * `COMPLETE_TODAY_NO_REWARD` es instantáneo (marca las diarias sin tocar
+ * ningún campo de `PlayerEffects`): no deja estado duradero y no lleva aviso.
+ */
+internal fun buildActiveEffectNotices(
+    effects: PlayerEffects,
+    nowMs: Long,
+): List<ActiveEffectNotice> {
+    val today: LocalDate = Instant.ofEpochMilli(nowMs)
+        .atZone(ZoneId.systemDefault()).toLocalDate()
+    val todayEpochDay = today.toEpochDay()
+    val endOfTodayMs = today.plusDays(1)
+        .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    fun timestampNotice(
+        name: String,
+        untilEpochMs: Long,
+        iconRes: Int,
+    ): ActiveEffectNotice {
+        val remainingMs = untilEpochMs - nowMs
+        return ActiveEffectNotice(
+            primaryText = "Efecto · $name",
+            secondaryText = "Termina en ${effectRemainingFragment(remainingMs)}",
+            semanticsDescription = "Efecto $name, termina en ${effectSpokenRemaining(remainingMs)}",
+            iconRes = iconRes,
+        )
+    }
+
+    fun endOfTodayNotice(name: String, iconRes: Int): ActiveEffectNotice {
+        val remainingMs = (endOfTodayMs - nowMs).coerceAtLeast(0L)
+        val spoken = effectSpokenRemaining(remainingMs)
+        val verb = if (spoken.startsWith("menos") || spoken.startsWith("1 ")) {
+            "queda"
+        } else {
+            "quedan"
+        }
+        return ActiveEffectNotice(
+            primaryText = "Efecto · $name",
+            secondaryText = "Termina al final de hoy · quedan ${effectRemainingFragment(remainingMs)}",
+            semanticsDescription = "Efecto $name, termina al final de hoy, $verb $spoken",
+            iconRes = iconRes,
+        )
+    }
+
+    return buildList {
+        effects.xpBoostUntilEpochMs
+            ?.takeIf { it > nowMs }
+            ?.let { until ->
+                add(timestampNotice("Doble XP", until, R.drawable.ic_lucide_coffee))
+            }
+        effects.coinsBoostUntilEpochMs
+            ?.takeIf { it > nowMs }
+            ?.let { until ->
+                add(
+                    timestampNotice(
+                        "Doble monedas",
+                        until,
+                        R.drawable.ic_lucide_circle_dollar_sign,
+                    ),
+                )
+            }
+        if (effects.umbrellaArmed) {
+            add(
+                ActiveEffectNotice(
+                    primaryText = "Efecto · Paraguas de racha",
+                    secondaryText = "Activo hasta el próximo día no perfecto",
+                    semanticsDescription =
+                        "Efecto Paraguas de racha, activo hasta el próximo día no perfecto",
+                    iconRes = R.drawable.ic_lucide_umbrella,
+                ),
+            )
+        }
+        if (effects.protectedEpochDay != null &&
+            effects.protectedEpochDay == todayEpochDay
+        ) {
+            add(endOfTodayNotice("Día protegido", R.drawable.ic_lucide_shield))
+        }
+        when (effects.campingRestEpochDay) {
+            todayEpochDay -> add(
+                endOfTodayNotice("Descanso de acampada", R.drawable.ic_lucide_tent),
+            )
+            todayEpochDay + 1L -> add(
+                ActiveEffectNotice(
+                    primaryText = "Efecto · Descanso de acampada",
+                    secondaryText = "Reservado para mañana",
+                    semanticsDescription =
+                        "Efecto Descanso de acampada, reservado para mañana",
+                    iconRes = R.drawable.ic_lucide_tent,
+                ),
+            )
+        }
+        if (effects.seedPlantedEpochDay != null) {
+            val perfectDays = effects.seedPerfectDays.coerceIn(0, 3)
+            add(
+                ActiveEffectNotice(
+                    primaryText = "Efecto · Semilla plantada",
+                    secondaryText = "$perfectDays/3 días perfectos",
+                    semanticsDescription =
+                        "Efecto Semilla plantada, $perfectDays de 3 días perfectos",
+                    iconRes = R.drawable.ic_lucide_sprout,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * Fragmento visible de tiempo restante: «3 h 24 min», «1 h 05 min» (con
+ * ceros en los minutos cuando hay horas), «24 min» o, si queda menos de
+ * un minuto, «menos de 1 min».
+ */
+private fun effectRemainingFragment(remainingMs: Long): String {
+    if (remainingMs < 60_000L) return "menos de 1 min"
+    val totalMinutes = remainingMs / 60_000L
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    return if (hours > 0L) {
+        String.format(Locale.ROOT, "%d h %02d min", hours, minutes)
+    } else {
+        "$minutes min"
+    }
+}
+
+/** Tiempo restante deletreado para TalkBack: «3 horas 24 minutos», «1 minuto»… */
+private fun effectSpokenRemaining(remainingMs: Long): String {
+    if (remainingMs < 60_000L) return "menos de un minuto"
+    val totalMinutes = remainingMs / 60_000L
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    val hourPart = if (hours > 0L) {
+        "$hours ${if (hours == 1L) "hora" else "horas"}"
+    } else {
+        null
+    }
+    val minutePart = if (minutes > 0L) {
+        "$minutes ${if (minutes == 1L) "minuto" else "minutos"}"
+    } else {
+        null
+    }
+    return listOfNotNull(hourPart, minutePart).joinToString(" ")
+}
+
+/**
+ * Tarjeta oscura a todo ancho de un efecto activo: icono Lucide del efecto
+ * y, a su derecha, el titular «Efecto · <Nombre>» con el secundario de
+ * duración/estado. La semántica del contenedor anuncia nombre y tiempo
+ * restante completos («Efecto Doble XP, termina en 3 horas 24 minutos»).
+ */
+@Composable
+private fun ActiveEffectNoticeCard(notice: ActiveEffectNotice) {
+    Surface(
+        color = pixelCardElevatedColor(),
+        border = BorderStroke(1.dp, pixelBorderColor()),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = notice.semanticsDescription
+            },
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                painter = painterResource(notice.iconRes),
+                contentDescription = null,
+                tint = PixelColors.AccentText,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = notice.primaryText,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pixelPrimaryText(),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = notice.secondaryText,
+                    fontSize = 14.sp,
+                    color = pixelSecondaryText(),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -1357,10 +1650,18 @@ private fun MissionCard(
     onRequestHealthPermission: () -> Unit = {},
     sacrificeItemTitle: String? = null,
     onSacrifice: () -> Unit = {},
+    // Bloqueo por castigo pendiente: deshabilita las acciones que avanzan la
+    // misión (completar, +1, iniciar temporizador, salud y sacrificio) y
+    // muestra la marca de candado. «Cancelar temporizador» NO se bloquea:
+    // cancelar no completa nada y deja la sesión sin estado zombi; el
+    // completado automático por fin de temporizador/Health no pasa por esta
+    // UI (es del servicio/repositorio, sin tocar aquí).
+    blockedByPunishment: Boolean = false,
 ) {
     val mission = progress.mission
     val completed = progress.completed
     val remaining = (mission.targetQty - progress.currentQty).coerceAtLeast(0)
+    val actionsEnabled = !busy && !blockedByPunishment
     Surface(
         color = pixelCardColor(),
         border = BorderStroke(1.dp, pixelBorderColor()),
@@ -1520,7 +1821,7 @@ private fun MissionCard(
                                 text = "Completar",
                                 onClick = onComplete,
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !busy,
+                                enabled = actionsEnabled,
                                 maxLines = 2,
                             )
                             PixelTonalButton(
@@ -1529,7 +1830,7 @@ private fun MissionCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(PixelSpacing.ButtonHeight),
-                                enabled = !busy,
+                                enabled = actionsEnabled,
                             )
                         }
                     }
@@ -1543,7 +1844,7 @@ private fun MissionCard(
                                     text = "Iniciar temporizador (${mission.timerMinutes} min)",
                                     onClick = onStartTimer,
                                     modifier = Modifier.width(150.dp),
-                                    enabled = !busy,
+                                    enabled = actionsEnabled,
                                     maxLines = 3,
                                     fontSize = 14.sp,
                                 )
@@ -1572,7 +1873,7 @@ private fun MissionCard(
                                 text = "Actualizar",
                                 onClick = onRefreshHealth,
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !busy,
+                                enabled = actionsEnabled,
                                 maxLines = 2,
                             )
                             if (healthSdkAvailable && !healthGranted) {
@@ -1580,7 +1881,7 @@ private fun MissionCard(
                                     text = "Conceder permiso",
                                     onClick = onRequestHealthPermission,
                                     modifier = Modifier.fillMaxWidth(),
-                                    enabled = !busy,
+                                    enabled = actionsEnabled,
                                     maxLines = 2,
                                     fontSize = 14.sp,
                                 )
@@ -1596,6 +1897,23 @@ private fun MissionCard(
                 targetQty = mission.targetQty,
                 completed = completed,
             )
+
+            // Marca visible del bloqueo por castigo pendiente (solo en
+            // tarjetas con acciones: una completada no tiene nada que bloquear).
+            if (blockedByPunishment && !completed) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PixelLockIcon(modifier = Modifier.size(16.dp))
+                    Text(
+                        text = "Bloqueado por el castigo pendiente",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pixelErrorText(),
+                    )
+                }
+            }
 
             if (completed) {
                 Text(
@@ -1638,7 +1956,7 @@ private fun MissionCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(PixelSpacing.ButtonHeight),
-                    enabled = !busy,
+                    enabled = actionsEnabled,
                     maxLines = 2,
                 )
             }
@@ -1680,6 +1998,9 @@ private fun TimerCountdownText(endsAtEpochMs: Long) {
 private fun EmptyMissions(
     onCreateMission: () -> Unit,
     modifier: Modifier = Modifier,
+    // Bloqueo por castigo pendiente: el botón de crear misión queda
+    // deshabilitado igual que el «+ Nueva misión» de la cabecera.
+    createEnabled: Boolean = true,
 ) {
     Column(
         modifier = modifier
@@ -1722,6 +2043,7 @@ private fun EmptyMissions(
             text = "Crear mi primera misión",
             onClick = onCreateMission,
             modifier = Modifier.height(PixelSpacing.ButtonHeight),
+            enabled = createEnabled,
         )
     }
 }

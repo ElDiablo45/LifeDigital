@@ -33,7 +33,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -46,8 +51,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import com.dblife.app.LifeDigitalApp
+import com.dblife.app.domain.GameRepository
+import com.dblife.app.domain.PunishmentStatus
 import com.dblife.app.ui.components.BottomDestination
+import com.dblife.app.ui.components.PixelActionButton
 import com.dblife.app.ui.components.PixelBottomIcon
+import com.dblife.app.ui.components.PixelLockIcon
+import com.dblife.app.ui.components.pixelPrimaryText
+import com.dblife.app.ui.components.pixelSecondaryText
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,20 +98,34 @@ internal val LocalOnboardingBypass = staticCompositionLocalOf { false }
 
 /**
  * Shell principal: barra inferior pegada con icono Lucide + etiqueta visible
- * y 5 destinos en español (Inicio, Mercado, Contrabando, Inventario, Perfil). La
- * etiqueta visible es también el `contentDescription` exacto de cada destino
- * y el estado seleccionado vive en la semántica (rol Tab + `selected`,
- * activo en blanco con punto azul bajo la etiqueta).
+ * y 5 destinos en español. El orden VISUAL de la barra es Contrabando ·
+ * Mercado · Inicio · Inventario · Perfil ([BottomDestination.orderedForBar]);
+ * el enum conserva su orden interno porque el shell persiste su ordinal en
+ * saved-state. La etiqueta visible es también el `contentDescription` exacto
+ * de cada destino y el estado seleccionado vive en la semántica (rol Tab +
+ * `selected`, activo en blanco con punto azul bajo la etiqueta).
  * Obtiene el repositorio del contenedor manual de `LifeDigitalApp`.
+ *
+ * Bloqueo por castigo pendiente: mientras exista al menos un castigo
+ * PENDING, Mercado/Contrabando/Perfil llevan candado y muestran la pantalla
+ * de bloqueo, Inicio bloquea las acciones de misión y un bloom rojo cubre la
+ * pantalla; Inicio e Inventario quedan siempre operativos. Todo reactivo
+ * desde el Flow de castigos, sin refrescos manuales.
  */
 @Composable
 fun LifeDigitalShell(
     modifier: Modifier = Modifier,
     updateChecker: UpdateChecker = UpdateChecker(),
+    // Solo para humos con reloj falso: siembran un castigo pendiente de
+    // verdad (liquidación tras avanzar el día) en una BD en memoria, algo
+    // imposible con el reloj del sistema del contenedor. La app real nunca
+    // lo pasa (null → el repositorio del contenedor, como siempre).
+    repositoryOverride: GameRepository? = null,
 ) {
     val context = LocalContext.current
-    val repository = remember(context) {
-        (context.applicationContext as LifeDigitalApp).container.repository
+    val repository = remember(context, repositoryOverride) {
+        repositoryOverride
+            ?: (context.applicationContext as LifeDigitalApp).container.repository
     }
     var destinationOrdinal by rememberSaveable { mutableIntStateOf(0) }
     val destination = BottomDestination.entries[
@@ -126,6 +151,13 @@ fun LifeDigitalShell(
     // destello del asistente en el arranque. `onboardingDone` cierra la
     // puerta en cuanto el asistente termina, sin esperar a la emisión.
     val playerState by repository.player.collectAsStateWithLifecycle(initialValue = null)
+    // Castigos pendientes para el bloqueo: el Flow ya emite solo los PENDING
+    // (contrato del repositorio); el `any` sobre el estado lo deja explícito
+    // y reactivo (completar, anular o expirar desbloquea al instante).
+    val pendingPunishments by repository.punishments.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+    val punishmentBlocked = pendingPunishments.any { it.status == PunishmentStatus.PENDING }
     // Chequeo de actualización (sistema de versiones): versión instalada
     // leída del PackageManager (BuildConfig no se genera en este proyecto:
     // AGP 8.13 sin `buildFeatures.buildConfig`) y estado del diálogo. El
@@ -218,13 +250,27 @@ fun LifeDigitalShell(
         selectDestination(BottomDestination.HOME)
     }
 
+    // Al aparecer un castigo pendiente se cierran los overlays de Perfil
+    // (Configuración/Calendario/Estadísticas) para que no queden abiertos
+    // tras el candado: la pestaña muestra su pantalla de bloqueo.
+    LaunchedEffect(punishmentBlocked) {
+        if (punishmentBlocked) {
+            showConfig = false
+            showCalendar = false
+            showStatistics = false
+        }
+    }
+    val overlayVisible = showOverlay && !punishmentBlocked
+
+    Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         containerColor = pixelScreenColor(),
         bottomBar = {
-            if (!showOverlay) {
+            if (!overlayVisible) {
                 PixelBottomBar(
                     current = destination,
+                    blocked = punishmentBlocked,
                     onSelect = { selectDestination(it) },
                 )
             }
@@ -235,7 +281,16 @@ fun LifeDigitalShell(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (showConfig) {
+            if (punishmentBlocked &&
+                destination in BottomDestination.lockedWhilePunishmentPending
+            ) {
+                // Pantalla de bloqueo: sustituye al contenido real de
+                // Mercado/Contrabando/Perfil mientras haya castigo pendiente
+                // (también si el castigo aparece estando ya dentro).
+                PunishmentLockScreen(
+                    onViewPunishment = { selectDestination(BottomDestination.HOME) },
+                )
+            } else if (showConfig) {
                 ConfigScreen(
                     repository = repository,
                     onBack = { showConfig = false },
@@ -268,6 +323,13 @@ fun LifeDigitalShell(
                 }
             }
         }
+    }
+    // Bloom rojo de castigo pendiente: sobre todo el shell (sin interceptar
+    // toques), estático y determinista. Los diálogos de Compose van en otra
+    // ventana y no se tiñen.
+    if (punishmentBlocked) {
+        PunishmentBloom(modifier = Modifier.fillMaxSize())
+    }
     }
 
     // Popup de actualización (centrado, sobre el shell normal): «Más
@@ -319,16 +381,22 @@ private fun installedVersionCodeOf(context: Context): Int = try {
  * Barra inferior pegada profesional (spec UI profesional §3): franja a todo
  * ancho sobre el inset de navegación, fondo [PixelColors.BarBackground]
  * (#0E0E10) con borde superior fino `Border` de 1 dp. Cinco destinos con
- * icono Lucide de línea + etiqueta visible de 11 sp («Inicio», «Mercado»,
- * «Contrabando», «Inventario», «Perfil»): el activo va en blanco con un punto azul bajo la
- * etiqueta y el resto en gris secundario. Cada item pesa igual (`weight(1f)`)
- * y el target clicable ocupa toda la altura (64 dp ≥ 48 dp); la semántica es
- * M3 por destino (rol Tab + `selected` + `contentDescription` exacto, que
- * coincide con la etiqueta visible). Sin píldora flotante ni cristal.
+ * icono Lucide de línea + etiqueta visible de 11 sp, en orden visual
+ * Contrabando · Mercado · Inicio · Inventario · Perfil
+ * ([BottomDestination.orderedForBar]): el activo va en blanco con un punto
+ * azul bajo la etiqueta y el resto en gris secundario. Cada item pesa igual
+ * (`weight(1f)`) y el target clicable ocupa toda la altura (64 dp ≥ 48 dp);
+ * la semántica es M3 por destino (rol Tab + `selected` +
+ * `contentDescription` exacto, que coincide con la etiqueta visible). Sin
+ * píldora flotante ni cristal. Con [blocked] (castigo pendiente), Mercado,
+ * Contrabando y Perfil enseñan un candado rojo en vez de su icono (el item
+ * sigue siendo tocable: abre la pantalla de bloqueo); Inicio e Inventario
+ * nunca llevan candado.
  */
 @Composable
 private fun PixelBottomBar(
     current: BottomDestination,
+    blocked: Boolean,
     onSelect: (BottomDestination) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -346,8 +414,10 @@ private fun PixelBottomBar(
                     .navigationBarsPadding()
                     .height(PixelSpacing.BottomBarHeight),
             ) {
-                BottomDestination.entries.forEach { dest ->
+                BottomDestination.orderedForBar.forEach { dest ->
                     val selected = dest == current
+                    val locked = blocked &&
+                        dest in BottomDestination.lockedWhilePunishmentPending
                     val labelColor = if (selected) {
                         PixelColors.TextPrimary
                     } else {
@@ -370,6 +440,7 @@ private fun PixelBottomBar(
                             destination = dest,
                             selected = selected,
                             modifier = Modifier.size(24.dp),
+                            locked = locked,
                         )
                         Text(
                             text = dest.label,
@@ -403,4 +474,106 @@ private fun PixelBottomBar(
             }
         }
     }
+}
+
+/**
+ * Pantalla de bloqueo por castigo pendiente: sustituye al contenido real de
+ * Mercado, Contrabando y Perfil mientras haya castigo. Candado grande,
+ * título y texto fijos, y «Ver castigo» lleva a Inicio (donde se cumple el
+ * castigo). El Inventario no pasa por aquí nunca.
+ */
+@Composable
+private fun PunishmentLockScreen(onViewPunishment: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(pixelScreenColor())
+            .padding(
+                horizontal = PixelSpacing.ScreenMargin,
+                vertical = PixelSpacing.StepLarge,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        // Columna centrada con huecos fijos entre candado, título, texto y
+        // botón (el Arrangement centra el bloque completo).
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepLarge),
+        ) {
+            PixelLockIcon(modifier = Modifier.size(72.dp))
+            Text(
+                text = "Castigo pendiente",
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
+                fontWeight = FontWeight.Bold,
+                color = pixelPrimaryText(),
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "Completa el castigo pendiente para desbloquear esto. " +
+                    "El Inventario sigue disponible por si tienes un objeto " +
+                    "para anularlo o protegerte.",
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                color = pixelSecondaryText(),
+                textAlign = TextAlign.Center,
+            )
+            PixelActionButton(
+                text = "Ver castigo",
+                onClick = onViewPunishment,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(PixelSpacing.ButtonHeight),
+            )
+        }
+    }
+}
+
+/**
+ * Bloom rojo de castigo pendiente: viñeta radial estática sobre todo el
+ * shell con `drawBehind` (sin capas de imagen ni animación: determinista en
+ * tests y capturas, y sin interceptar toques porque no hay `clickable` ni
+ * `pointerInput`). Valores: centro transparente hasta el 45 % del radio
+ * (radio = 0,72 × dimensión mayor, así el centro queda limpio y el texto no
+ * se lava), rojo de error `Danger` (#F2555A) al 20 % en el 75 % y al 42 % en
+ * el borde; encima, un resplandor perimetral suave (trazo de 10 dp al 16 %)
+ * y el borde exterior fino (3 dp al 55 %). Los diálogos de Compose viven en
+ * otra ventana: este overlay nunca los pinta.
+ */
+@Composable
+private fun PunishmentBloom(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                val danger = PixelColors.Danger
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.45f to Color.Transparent,
+                            0.75f to danger.copy(alpha = 0.20f),
+                            1f to danger.copy(alpha = 0.42f),
+                        ),
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = maxOf(size.width, size.height) * 0.72f,
+                    ),
+                )
+                val glowWidth = 10.dp.toPx()
+                drawRect(
+                    color = danger.copy(alpha = 0.16f),
+                    topLeft = Offset(glowWidth / 2f, glowWidth / 2f),
+                    size = Size(size.width - glowWidth, size.height - glowWidth),
+                    style = Stroke(width = glowWidth),
+                )
+                val edgeWidth = 3.dp.toPx()
+                drawRect(
+                    color = danger.copy(alpha = 0.55f),
+                    topLeft = Offset(edgeWidth / 2f, edgeWidth / 2f),
+                    size = Size(size.width - edgeWidth, size.height - edgeWidth),
+                    style = Stroke(width = edgeWidth),
+                )
+            },
+    )
 }

@@ -437,7 +437,37 @@ enum class BottomDestination(val label: String) {
     MARKET("Mercado"),
     BLACK_MARKET("Contrabando"),
     INVENTORY("Inventario"),
-    PROFILE("Perfil"),
+    PROFILE("Perfil");
+
+    companion object {
+        /**
+         * Orden VISUAL de la barra inferior: Contrabando · Mercado · Inicio ·
+         * Inventario · Perfil. Es una lista aparte a propósito: el shell
+         * persiste el ordinal del enum en saved-state, así que reordenar las
+         * constantes rompería la restauración; el destino inicial sigue
+         * siendo HOME (ordinal 0) y cada `label` sigue siendo el
+         * `contentDescription` exacto de su item.
+         */
+        val orderedForBar: List<BottomDestination> = listOf(
+            BLACK_MARKET,
+            MARKET,
+            HOME,
+            INVENTORY,
+            PROFILE,
+        )
+
+        /**
+         * Destinos que llevan candado mientras hay un castigo pendiente
+         * (bloqueo por castigo): Mercado, Contrabando y Perfil. Inicio nunca
+         * (es donde se completa el castigo) e Inventario nunca (sigue
+         * disponible por si hay un objeto para anularlo o protegerse).
+         */
+        val lockedWhilePunishmentPending: Set<BottomDestination> = setOf(
+            BLACK_MARKET,
+            MARKET,
+            PROFILE,
+        )
+    }
 }
 
 /**
@@ -517,30 +547,63 @@ fun PixelCrossIcon(
 }
 
 /**
+ * Candado Lucide de línea fina (`ic_lucide_lock`): marca de bloqueo por
+ * castigo pendiente en la pantalla de bloqueo del shell y en las tarjetas
+ * de misión bloqueadas de Inicio. Decorativo por defecto (la pantalla de
+ * bloqueo y la tarjeta ya anuncian el bloqueo con su texto visible).
+ */
+@Composable
+fun PixelLockIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = PixelColors.Danger,
+) {
+    Icon(
+        painter = painterResource(R.drawable.ic_lucide_lock),
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier,
+    )
+}
+
+/**
  * Icono de la barra inferior: Lucide de línea fina como vector drawables
  * locales (`ic_lucide_home`, `ic_lucide_store`, `ic_lucide_moon`,
  * `ic_lucide_backpack`, `ic_lucide_user`), en blanco si el destino está activo y en gris
  * secundario si no. Decorativo: la etiqueta visible y el nombre accesible
  * de cada destino («Inicio», «Mercado», «Contrabando», «Inventario»,
  * «Perfil») viven en la semántica del item de la barra, no aquí.
+ *
+ * Con [locked] (castigo pendiente) el icono del destino se sustituye por el
+ * candado Lucide (`ic_lucide_lock`) en rojo de error y la semántica lleva
+ * además la descripción «Bloqueado» en el propio icono: el
+ * `contentDescription` del item sigue siendo solo la etiqueta del destino.
  */
 @Composable
 fun PixelBottomIcon(
     destination: BottomDestination,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    locked: Boolean = false,
 ) {
-    val drawable = when (destination) {
-        BottomDestination.HOME -> R.drawable.ic_lucide_home
-        BottomDestination.MARKET -> R.drawable.ic_lucide_store
-        BottomDestination.BLACK_MARKET -> R.drawable.ic_lucide_moon
-        BottomDestination.INVENTORY -> R.drawable.ic_lucide_backpack
-        BottomDestination.PROFILE -> R.drawable.ic_lucide_user
+    val drawable = if (locked) {
+        R.drawable.ic_lucide_lock
+    } else {
+        when (destination) {
+            BottomDestination.HOME -> R.drawable.ic_lucide_home
+            BottomDestination.MARKET -> R.drawable.ic_lucide_store
+            BottomDestination.BLACK_MARKET -> R.drawable.ic_lucide_moon
+            BottomDestination.INVENTORY -> R.drawable.ic_lucide_backpack
+            BottomDestination.PROFILE -> R.drawable.ic_lucide_user
+        }
     }
     Icon(
         painter = painterResource(drawable),
-        contentDescription = null,
-        tint = if (selected) PixelColors.TextPrimary else PixelColors.TextSecondary,
+        contentDescription = if (locked) "Bloqueado" else null,
+        tint = when {
+            locked -> PixelColors.Danger
+            selected -> PixelColors.TextPrimary
+            else -> PixelColors.TextSecondary
+        },
         modifier = modifier,
     )
 }
