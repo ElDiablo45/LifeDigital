@@ -7,6 +7,14 @@
          Sin datos del usuario, cuentas ni telemetría. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Autoactualización: descargar el APK dentro de la app y abrir el
+         instalador del sistema (system/update). El permiso solo habilita
+         ese intent a petición del usuario; si no está concedido en
+         Ajustes («instalar apps desconocidas»), el instalador no abre y
+         la UI muestra el camino para concederlo. Android siempre exige
+         el toque final en el instalador del sistema. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Se retira el permiso que alguna librería declararía. -->
     <uses-permission
         android:name="android.permission.VIBRATE"
@@ -113,6 +121,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </receiver>
+
+        <!-- FileProvider de la autoactualización: comparte SOLO el APK
+             descargado (cacheDir/updates/, ver res/xml/file_paths.xml)
+             con el instalador del sistema. Sin acceso a otros ficheros. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

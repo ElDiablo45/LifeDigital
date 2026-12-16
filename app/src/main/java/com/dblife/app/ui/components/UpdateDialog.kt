@@ -33,8 +33,10 @@ import com.dblife.app.ui.theme.PixelSpacing
  * spec §4): icono de actualización Lucide (`refresh-cw`) en loseta,
  * título, línea `v<latestVersionName>`, notas de la versión tal cual
  * (texto plano del manifiesto, scrolleable si son largas) y dos
- * botones de 48 dp: «Más tarde» (el shell guarda el descartado) y
- * «Actualizar» (el shell abre la URL de descarga). Sin botón forzoso:
+ * botones de 48 dp: «Más tarde» (el llamante guarda el descartado) y
+ * «Actualizar» (el llamante actúa: el shell abre la URL de descarga en
+ * el navegador y Configuración descarga e instala dentro de la app).
+ * Sin botón forzoso:
  * cerrar con el Atrás del sistema equivale a «Más tarde».
  */
 @Composable

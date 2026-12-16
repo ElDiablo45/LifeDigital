@@ -37,8 +37,10 @@ import java.io.FileOutputStream
  * Humo del asistente de configuración inicial (BD fresca, sin bypass):
  * Bienvenida → sin nombre no avanza → nombre «Alex» → notificaciones sin
  * activar → una plantilla de misión, una sugerencia de castigo y una de
- * capricho → Resumen con los conteos reales → «Empezar» → Inicio con
- * «Hola, Alex» y `setupCompleted == true` en el repositorio. Guarda
+ * capricho → Resumen con los conteos reales y «Tu día de edición» en
+ * viernes (la explicación pasa a viernes→sábado) → «Empezar» → Inicio con
+ * «Hola, Alex», `setupCompleted == true` y `editWeekday == 5` en el
+ * repositorio. Guarda
  * capturas onboarding-*.png en build/test-screenshots/ para inspección.
  *
  * Mismo patrón de acceso directo a la semántica que los humos de fases
@@ -319,7 +321,32 @@ class OnboardingSmokeTest {
             "el resumen declara las notificaciones omitidas",
             existeTexto("Notificaciones: omitidas"),
         )
+        // Día de edición (BD v11): por defecto lunes (el repo emite 1 en
+        // primer arranque) y la explicación ya nombra lunes→martes.
+        esperar(
+            {
+                existeTexto(
+                    "Desde ahora solo podrás editar en lunes; " +
+                        "los cambios se aplicarán el martes a las 00:00. " +
+                        "Podrás cambiar este día cuando quieras en Configuración.",
+                )
+            },
+            "que la explicación del día de edición nombre lunes/martes por defecto",
+        )
         captura("onboarding-7-resumen")
+        // Al elegir viernes la explicación pasa a viernes→sábado.
+        assertTrue("click en el chip Viernes del resumen", clickPorTexto("Viernes"))
+        esperar(
+            {
+                existeTexto(
+                    "Desde ahora solo podrás editar en viernes; " +
+                        "los cambios se aplicarán el sábado a las 00:00. " +
+                        "Podrás cambiar este día cuando quieras en Configuración.",
+                )
+            },
+            "que la explicación del día de edición pase a viernes/sábado al elegir viernes",
+        )
+        captura("onboarding-7b-resumen-viernes")
 
         // Cierre: «Empezar» termina el setup y entra en Inicio con saludo.
         assertTrue("click en Empezar del resumen", clickPorTexto("Empezar"))
@@ -338,5 +365,11 @@ class OnboardingSmokeTest {
         }
         assertEquals("Alex", player.displayName)
         assertTrue("setupCompleted debe ser true tras el asistente", player.setupCompleted)
+        // El viernes elegido en el resumen quedó guardado (5 = viernes),
+        // porque «Empezar» llama a setEditWeekday antes de cerrar el setup.
+        val editWeekday = runBlocking {
+            withTimeout(10_000) { app.container.repository.editWeekday.first() }
+        }
+        assertEquals("el día de edición guardado debe ser 5 (viernes)", 5, editWeekday)
     }
 }

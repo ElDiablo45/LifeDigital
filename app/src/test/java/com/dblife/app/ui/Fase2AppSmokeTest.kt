@@ -32,8 +32,8 @@ import java.io.FileOutputStream
  * mismo patrón directo por semántica que Fase 1): abre la shell real,
  * entra en Configuración, añade un reto castigo, vuelve a Inicio, crea una
  * misión enlazada a ese reto, comprueba que la tarjeta de resurrección NO
- * aparece con vidas > 0 y que el Mercado muestra las filas del Escudo y el
- * Frasco con precios y rarezas, y el inventario vacío (sin filas a 0).
+ * aparece con vidas > 0, que el Mercado (solo objetos propios) muestra su
+ * estado vacío guía sin objetos de serie, y el inventario vacío.
  * Guarda capturas fase2-*.png en build/test-screenshots/.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -209,6 +209,22 @@ class Fase2AppSmokeTest {
         return handled
     }
 
+    /** Desplaza la lista visible (p. ej. Configuración) por semántica. */
+    private fun desplazarLista(deltaYPx: Float) {
+        pump()
+        val node = allNodes().firstOrNull {
+            it.config.contains(SemanticsActions.ScrollBy)
+        }
+        if (node == null) {
+            println("Semántica: ningún nodo con ScrollBy")
+            return
+        }
+        val handled = node.config[SemanticsActions.ScrollBy].action
+            ?.invoke(0f, deltaYPx) ?: false
+        println("Semántica: ScrollBy($deltaYPx) manejado=$handled")
+        repeat(50) { pump() }
+    }
+
     private fun captura(nombre: String) {
         val dir = File(System.getProperty("user.dir"), "build/test-screenshots")
         dir.mkdirs()
@@ -255,7 +271,16 @@ class Fase2AppSmokeTest {
         assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
         esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
-        esperar({ existeTexto("Añadir reto") }, "que se abra Configuración")
+        // La sección «Día de edición» (BD v11) va antes de Personaje/Retos:
+        // se baja la lista hasta componer la sección de retos.
+        var retosVisible = existeTexto("Añadir reto")
+        var bajadasRetos = 0
+        while (!retosVisible && bajadasRetos < 8) {
+            desplazarLista(1800f)
+            retosVisible = existeTexto("Añadir reto")
+            bajadasRetos++
+        }
+        assertTrue("que se abra Configuración", retosVisible)
         captura("fase2-1-configuracion")
         assertTrue("Añadir reto debe nacer deshabilitado sin nombre", estaDeshabilitado("Añadir reto"))
         assertTrue("escribir el reto", escribirEnCampo("PRUEBA caminar 1 km"))
@@ -269,7 +294,10 @@ class Fase2AppSmokeTest {
 
         // Volver a Inicio (Configuración se abrió desde Perfil: «Volver»
         // aterriza en Perfil y la barra lleva a Inicio) y crear «PRUEBA
-        // beber» con ese reto elegido.
+        // beber» con ese reto elegido. La lista quedó bajada hasta Retos:
+        // se vuelve arriba para que el botón Volver se componga.
+        desplazarLista(-30000f)
+        esperar({ existeTexto("Volver") }, "que el botón Volver vuelva a verse")
         assertTrue("click en Volver", clickPorTexto("Volver"))
         assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("+ Nueva misión") }, "que se vuelva a Inicio")
@@ -289,17 +317,47 @@ class Fase2AppSmokeTest {
             allNodes().none { textosDe(it).contains("Misión de resurrección") },
         )
 
-        // Mercado real (tienda por rarezas): Escudo y Frasco como filas de
-        // la lista con sus precios y chips de rareza, e inventario vacío
-        // porque sus filas solo aparecen con stock > 0.
+        // Mercado real: la Tienda SOLO lista objetos propios del usuario;
+        // sin ninguno se ve el estado vacío guía y ningún objeto de serie
+        // (Escudo, Frasco…) ni la antigua «Ropa y estilo». El inventario
+        // (vacío, sin losetas con stock > 0) se comprueba en su pestaña.
         assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
-        esperar({ existeTexto("Escudo") }, "que el Mercado muestre la fila «Escudo»")
         assertTrue("debe verse la cinta «Tienda del pueblo»", existeTexto("Tienda del pueblo"))
-        assertTrue("debe verse «Frasco de vida» en la lista", existeTexto("Frasco de vida"))
-        assertTrue("precio del escudo visible", existeTexto("40 monedas"))
-        assertTrue("precio del frasco visible", existeTexto("60 monedas"))
-        assertTrue("chip de rareza del frasco visible", existeTexto("Épica"))
-        assertTrue("debe verse la sección «Inventario»", existeTexto("Inventario"))
+        esperar(
+            {
+                existeTexto(
+                    "Todavía no tienes objetos en la tienda. " +
+                        "Crea los tuyos en Configuración → Objetos de la tienda.",
+                )
+            },
+            "que sin objetos propios la tienda guíe a Configuración",
+        )
+        // Esperar al HUD real antes de las ausencias: la guía también se
+        // ve con el initialValue vacío, sin que shopItems haya emitido.
+        esperar(
+            {
+                allNodes().any {
+                    descDe(it).any { descripcion -> descripcion.startsWith("Monedas:") }
+                }
+            },
+            "que el HUD del Mercado pinte las monedas",
+        )
+        assertTrue(
+            "«Escudo» (serie) NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Escudo") },
+        )
+        assertTrue(
+            "«Frasco de vida» (serie) NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Frasco de vida") },
+        )
+        assertTrue(
+            "«Dado del destino» (serie) NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Dado del destino") },
+        )
+        assertTrue(
+            "«Ropa y estilo» NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Ropa y estilo") },
+        )
         assertTrue(
             "sin stock no hay fila de escudos",
             allNodes().none { textosDe(it).contains("Escudo: 0") },
@@ -308,11 +366,27 @@ class Fase2AppSmokeTest {
             "sin stock no hay fila de frascos",
             allNodes().none { textosDe(it).contains("Frasco de vida: 0") },
         )
+        // El inventario ya no vive en el Mercado: su texto de vacío no está aquí.
+        assertTrue(
+            "el Mercado ya no muestra el inventario vacío",
+            allNodes().none { textosDe(it).contains("Todavía no tienes objetos en el inventario.") },
+        )
+        captura("fase2-5-mercado")
+
+        // En su pestaña, el inventario vacío se explica con el mismo texto.
+        assertTrue("click en Inventario", clickPorDescripcion("Inventario"))
+        assertTrue("debe verse la pantalla «Inventario»", existeTexto("Inventario"))
         assertTrue(
             "el inventario vacío lo explica",
             existeTexto("Todavía no tienes objetos en el inventario."),
         )
-        captura("fase2-5-mercado")
+        // La cabecera pinta el muñeco (`CharacterImage` decodifica en IO):
+        // se espera a su semántica «Tu personaje» antes de capturar.
+        esperar(
+            { allNodes().any { descDe(it).contains("Tu personaje") } },
+            "que el Inventario vacío pinte el muñeco arriba («Tu personaje»)",
+        )
+        captura("fase2-6-inventario-vacio")
 
         val fallo = allNodes().flatMap { textosDe(it) }.distinct()
         if (fallo.isEmpty()) fail("La app no muestra ningún texto")

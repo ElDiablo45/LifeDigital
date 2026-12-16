@@ -339,16 +339,156 @@ fun PixelShopIcon(iconKey: String, modifier: Modifier = Modifier) {
 }
 
 /**
+ * Galería cerrada de iconos para objetos propios de tienda (BD v10): son las
+ * mismas claves que valida el repositorio en
+ * `ShopCatalog.customIconKeys`, en el orden del spec (misión, serie y los
+ * Lucide previstos), con su etiqueta visible en español para la rejilla del
+ * editor en Configuración.
+ */
+val CustomShopIconCatalog: List<MissionIconDef> = listOf(
+    MissionIconDef("leaf", "Hoja"),
+    MissionIconDef("water", "Agua"),
+    MissionIconDef("book", "Libro"),
+    MissionIconDef("walk", "Paseo"),
+    MissionIconDef("heart", "Corazón"),
+    MissionIconDef("star", "Estrella"),
+    MissionIconDef("sun", "Sol"),
+    MissionIconDef("moon", "Luna"),
+    MissionIconDef("dice", "Dado"),
+    MissionIconDef("hourglass", "Reloj"),
+    MissionIconDef("coffee", "Café"),
+    MissionIconDef("light_boots", "Botas"),
+    MissionIconDef("mystery_seed", "Semilla"),
+    MissionIconDef("shield", "Escudo"),
+    MissionIconDef("streak_umbrella", "Paraguas"),
+    MissionIconDef("life_flask", "Frasco"),
+    MissionIconDef("camping_day", "Acampada"),
+    MissionIconDef("flower_pot", "Maceta"),
+    MissionIconDef("gem", "Gema"),
+    MissionIconDef("sparkles", "Destellos"),
+    MissionIconDef("sword", "Espada"),
+    MissionIconDef("key", "Llave"),
+    MissionIconDef("gift", "Regalo"),
+)
+
+/** Etiqueta en español de un icono de la galería de objetos propios. */
+fun customShopIconLabel(iconKey: String): String =
+    CustomShopIconCatalog.firstOrNull { it.key == iconKey }?.label ?: "Estrella"
+
+/** Drawable Lucide de cada clave de la galería (null si va por el Canvas). */
+private fun customShopLibraryIcon(iconKey: String): Int? = when (iconKey) {
+    "leaf", "mystery_seed" -> R.drawable.ic_lucide_sprout
+    "water" -> R.drawable.ic_lucide_droplet
+    "book" -> R.drawable.ic_lucide_book_open
+    "walk" -> R.drawable.ic_lucide_footprints
+    "heart" -> R.drawable.ic_lucide_heart
+    "star" -> R.drawable.ic_lucide_star
+    "sun" -> R.drawable.ic_lucide_sun
+    "moon" -> R.drawable.ic_lucide_moon
+    "dice" -> R.drawable.ic_lucide_dices
+    "hourglass" -> R.drawable.ic_lucide_hourglass
+    "coffee" -> R.drawable.ic_lucide_coffee
+    "shield" -> R.drawable.ic_lucide_shield
+    "streak_umbrella" -> R.drawable.ic_lucide_umbrella
+    "life_flask" -> R.drawable.ic_lucide_flask_conical
+    "camping_day" -> R.drawable.ic_lucide_tent
+    "gem" -> R.drawable.ic_lucide_gem
+    "sparkles" -> R.drawable.ic_lucide_sparkles
+    "sword" -> R.drawable.ic_lucide_sword
+    "key" -> R.drawable.ic_lucide_key
+    "gift" -> R.drawable.ic_lucide_gift
+    else -> null
+}
+
+/**
+ * Icono de un objeto propio de tienda en cualquier contexto (rejilla del
+ * editor, filas de Configuración): las claves con equivalente Lucide se
+ * tiñen con [tint] (por defecto el neutro del tema); `light_boots` y
+ * `flower_pot` conservan su dibujo propio a color de [PixelShopIcon].
+ */
+@Composable
+fun PixelShopGalleryIcon(
+    iconKey: String,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+) {
+    val libraryIcon = customShopLibraryIcon(iconKey)
+    if (libraryIcon != null) {
+        Icon(
+            painter = painterResource(libraryIcon),
+            contentDescription = null,
+            tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier,
+        )
+        return
+    }
+    PixelShopIcon(iconKey = iconKey, modifier = modifier)
+}
+
+/**
  * Destino de la barra inferior. [label] es la etiqueta visible y el
  * `contentDescription` exacto. El enum conserva su nombre interno
  * `BLACK_MARKET`; el nombre visible es «Contrabando» (spec UI profesional).
+ * «Inventario» va entre Contrabando y Perfil, con el icono Lucide
+ * `ic_lucide_backpack`.
  */
 enum class BottomDestination(val label: String) {
     HOME("Inicio"),
     MARKET("Mercado"),
     BLACK_MARKET("Contrabando"),
-    PROFILE("Perfil"),
+    INVENTORY("Inventario"),
+    PROFILE("Perfil");
+
+    companion object {
+        /**
+         * Orden VISUAL de la barra inferior: Contrabando · Mercado · Inicio ·
+         * Inventario · Perfil. Es una lista aparte a propósito: el shell
+         * persiste el ordinal del enum en saved-state, así que reordenar las
+         * constantes rompería la restauración; el destino inicial sigue
+         * siendo HOME (ordinal 0) y cada `label` sigue siendo el
+         * `contentDescription` exacto de su item.
+         */
+        val orderedForBar: List<BottomDestination> = listOf(
+            BLACK_MARKET,
+            MARKET,
+            HOME,
+            INVENTORY,
+            PROFILE,
+        )
+
+        /**
+         * Destinos que llevan candado mientras hay un castigo pendiente
+         * (bloqueo por castigo): Mercado, Contrabando y Perfil. Inicio nunca
+         * (es donde se completa el castigo) e Inventario nunca (sigue
+         * disponible por si hay un objeto para anularlo o protegerse).
+         */
+        val lockedWhilePunishmentPending: Set<BottomDestination> = setOf(
+            BLACK_MARKET,
+            MARKET,
+            PROFILE,
+        )
+    }
 }
+
+/**
+ * Nombre en español (minúsculas) de un día de la semana ISO
+ * (1 = lunes … 7 = domingo), para los textos de programación de la UI.
+ * Fuera de rango devuelve «lunes», el defecto histórico.
+ */
+internal fun weekdayNameInSpanish(weekday: Int): String = when (weekday) {
+    1 -> "lunes"
+    2 -> "martes"
+    3 -> "miércoles"
+    4 -> "jueves"
+    5 -> "viernes"
+    6 -> "sábado"
+    7 -> "domingo"
+    else -> "lunes"
+}
+
+/** Nombre del día siguiente al de edición (7 domingo → 1 lunes). */
+internal fun nextWeekdayNameInSpanish(weekday: Int): String =
+    weekdayNameInSpanish(if (weekday in 1..7) weekday % 7 + 1 else 1)
 
 /**
  * Marca ✓ mínima del kit (mismo trazo redondeado que el resto de la familia):
@@ -407,29 +547,63 @@ fun PixelCrossIcon(
 }
 
 /**
+ * Candado Lucide de línea fina (`ic_lucide_lock`): marca de bloqueo por
+ * castigo pendiente en la pantalla de bloqueo del shell y en las tarjetas
+ * de misión bloqueadas de Inicio. Decorativo por defecto (la pantalla de
+ * bloqueo y la tarjeta ya anuncian el bloqueo con su texto visible).
+ */
+@Composable
+fun PixelLockIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = PixelColors.Danger,
+) {
+    Icon(
+        painter = painterResource(R.drawable.ic_lucide_lock),
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier,
+    )
+}
+
+/**
  * Icono de la barra inferior: Lucide de línea fina como vector drawables
  * locales (`ic_lucide_home`, `ic_lucide_store`, `ic_lucide_moon`,
- * `ic_lucide_user`), en blanco si el destino está activo y en gris
+ * `ic_lucide_backpack`, `ic_lucide_user`), en blanco si el destino está activo y en gris
  * secundario si no. Decorativo: la etiqueta visible y el nombre accesible
- * de cada destino («Inicio», «Mercado», «Contrabando», «Perfil») viven en
- * la semántica del item de la barra, no aquí.
+ * de cada destino («Inicio», «Mercado», «Contrabando», «Inventario»,
+ * «Perfil») viven en la semántica del item de la barra, no aquí.
+ *
+ * Con [locked] (castigo pendiente) el icono del destino se sustituye por el
+ * candado Lucide (`ic_lucide_lock`) en rojo de error y la semántica lleva
+ * además la descripción «Bloqueado» en el propio icono: el
+ * `contentDescription` del item sigue siendo solo la etiqueta del destino.
  */
 @Composable
 fun PixelBottomIcon(
     destination: BottomDestination,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    locked: Boolean = false,
 ) {
-    val drawable = when (destination) {
-        BottomDestination.HOME -> R.drawable.ic_lucide_home
-        BottomDestination.MARKET -> R.drawable.ic_lucide_store
-        BottomDestination.BLACK_MARKET -> R.drawable.ic_lucide_moon
-        BottomDestination.PROFILE -> R.drawable.ic_lucide_user
+    val drawable = if (locked) {
+        R.drawable.ic_lucide_lock
+    } else {
+        when (destination) {
+            BottomDestination.HOME -> R.drawable.ic_lucide_home
+            BottomDestination.MARKET -> R.drawable.ic_lucide_store
+            BottomDestination.BLACK_MARKET -> R.drawable.ic_lucide_moon
+            BottomDestination.INVENTORY -> R.drawable.ic_lucide_backpack
+            BottomDestination.PROFILE -> R.drawable.ic_lucide_user
+        }
     }
     Icon(
         painter = painterResource(drawable),
-        contentDescription = null,
-        tint = if (selected) PixelColors.TextPrimary else PixelColors.TextSecondary,
+        contentDescription = if (locked) "Bloqueado" else null,
+        tint = when {
+            locked -> PixelColors.Danger
+            selected -> PixelColors.TextPrimary
+            else -> PixelColors.TextSecondary
+        },
         modifier = modifier,
     )
 }

@@ -55,11 +55,11 @@
 
 ### Task 4: Publicación (agente principal)
 
-- [ ] Repo público: `gh repo edit ElDiablo45/LifeDigital --visibility public` (autorizado por el usuario) y verificación de que no hay secretos en el repo (revisor ya lo ha ido confirmando por diffs; hacer una pasada final rápida de grep de patrones de secreto sobre el árbol publicado).
-- [ ] Manifiesto inicial en `main:update-manifest.json` apuntando a la release de prueba `v0.7` (tag + release con APK código 2 construida desde `desarrollo` y subida como asset `dblife-v0.7.0.apk`), para poder probar el popup de punta a punta.
+- [x] Repo público: `gh repo edit ElDiablo45/LifeDigital --visibility public` (autorizado por el usuario) y verificación de que no hay secretos en el repo (revisor ya lo ha ido confirmando por diffs; hacer una pasada final rápida de grep de patrones de secreto sobre el árbol publicado).
+- [x] Manifiesto inicial en `main:update-manifest.json` apuntando a la release de prueba `v0.7` (tag + release con APK código 2 construida desde `desarrollo` y subida como asset `dblife-v0.7.0.apk`), para poder probar el popup de punta a punta.
 - [x] `probador-dispositivo`: instalar la build código 1 (v0.6) en el emulador, abrir → tras el chequeo debe salir el popup de la 0.7.0. «Más tarde» → no reaparece al relanzar; reiniciar el chequeo forzando el timestamp (o reinstalando la 0.7.0) → entra directo y Perfil muestra `v0.7.0 · código 2`, **con los datos de juego intactos** (verificar misiones/monedas previas). **PASA E2E** (con la secuencia real 2→3: popup 0.7.1 sobre la 0.7.0, «Más tarde» persistente vía BD, «Actualizar» abre Chrome en la descarga sin descargar, e instalación de la 0.7.1 encima conservando nombre/misiones/monedas y pie «dbLife v0.7.1 · código 3» en Perfil).
-- [ ] `revisor`: estático — permiso INTERNET justificado y único uso de red, sin datos del usuario en el chequeo, manifiesto sin secretos, versionado correcto.
-- [ ] Commit + push de lo que quede en `desarrollo` y merge a `main` como **`v0.7`** solo tras visto bueno del usuario probando su Pixel.
+- [x] `revisor`: estático — permiso INTERNET justificado y único uso de red, sin datos del usuario en el chequeo, manifiesto sin secretos, versionado correcto.
+- [x] Commit + push de lo que quede en `desarrollo` y merge a `main` como **`v0.7`** solo tras visto bueno del usuario probando su Pixel.
 
 ### Fuera de este plan
 

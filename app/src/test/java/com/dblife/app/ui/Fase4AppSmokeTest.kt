@@ -335,7 +335,16 @@ class Fase4AppSmokeTest {
         assertTrue("click en Perfil (barra inferior)", clickPorDescripcion("Perfil"))
         esperar({ existeTexto("Equipado") }, "que se abra Perfil")
         assertTrue("click en Configuración", clickPorTexto("Configuración"))
-        esperar({ existeTexto("Añadir reto") }, "que se abra Configuración")
+        // La sección «Día de edición» (BD v11) va antes de Personaje/Retos:
+        // se baja la lista hasta componer la sección de retos.
+        var retosVisible = existeTexto("Añadir reto")
+        var bajadasConfig = 0
+        while (!retosVisible && bajadasConfig < 8) {
+            desplazarLista(1800f)
+            retosVisible = existeTexto("Añadir reto")
+            bajadasConfig++
+        }
+        assertTrue("que se abra Configuración", retosVisible)
         var seccionVisible = existeTexto("Añadir recordatorio")
         var bajadas = 0
         while (!seccionVisible && bajadas < 8) {

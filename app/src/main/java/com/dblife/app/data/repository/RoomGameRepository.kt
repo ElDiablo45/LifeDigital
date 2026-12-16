@@ -21,6 +21,7 @@ import com.dblife.app.data.entity.PunishmentDefEntity
 import com.dblife.app.data.entity.PurchaseLogEntity
 import com.dblife.app.data.entity.ReminderEntity
 import com.dblife.app.data.entity.ResurrectionStateEntity
+import com.dblife.app.data.entity.ShopItemDefEntity
 import com.dblife.app.data.entity.TimerSessionEntity
 import com.dblife.app.domain.BlackCoupon
 import com.dblife.app.domain.BlackItemDef
@@ -33,6 +34,7 @@ import com.dblife.app.domain.CompletionRecord
 import com.dblife.app.domain.CosmeticCatalog
 import com.dblife.app.domain.CosmeticSlot
 import com.dblife.app.domain.CosmeticState
+import com.dblife.app.domain.CustomShopItemDraft
 import com.dblife.app.domain.DayKind
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.HealthDataSource
@@ -62,13 +64,14 @@ import com.dblife.app.domain.ReminderScheduler
 import com.dblife.app.domain.ReminderTimes
 import com.dblife.app.domain.ResurrectionMission
 import com.dblife.app.domain.ShopCatalog
+import com.dblife.app.domain.ShopEffectType
+import com.dblife.app.domain.ShopItem
 import com.dblife.app.domain.TimerSession
 import com.dblife.app.domain.TimerStatus
 import com.dblife.app.domain.VerifyType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -84,7 +87,7 @@ import kotlin.random.Random
  * Idempotencia: cada mutación corre en UNA transacción Room y empieza
  * liquidando los periodos vencidos ([settleElapsedPeriods], en su propia
  * transacción para que sus efectos persistan aunque la mutación luego se
- * rechace, p. ej. por el gating de lunes). Las barreras en disco son los
+ * rechace, p. ej. por el gating del día de edición). Las barreras en disco son los
  * UNIQUE de Room: (missionId, periodKey) en progreso y en liquidaciones, e
  * idempotencyKey en compras. En el mercado negro (Fase 3) se suman
  * UNIQUE(dateKey) en ofertas y UNIQUE(offerId) en vales, más la clave
@@ -117,6 +120,7 @@ class RoomGameRepository(
     private val reminderDao = database.reminderDao()
     private val cosmeticStateDao = database.cosmeticStateDao()
     private val appSettingsDao = database.appSettingsDao()
+    private val shopItemDefDao = database.shopItemDefDao()
 
     override val player: Flow<Player> = playerDao
         .observePlayer()
@@ -161,18 +165,41 @@ class RoomGameRepository(
 
     override val weeklyPurchaseCounts: Flow<Map<String, Int>> = purchaseLogDao
         .observePurchases()
-        .map { logs ->
-            val currentWeekKey = Periods.periodKey(clock.today(), MissionFrequency.WEEKLY)
-            logs
-                .filter { log ->
-                    val purchasedDate = Instant.ofEpochMilli(log.purchasedAtEpochMs)
-                        .atZone(ZoneId.systemDefault())
-                        .toLocalDate()
-                    Periods.periodKey(purchasedDate, MissionFrequency.WEEKLY) == currentWeekKey
-                }
-                .groupBy { it.itemKey }
-                .mapValues { entry -> entry.value.size }
-        }
+        .map { logs -> countPurchasesByItemInPeriod(logs, MissionFrequency.WEEKLY) }
+
+    override val monthlyPurchaseCounts: Flow<Map<String, Int>> = purchaseLogDao
+        .observePurchases()
+        .map { logs -> countPurchasesByItemInPeriod(logs, MissionFrequency.MONTHLY) }
+
+    /**
+     * Catálogo visible de la Tienda (v10): serie en orden de catálogo y
+     * propios no borrados en orden de creación (el DAO ya ordena así).
+     */
+    override val shopItems: Flow<List<ShopItem>> = shopItemDefDao
+        .observeShopItemDefs()
+        .map { defs -> ShopCatalog.items + defs.filter { !it.deleted }.map { it.toDomain() } }
+
+    /** Serie + todos los propios (también borrados dormidos), para el Inventario. */
+    override val shopItemsIncludingDeleted: Flow<List<ShopItem>> = shopItemDefDao
+        .observeShopItemDefs()
+        .map { defs -> ShopCatalog.items + defs.map { it.toDomain() } }
+
+    /** Compras por `itemKey` cuyo periodo [frequency] es el actual (reloj inyectado). */
+    private fun countPurchasesByItemInPeriod(
+        logs: List<PurchaseLogEntity>,
+        frequency: MissionFrequency,
+    ): Map<String, Int> {
+        val currentKey = Periods.periodKey(clock.today(), frequency)
+        return logs
+            .filter { log ->
+                val purchasedDate = Instant.ofEpochMilli(log.purchasedAtEpochMs)
+                    .atZone(zoneId)
+                    .toLocalDate()
+                Periods.periodKey(purchasedDate, frequency) == currentKey
+            }
+            .groupBy { it.itemKey }
+            .mapValues { entry -> entry.value.size }
+    }
 
     override val resurrection: Flow<ResurrectionMission> = resurrectionDao
         .observeResurrection()
@@ -215,6 +242,11 @@ class RoomGameRepository(
         .observeSettings()
         .map { entity -> entity?.dismissedUpdateVersionCode ?: 0 }
 
+    // Sin fila en `settings` todavía, el día de edición es lunes (1).
+    override val editWeekday: Flow<Int> = appSettingsDao
+        .observeSettings()
+        .map { entity -> entity?.editWeekday ?: 1 }
+
     override val reminders: Flow<List<Reminder>> = combine(
         reminderDao.observeReminders(),
         missionDao.observeMissions(),
@@ -246,7 +278,7 @@ class RoomGameRepository(
         val todayEpochDay = today.toEpochDay()
         val nowMs = clock.now().toEpochMilli()
 
-        // (a) Borradores del lunes cuyo martes ya llegó.
+        // (a) Borradores cuyo día de aplicación (día siguiente al de edición) ya llegó.
         for (change in pendingChangeDao.getDueChanges(todayEpochDay)) {
             applyChange(change, nowMs)
             pendingChangeDao.deleteChange(change.id)
@@ -291,6 +323,7 @@ class RoomGameRepository(
         val effectsBeforeSettle = ensureEffects()
         var effects = effectsBeforeSettle
         val campingDay = effects.campingRestEpochDay
+        val protectedDay = effects.protectedEpochDay
         val newlySettledDailyDays = sortedSetOf<LocalDate>()
 
         val punishmentDefs = punishmentDao.getPunishmentDefs()
@@ -320,10 +353,12 @@ class RoomGameRepository(
                 val completed = completion != null && completion.qty >= mission.targetQty
                 if (completed) continue
 
-                // Día de camping: las diarias de ese día no generan castigo
-                // (la reserva se consume al evaluar el día, más abajo).
+                // Día de camping o día protegido (v10): las diarias de ese
+                // día no generan castigo (se consumen al evaluar el día,
+                // más abajo). Solo aplica a diarias, como el camping.
                 if (mission.frequency == MissionFrequency.DAILY &&
-                    campingDay != null && start.toEpochDay() == campingDay
+                    ((campingDay != null && start.toEpochDay() == campingDay) ||
+                        (protectedDay != null && start.toEpochDay() == protectedDay))
                 ) {
                     continue
                 }
@@ -387,10 +422,16 @@ class RoomGameRepository(
             }
             if (dailyMissionsThatDay.isEmpty()) continue
 
-            if (effects.campingRestEpochDay == epochDay) {
-                // Día de camping: se consume la reserva, la racha se conserva
-                // y la semilla hace pausa (ni suma ni se resetea).
-                effects = effects.copy(campingRestEpochDay = null)
+            val esCamping = effects.campingRestEpochDay == epochDay
+            val esProtegido = effects.protectedEpochDay == epochDay
+            if (esCamping || esProtegido) {
+                // Día de descanso (camping) o protegido (v10): se consume el
+                // efecto que toque, la racha se conserva y la semilla hace
+                // pausa (ni suma ni se resetea), como en el camping.
+                effects = effects.copy(
+                    campingRestEpochDay = if (esCamping) null else effects.campingRestEpochDay,
+                    protectedEpochDay = if (esProtegido) null else effects.protectedEpochDay,
+                )
                 continue
             }
 
@@ -432,6 +473,11 @@ class RoomGameRepository(
         val restDay = effects.campingRestEpochDay
         if (restDay != null && restDay < todayEpochDay) {
             effects = effects.copy(campingRestEpochDay = null)
+        }
+        // Igual con un día protegido ya pasado que no tuvo diarias que liquidar.
+        val protegidoPasado = effects.protectedEpochDay
+        if (protegidoPasado != null && protegidoPasado < todayEpochDay) {
+            effects = effects.copy(protectedEpochDay = null)
         }
 
         if (streakDays != playerBeforeSettle.streakDays) {
@@ -682,7 +728,15 @@ class RoomGameRepository(
         val streakDays = playerDao.getPlayer()?.streakDays ?: DEFAULT_STREAK_DAYS
         val bonusPercent = Levels.streakBonusPercent(streakDays)
         val baseCoins = GameConfig.rewardCoins(mission.frequency)
-        val rewardCoins = baseCoins * (100 + bonusPercent) / 100
+        val withStreakBonus = baseCoins * (100 + bonusPercent) / 100
+        // BD v10: doble de monedas del objeto propio/de serie con efecto
+        // DOUBLE_COINS_TODAY, aplicado TRAS el bonus de racha y solo a las
+        // monedas (el XP sigue yendo por su lado con el café, más abajo).
+        val nowForBoostsMs = clock.now().toEpochMilli()
+        val effectsNow = ensureEffects()
+        val coinsBoostActive = effectsNow.coinsBoostUntilEpochMs
+            ?.let { boostUntil -> nowForBoostsMs < boostUntil } == true
+        val rewardCoins = if (coinsBoostActive) withStreakBonus * 2 else withStreakBonus
 
         // Decisión pura: lanza IllegalArgumentException si delta <= 0,
         // antes de escribir nada (la transacción no ha persistido aún).
@@ -733,8 +787,12 @@ class RoomGameRepository(
         // XP al completar (rediseño del Mercado): la de la frecuencia,
         // duplicada si el café está activo en este instante, y el nivel
         // recalculado, todo en la misma transacción que monedas/progreso.
-        // El café NO multiplica las monedas.
-        val xpAwarded = if (outcome.justCompleted) {
+        // El café NO multiplica las monedas. La barrera `alreadyRewarded`
+        // manda también aquí: si el periodo ya pagó (o quedó con la barrera
+        // cerrada, p. ej. COMPLETE_TODAY_NO_REWARD o un sacrificio) y la
+        // sync de salud baja el qty y lo vuelve a cruzar, ni monedas ni XP
+        // se pagan dos veces.
+        val xpAwarded = if (outcome.justCompleted && !state.alreadyRewarded) {
             val nowMs = clock.now().toEpochMilli()
             val coffeeActive = ensureEffects().xpBoostUntilEpochMs
                 ?.let { boostUntil -> nowMs < boostUntil } == true
@@ -1052,7 +1110,7 @@ class RoomGameRepository(
                         createdAtEpochMs = clock.now().toEpochMilli(),
                     ),
                 )
-                // Programado: el id real se asigna al aplicar el martes.
+                // Programado: el id real se asigna al aplicar al día siguiente.
                 ChangeScheduling.SCHEDULED_TUESDAY -> {
                     pendingChangeDao.insertChange(
                         PendingConfigChangeEntity(
@@ -1117,12 +1175,14 @@ class RoomGameRepository(
             ensurePlayer()
             val player = playerDao.getPlayer() ?: return@withTransaction false
             if (player.lives <= 0) return@withTransaction false // mercados cerrados
-            val item = ShopCatalog.item(itemKey) ?: return@withTransaction false
+            // Serie o propio no borrado por clave (propio borrado: false).
+            val item = purchasableShopItem(itemKey) ?: return@withTransaction false
             if (player.coins < item.priceCoins) return@withTransaction false
 
-            // Límite semanal ISO del objeto, contado desde purchase_logs
-            // dentro de esta misma compra: alcanzado el límite no se cobra.
-            if (countWeeklyPurchases(item.key, clock.today()) >= item.weeklyLimit) {
+            // Límite del periodo del objeto (semanal ISO o mensual), contado
+            // desde purchase_logs dentro de esta misma compra: alcanzado el
+            // límite no se cobra.
+            if (countPurchasesInPeriod(item.key, item.limitType, clock.today()) >= item.limitCount) {
                 return@withTransaction false
             }
 
@@ -1154,11 +1214,180 @@ class RoomGameRepository(
         }
     }
 
+    // ------------------------------------------------------------------
+    // Objetos propios de tienda (BD v10)
+    // ------------------------------------------------------------------
+
+    override suspend fun createCustomShopItem(draft: CustomShopItemDraft): String {
+        val valido = requireValidCustomDraft(draft)
+        val key = "custom_" + UUID.randomUUID()
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    shopItemDefDao.insertShopItemDef(valido.toEntity(key, clock.now().toEpochMilli()))
+                    key
+                }
+                // Programado: la clave ya queda fijada en el borrador; el
+                // objeto se inserta al día siguiente con esa misma clave.
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    pendingChangeDao.insertChange(
+                        customShopItemChange(
+                            kind = PendingConfigChangeEntity.KIND_CREATE_CUSTOM_SHOP_ITEM,
+                            shopItemKey = key,
+                            draft = valido,
+                        ),
+                    )
+                    key
+                }
+            }
+        }
+    }
+
+    override suspend fun updateCustomShopItem(
+        key: String,
+        draft: CustomShopItemDraft,
+    ): ChangeScheduling {
+        val valido = requireValidCustomDraft(draft)
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    val existing = requireEditableCustomItem(key)
+                    shopItemDefDao.updateShopItemDef(valido.toEntity(key, existing.createdAtEpochMs))
+                    ChangeScheduling.APPLIED_IMMEDIATELY
+                }
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    requireEditableCustomItem(key)
+                    pendingChangeDao.insertChange(
+                        customShopItemChange(
+                            kind = PendingConfigChangeEntity.KIND_UPDATE_CUSTOM_SHOP_ITEM,
+                            shopItemKey = key,
+                            draft = valido,
+                        ),
+                    )
+                    ChangeScheduling.SCHEDULED_TUESDAY
+                }
+            }
+        }
+    }
+
+    override suspend fun deleteCustomShopItem(key: String): ChangeScheduling {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: defaultPlayerEntity()
+            when (schedulingFor(player)) {
+                ChangeScheduling.APPLIED_IMMEDIATELY -> {
+                    val existing = requireEditableCustomItem(key)
+                    // Soft delete: la definición queda dormida para el Inventario.
+                    shopItemDefDao.updateShopItemDef(existing.copy(deleted = true))
+                    ChangeScheduling.APPLIED_IMMEDIATELY
+                }
+                ChangeScheduling.SCHEDULED_TUESDAY -> {
+                    requireEditableCustomItem(key)
+                    pendingChangeDao.insertChange(
+                        customShopItemChange(
+                            kind = PendingConfigChangeEntity.KIND_DELETE_CUSTOM_SHOP_ITEM,
+                            shopItemKey = key,
+                        ),
+                    )
+                    ChangeScheduling.SCHEDULED_TUESDAY
+                }
+            }
+        }
+    }
+
+    /**
+     * Valida un borrador de objeto propio y lo devuelve recortado (título,
+     * descripción e icono sin espacios). La rareza y el efecto son enums del
+     * catálogo cerrado: el tipo ya impide valores fuera de la lista.
+     */
+    private fun requireValidCustomDraft(draft: CustomShopItemDraft): CustomShopItemDraft {
+        val trimmedTitle = draft.title.trim()
+        require(trimmedTitle.isNotEmpty()) {
+            "El nombre del objeto no puede estar vacío."
+        }
+        require(draft.priceCoins >= 1) {
+            "El precio del objeto debe ser al menos 1 moneda (recibido: ${draft.priceCoins})."
+        }
+        when (draft.limitType) {
+            BlackLimitType.WEEKLY -> require(draft.limitCount in 1..5) {
+                "El límite semanal del objeto debe estar entre 1 y 5 (recibido: ${draft.limitCount})."
+            }
+            BlackLimitType.MONTHLY -> require(draft.limitCount in 1..3) {
+                "El límite mensual del objeto debe estar entre 1 y 3 (recibido: ${draft.limitCount})."
+            }
+        }
+        val trimmedIcon = draft.iconKey.trim()
+        require(trimmedIcon in ShopCatalog.customIconKeys) {
+            "El icono del objeto no es válido: elige uno de la galería de iconos."
+        }
+        return draft.copy(
+            title = trimmedTitle,
+            description = draft.description.trim(),
+            iconKey = trimmedIcon,
+        )
+    }
+
+    /** Solo los propios vivos se pueden editar o borrar; los de serie, no. */
+    private suspend fun requireEditableCustomItem(key: String): ShopItemDefEntity {
+        if (ShopCatalog.item(key) != null) {
+            throw IllegalArgumentException(
+                "Los objetos de serie no se pueden editar ni borrar: «$key» es de serie.",
+            )
+        }
+        val existing = shopItemDefDao.getShopItemDef(key)
+            ?: throw IllegalArgumentException("No existe un objeto propio con clave $key.")
+        if (existing.deleted) {
+            throw IllegalArgumentException("Ese objeto propio ya está borrado.")
+        }
+        return existing
+    }
+
+    private fun CustomShopItemDraft.toEntity(key: String, createdAtEpochMs: Long): ShopItemDefEntity =
+        ShopItemDefEntity(
+            key = key,
+            title = title,
+            description = description,
+            priceCoins = priceCoins,
+            limitType = limitType.name,
+            limitCount = limitCount,
+            rarity = rarity.name,
+            iconKey = iconKey,
+            effectType = effectType.name,
+            deleted = false,
+            createdAtEpochMs = createdAtEpochMs,
+        )
+
+    private fun customShopItemChange(
+        kind: String,
+        shopItemKey: String? = null,
+        draft: CustomShopItemDraft? = null,
+    ): PendingConfigChangeEntity = PendingConfigChangeEntity(
+        kind = kind,
+        name = draft?.title,
+        iconKey = draft?.iconKey,
+        priceCoins = draft?.priceCoins,
+        limitType = draft?.limitType?.name,
+        applyEpochDay = applyEpochDay(),
+        createdAtEpochMs = clock.now().toEpochMilli(),
+        shopItemKey = shopItemKey,
+        description = draft?.description,
+        limitCount = draft?.limitCount,
+        rarity = draft?.rarity?.name,
+        effectType = draft?.effectType?.name,
+    )
+
     override suspend fun useShieldOnPunishment(punishmentId: Long): Boolean =
-        useItemOnPunishment(ShopCatalog.SHIELD, punishmentId)
+        useItemOnPunishment(ShopEffectType.ANNUL_PUNISHMENT, punishmentId)
 
     override suspend fun useLifeFlaskOnPunishment(punishmentId: Long): Boolean =
-        useItemOnPunishment(ShopCatalog.LIFE_FLASK, punishmentId)
+        useItemOnPunishment(ShopEffectType.LIFE_OR_ANNUL, punishmentId)
 
     override suspend fun useLifeFlaskForLife(): Boolean {
         settleElapsedPeriods()
@@ -1170,7 +1399,7 @@ class RoomGameRepository(
                 return@withTransaction false
             }
             val nowMs = clock.now().toEpochMilli()
-            if (!consumeInventoryItem(ShopCatalog.LIFE_FLASK, nowMs)) {
+            if (!consumeFirstByEffect(ShopEffectType.LIFE_OR_ANNUL, nowMs)) {
                 return@withTransaction false
             }
             playerDao.gainLife(PlayerStateEntity.PLAYER_ID, GameConfig.maxLives)
@@ -1178,8 +1407,11 @@ class RoomGameRepository(
         }
     }
 
-    /** Anula un castigo pendiente consumiendo 1 unidad del objeto. Dentro de transacción del llamante. */
-    private suspend fun useItemOnPunishment(itemKey: String, punishmentId: Long): Boolean {
+    /**
+     * Anula un castigo pendiente consumiendo 1 unidad del primer objeto
+     * (serie→propios) con [effect]. Dentro de transacción del llamante.
+     */
+    private suspend fun useItemOnPunishment(effect: ShopEffectType, punishmentId: Long): Boolean {
         settleElapsedPeriods()
         return database.withTransaction {
             ensurePlayer()
@@ -1187,7 +1419,7 @@ class RoomGameRepository(
                 ?: return@withTransaction false
             if (pending.status != PunishmentStatus.PENDING.name) return@withTransaction false
             val nowMs = clock.now().toEpochMilli()
-            if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+            if (!consumeFirstByEffect(effect, nowMs)) return@withTransaction false
             punishmentDao.updatePunishmentStatus(
                 id = punishmentId,
                 status = PunishmentStatus.ANNULLED.name,
@@ -1216,7 +1448,7 @@ class RoomGameRepository(
             val chosen = alternatives[Random.nextInt(alternatives.size)]
 
             val nowMs = clock.now().toEpochMilli()
-            if (!consumeInventoryItem(ShopCatalog.DICE, nowMs)) return@withTransaction false
+            if (!consumeFirstByEffect(ShopEffectType.REROLL_PUNISHMENT, nowMs)) return@withTransaction false
             val rows = punishmentDao.updatePunishmentReroll(
                 id = punishmentId,
                 punishmentId = chosen.id,
@@ -1235,7 +1467,7 @@ class RoomGameRepository(
             ensurePlayer()
             pendingPunishmentOrNull(punishmentId) ?: return@withTransaction false
             val nowMs = clock.now().toEpochMilli()
-            if (!consumeInventoryItem(ShopCatalog.HOURGLASS, nowMs)) return@withTransaction false
+            if (!consumeFirstByEffect(ShopEffectType.EXTEND_DEADLINE_24H, nowMs)) return@withTransaction false
             val rows = punishmentDao.extendPunishmentDeadline(punishmentId)
             if (rows == 0) {
                 throw IllegalStateException("No se pudo aplicar el reloj de arena al castigo.")
@@ -1251,7 +1483,7 @@ class RoomGameRepository(
             val pending = pendingPunishmentOrNull(punishmentId) ?: return@withTransaction false
             if (pending.reduced) return@withTransaction false // ya reducido: no consume
             val nowMs = clock.now().toEpochMilli()
-            if (!consumeInventoryItem(ShopCatalog.LIGHT_BOOTS, nowMs)) return@withTransaction false
+            if (!consumeFirstByEffect(ShopEffectType.HALVE_PUNISHMENT, nowMs)) return@withTransaction false
             val rows = punishmentDao.markPunishmentReduced(punishmentId)
             if (rows == 0) {
                 throw IllegalStateException("No se pudieron aplicar las botas ligeras al castigo.")
@@ -1268,7 +1500,7 @@ class RoomGameRepository(
             val nowMs = clock.now().toEpochMilli()
             val boostUntil = effects.xpBoostUntilEpochMs
             if (boostUntil != null && boostUntil > nowMs) return@withTransaction false
-            if (!consumeInventoryItem(ShopCatalog.COFFEE, nowMs)) return@withTransaction false
+            if (!consumeFirstByEffect(ShopEffectType.DOUBLE_XP_TODAY, nowMs)) return@withTransaction false
             val startOfTomorrow = clock.today().plusDays(1)
                 .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             effectStateDao.upsertEffects(effects.copy(xpBoostUntilEpochMs = startOfTomorrow))
@@ -1283,7 +1515,7 @@ class RoomGameRepository(
             val effects = ensureEffects()
             if (effects.umbrellaArmed) return@withTransaction false
             val nowMs = clock.now().toEpochMilli()
-            if (!consumeInventoryItem(ShopCatalog.STREAK_UMBRELLA, nowMs)) return@withTransaction false
+            if (!consumeFirstByEffect(ShopEffectType.PROTECT_STREAK, nowMs)) return@withTransaction false
             effectStateDao.upsertEffects(effects.copy(umbrellaArmed = true))
             true
         }
@@ -1296,7 +1528,7 @@ class RoomGameRepository(
             val effects = ensureEffects()
             if (effects.campingRestEpochDay != null) return@withTransaction false
             val nowMs = clock.now().toEpochMilli()
-            if (!consumeInventoryItem(ShopCatalog.CAMPING_DAY, nowMs)) return@withTransaction false
+            if (!consumeFirstByEffect(ShopEffectType.REST_TOMORROW, nowMs)) return@withTransaction false
             effectStateDao.upsertEffects(
                 effects.copy(campingRestEpochDay = clock.today().plusDays(1).toEpochDay()),
             )
@@ -1311,12 +1543,184 @@ class RoomGameRepository(
             val effects = ensureEffects()
             if (effects.seedPlantedEpochDay != null) return@withTransaction false
             val nowMs = clock.now().toEpochMilli()
-            if (!consumeInventoryItem(ShopCatalog.MYSTERY_SEED, nowMs)) return@withTransaction false
+            if (!consumeFirstByEffect(ShopEffectType.PLANT_SEED, nowMs)) return@withTransaction false
             effectStateDao.upsertEffects(
                 effects.copy(
                     seedPlantedEpochDay = clock.today().toEpochDay(),
                     seedPerfectDays = 0,
                 ),
+            )
+            true
+        }
+    }
+
+    /** Inicio de mañana según el reloj inyectado (fin de los boosts de hoy). */
+    private fun startOfTomorrowMs(): Long = clock.today().plusDays(1)
+        .atStartOfDay(zoneId).toInstant().toEpochMilli()
+
+    override suspend fun activateItem(itemKey: String): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            // El objeto elegido (serie o propio, también borrado dormido):
+            // sin definición o sin stock no hay activación posible.
+            val item = resolveShopItem(itemKey) ?: return@withTransaction false
+            val nowMs = clock.now().toEpochMilli()
+            val effects = ensureEffects()
+            when (item.effectType) {
+                ShopEffectType.DOUBLE_XP_TODAY -> {
+                    val boostUntil = effects.xpBoostUntilEpochMs
+                    if (boostUntil != null && boostUntil > nowMs) return@withTransaction false
+                    if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+                    effectStateDao.upsertEffects(
+                        effects.copy(xpBoostUntilEpochMs = startOfTomorrowMs()),
+                    )
+                    true
+                }
+                ShopEffectType.DOUBLE_COINS_TODAY -> {
+                    val boostUntil = effects.coinsBoostUntilEpochMs
+                    if (boostUntil != null && boostUntil > nowMs) return@withTransaction false
+                    if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+                    effectStateDao.upsertEffects(
+                        effects.copy(coinsBoostUntilEpochMs = startOfTomorrowMs()),
+                    )
+                    true
+                }
+                ShopEffectType.PLANT_SEED -> {
+                    if (effects.seedPlantedEpochDay != null) return@withTransaction false
+                    if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+                    effectStateDao.upsertEffects(
+                        effects.copy(
+                            seedPlantedEpochDay = clock.today().toEpochDay(),
+                            seedPerfectDays = 0,
+                        ),
+                    )
+                    true
+                }
+                ShopEffectType.PROTECT_STREAK -> {
+                    if (effects.umbrellaArmed) return@withTransaction false
+                    if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+                    effectStateDao.upsertEffects(effects.copy(umbrellaArmed = true))
+                    true
+                }
+                ShopEffectType.REST_TOMORROW -> {
+                    if (effects.campingRestEpochDay != null) return@withTransaction false
+                    if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+                    effectStateDao.upsertEffects(
+                        effects.copy(campingRestEpochDay = clock.today().plusDays(1).toEpochDay()),
+                    )
+                    true
+                }
+                ShopEffectType.PROTECTED_DAY -> {
+                    if (effects.protectedEpochDay == clock.today().toEpochDay()) {
+                        return@withTransaction false
+                    }
+                    if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+                    effectStateDao.upsertEffects(
+                        effects.copy(protectedEpochDay = clock.today().toEpochDay()),
+                    )
+                    true
+                }
+                ShopEffectType.COMPLETE_TODAY_NO_REWARD -> {
+                    val periodKey = Periods.periodKey(clock.today(), MissionFrequency.DAILY)
+                    val dailyMissions = missionDao.getMissions()
+                        .filter { it.frequency == MissionFrequency.DAILY.name }
+                    if (dailyMissions.isEmpty()) return@withTransaction false
+                    val incompletas = dailyMissions.filter { entity ->
+                        val completion = completionDao.getCompletion(entity.id, periodKey)
+                        completion == null || completion.qty < entity.targetQty
+                    }
+                    // Nada que completar: el efecto no se aplica y no consume.
+                    if (incompletas.isEmpty()) return@withTransaction false
+                    if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+                    // Barrera de recompensa cerrada (rewarded=true interno con
+                    // qty a objetivo; nunca paga): con el qty ya a objetivo
+                    // ninguna vía manual/temporizador puede cobrar, y `true`
+                    // bloquea también el re-cobro si la sync de Health Connect
+                    // baja el progreso y luego vuelve a cruzar el objetivo
+                    // (mismo estado que deja una misión completada por sacrificio).
+                    for (entity in dailyMissions) {
+                        val existing = completionDao.getCompletion(entity.id, periodKey)
+                        if (existing == null) {
+                            completionDao.insertCompletionIgnore(
+                                MissionCompletionEntity(
+                                    missionId = entity.id,
+                                    periodKey = periodKey,
+                                    qty = entity.targetQty,
+                                    rewarded = true,
+                                    updatedAtEpochMs = nowMs,
+                                ),
+                            )
+                        } else if (existing.qty < entity.targetQty) {
+                            completionDao.updateCompletion(
+                                existing.copy(
+                                    qty = entity.targetQty,
+                                    rewarded = true,
+                                    updatedAtEpochMs = nowMs,
+                                ),
+                            )
+                        }
+                    }
+                    true
+                }
+                // Dirigidos (dado, reloj, botas, anular, frasco, sacrificio):
+                // no son activación instantánea; false sin consumir.
+                else -> false
+            }
+        }
+    }
+
+    override suspend fun sacrificeCompleteMission(itemKey: String, missionId: Long): Boolean {
+        settleElapsedPeriods()
+        val runningBefore = timerSessionDao.getRunningSessions()
+            .filter { it.missionId == missionId }
+            .map { it.id }
+        val resultado = database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: return@withTransaction false
+            // A 0 vidas no se puede usar: ni revive ni consume.
+            if (player.lives < 1) return@withTransaction false
+            val item = resolveShopItem(itemKey) ?: return@withTransaction false
+            if (item.effectType != ShopEffectType.SACRIFICE_LIFE) return@withTransaction false
+            val missionEntity = missionDao.getMission(missionId) ?: return@withTransaction false
+            val mission = missionEntity.toDomain()
+            val periodKey = Periods.periodKey(clock.today(), mission.frequency)
+            val currentQty = completionDao.getCompletion(missionId, periodKey)?.qty ?: 0
+            if (currentQty >= mission.targetQty) return@withTransaction false
+
+            val nowMs = clock.now().toEpochMilli()
+            if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+            playerDao.loseLife(PlayerStateEntity.PLAYER_ID)
+            // El sacrificio salta la verificación a propósito (también
+            // temporizador/salud); ninguna sesión en curso la completa luego.
+            timerSessionDao.cancelRunningForMission(missionId)
+            // Recompensa normal una sola vez, vía el núcleo común de completado.
+            persistProgressDelta(mission, periodKey, delta = mission.targetQty - currentQty)
+            true
+        }
+        if (resultado) {
+            runningBefore.forEach { reminderScheduler.cancelTimerFinish(it) }
+        }
+        return resultado
+    }
+
+    override suspend fun sacrificeAnnulPunishment(itemKey: String, punishmentId: Long): Boolean {
+        settleElapsedPeriods()
+        return database.withTransaction {
+            ensurePlayer()
+            val player = playerDao.getPlayer() ?: return@withTransaction false
+            if (player.lives < 1) return@withTransaction false
+            val item = resolveShopItem(itemKey) ?: return@withTransaction false
+            if (item.effectType != ShopEffectType.SACRIFICE_LIFE) return@withTransaction false
+            pendingPunishmentOrNull(punishmentId) ?: return@withTransaction false
+
+            val nowMs = clock.now().toEpochMilli()
+            if (!consumeInventoryItem(itemKey, nowMs)) return@withTransaction false
+            playerDao.loseLife(PlayerStateEntity.PLAYER_ID)
+            punishmentDao.updatePunishmentStatus(
+                id = punishmentId,
+                status = PunishmentStatus.ANNULLED.name,
+                resolvedAtEpochMs = nowMs,
             )
             true
         }
@@ -1328,15 +1732,66 @@ class RoomGameRepository(
         return if (pending.status == PunishmentStatus.PENDING.name) pending else null
     }
 
-    /** Compras de un objeto en la semana ISO de [today], desde `purchase_logs`. */
-    private suspend fun countWeeklyPurchases(itemKey: String, today: LocalDate): Int {
-        val currentWeekKey = Periods.periodKey(today, MissionFrequency.WEEKLY)
+    /** Compras de un objeto en el periodo actual según su [limitType], desde `purchase_logs`. */
+    private suspend fun countPurchasesInPeriod(
+        itemKey: String,
+        limitType: BlackLimitType,
+        today: LocalDate,
+    ): Int {
+        val frequency = limitType.toMissionFrequency()
+        val currentKey = Periods.periodKey(today, frequency)
         return purchaseLogDao.getPurchasesByItem(itemKey).count { log ->
             val purchasedDate = Instant.ofEpochMilli(log.purchasedAtEpochMs)
-                .atZone(ZoneId.systemDefault())
+                .atZone(zoneId)
                 .toLocalDate()
-            Periods.periodKey(purchasedDate, MissionFrequency.WEEKLY) == currentWeekKey
+            Periods.periodKey(purchasedDate, frequency) == currentKey
         }
+    }
+
+    /**
+     * Objeto comprable por clave: el de serie o el propio NO borrado.
+     * Un propio borrado (soft delete) no es comprable (null), aunque sus
+     * copias en Inventario sigan siendo usables vía [resolveShopItem].
+     * Debe llamarse dentro de una transacción (lee la tabla de propios).
+     */
+    private suspend fun purchasableShopItem(itemKey: String): ShopItem? {
+        ShopCatalog.item(itemKey)?.let { return it }
+        val def = shopItemDefDao.getShopItemDef(itemKey) ?: return null
+        if (def.deleted) return null
+        return def.toDomain()
+    }
+
+    /**
+     * Objeto por clave para USAR (serie o propio, también borrado con stock:
+     * su definición dormida resuelve efecto/rareza/icono). Dentro de tx.
+     */
+    private suspend fun resolveShopItem(itemKey: String): ShopItem? {
+        ShopCatalog.item(itemKey)?.let { return it }
+        return shopItemDefDao.getShopItemDef(itemKey)?.toDomain()
+    }
+
+    /**
+     * Clave de la primera unidad consumible con [effect] en el orden de
+     * consumo por efecto: primero los de serie en orden de catálogo y
+     * después los propios en orden de creación (borrados incluidos: su
+     * stock sigue usable). Dentro de la transacción del llamante.
+     */
+    private suspend fun firstStockedKeyByEffect(effect: ShopEffectType): String? {
+        val seriesKeys = ShopCatalog.items.filter { it.effectType == effect }.map { it.key }
+        val customKeys = shopItemDefDao.getShopItemDefs()
+            .filter { ShopEffectType.valueOf(it.effectType) == effect }
+            .map { it.key }
+        for (key in seriesKeys + customKeys) {
+            val stocked = inventoryDao.getInventoryItem(key)
+            if (stocked != null && stocked.quantity > 0) return key
+        }
+        return null
+    }
+
+    /** Consume 1 unidad del primer objeto (serie→propios) con [effect]. Dentro de tx. */
+    private suspend fun consumeFirstByEffect(effect: ShopEffectType, nowMs: Long): Boolean {
+        val key = firstStockedKeyByEffect(effect) ?: return false
+        return consumeInventoryItem(key, nowMs)
     }
 
     /** Asegura la fila singleton de efectos; dentro de la transacción del llamante. */
@@ -1493,6 +1948,32 @@ class RoomGameRepository(
             val current = appSettingsDao.getSettings() ?: AppSettingsEntity()
             appSettingsDao.upsertSettings(
                 current.copy(dismissedUpdateVersionCode = code),
+            )
+        }
+    }
+
+    /**
+     * Día de edición configurable (BD v11): meta-ajuste que se aplica al
+     * momento, sin restricción de día (no pasa por [schedulingFor]). Sigue
+     * la convención de liquidación fijada por [setCharacterImagePath] y
+     * [setDismissedUpdateVersionCode]: tras validar, liquida primero los
+     * periodos vencidos en su propia transacción y luego guarda el día
+     * (upsert singleton) en otra, leyendo la fila completa para no pisar
+     * la ruta del personaje ni el estado del chequeo de actualización.
+     * La validación va ANTES de liquidar (como en
+     * [setPlayerDisplayName]): un valor fuera de 1..7 lanza sin tocar la
+     * BD, ni siquiera la liquidación previa.
+     */
+    override suspend fun setEditWeekday(weekday: Int) {
+        require(weekday in 1..7) {
+            "El día de edición debe estar entre 1 (lunes) y 7 (domingo) " +
+                "(recibido: $weekday)."
+        }
+        settleElapsedPeriods()
+        database.withTransaction {
+            val current = appSettingsDao.getSettings() ?: AppSettingsEntity()
+            appSettingsDao.upsertSettings(
+                current.copy(editWeekday = weekday),
             )
         }
     }
@@ -1746,7 +2227,7 @@ class RoomGameRepository(
                         createdAtEpochMs = clock.now().toEpochMilli(),
                     ),
                 )
-                // Programado: el id real se asigna al aplicar el martes.
+                // Programado: el id real se asigna al aplicar al día siguiente.
                 ChangeScheduling.SCHEDULED_TUESDAY -> {
                     pendingChangeDao.insertChange(
                         blackItemChange(
@@ -1995,19 +2476,41 @@ class RoomGameRepository(
 
     /**
      * Decide cuándo se aplica una edición. Sin setup: inmediato. Con setup:
-     * solo el lunes, programado para el martes (mañana, `hoy + 1`). Otro
-     * día tras el setup: error en español para que la UI lo muestre.
+     * solo el día de edición guardado en `settings.editWeekday` (leído aquí,
+     * dentro de la transacción del llamante; sin fila, lunes = 1), programado
+     * para el día siguiente (`hoy + 1` a las 00:00; ver enum histórico
+     * [ChangeScheduling.SCHEDULED_TUESDAY]). Otro día tras el setup: error
+     * en español que nombra el día elegido y el siguiente, para que la UI
+     * lo muestre.
      */
-    private fun schedulingFor(player: PlayerStateEntity): ChangeScheduling {
+    private suspend fun schedulingFor(player: PlayerStateEntity): ChangeScheduling {
         if (!player.setupCompleted) return ChangeScheduling.APPLIED_IMMEDIATELY
-        if (clock.today().dayOfWeek == DayOfWeek.MONDAY) return ChangeScheduling.SCHEDULED_TUESDAY
+        val editWeekday = appSettingsDao.getSettings()?.editWeekday ?: 1
+        if (clock.today().dayOfWeek.value == editWeekday) {
+            return ChangeScheduling.SCHEDULED_TUESDAY
+        }
+        val nombreDia = weekdayNameInSpanish(editWeekday)
+        val nombreSiguienteDia = weekdayNameInSpanish(editWeekday % 7 + 1)
         throw IllegalStateException(
-            "Solo el lunes puedes crear, editar o borrar misiones, retos, caprichos y la misión " +
-                "de resurrección; lo que guardes el lunes se aplicará el martes a las 00:00.",
+            "Solo el $nombreDia puedes crear, editar o borrar misiones, retos, caprichos, objetos " +
+                "de la tienda y la misión de resurrección; lo que guardes el $nombreDia se aplicará " +
+                "el $nombreSiguienteDia a las 00:00.",
         )
     }
 
-    /** Día epoch de aplicación de un borrador hecho hoy (lunes → martes). */
+    /** Nombre en español de un día ISO (1 = lunes … 7 = domingo). */
+    private fun weekdayNameInSpanish(weekday: Int): String = when (weekday) {
+        1 -> "lunes"
+        2 -> "martes"
+        3 -> "miércoles"
+        4 -> "jueves"
+        5 -> "viernes"
+        6 -> "sábado"
+        7 -> "domingo"
+        else -> "lunes"
+    }
+
+    /** Día epoch de aplicación de un borrador hecho hoy (día de edición → día siguiente). */
     private fun applyEpochDay(): Long = clock.today().plusDays(1).toEpochDay()
 
     /** Periodo de misión equivalente al límite de un capricho (semana ISO / mes). */
@@ -2150,6 +2653,52 @@ class RoomGameRepository(
             PendingConfigChangeEntity.KIND_DELETE_BLACK_ITEM -> {
                 val blackItemId = change.blackItemId ?: return
                 blackItemDao.deleteBlackItem(blackItemId)
+            }
+            PendingConfigChangeEntity.KIND_CREATE_CUSTOM_SHOP_ITEM -> {
+                val key = change.shopItemKey ?: return
+                val title = change.name ?: return
+                val iconKey = change.iconKey ?: return
+                val priceCoins = change.priceCoins ?: return
+                val limitType = change.limitType ?: return
+                val limitCount = change.limitCount ?: return
+                val rarity = change.rarity ?: return
+                val effectType = change.effectType ?: return
+                shopItemDefDao.insertShopItemDef(
+                    ShopItemDefEntity(
+                        key = key,
+                        title = title,
+                        description = change.description.orEmpty(),
+                        priceCoins = priceCoins,
+                        limitType = limitType,
+                        limitCount = limitCount,
+                        rarity = rarity,
+                        iconKey = iconKey,
+                        effectType = effectType,
+                        deleted = false,
+                        createdAtEpochMs = nowMs,
+                    ),
+                )
+            }
+            PendingConfigChangeEntity.KIND_UPDATE_CUSTOM_SHOP_ITEM -> {
+                val key = change.shopItemKey ?: return
+                val existing = shopItemDefDao.getShopItemDef(key) ?: return
+                shopItemDefDao.updateShopItemDef(
+                    existing.copy(
+                        title = change.name ?: existing.title,
+                        description = change.description ?: existing.description,
+                        priceCoins = change.priceCoins ?: existing.priceCoins,
+                        limitType = change.limitType ?: existing.limitType,
+                        limitCount = change.limitCount ?: existing.limitCount,
+                        rarity = change.rarity ?: existing.rarity,
+                        iconKey = change.iconKey ?: existing.iconKey,
+                        effectType = change.effectType ?: existing.effectType,
+                    ),
+                )
+            }
+            PendingConfigChangeEntity.KIND_DELETE_CUSTOM_SHOP_ITEM -> {
+                val key = change.shopItemKey ?: return
+                val existing = shopItemDefDao.getShopItemDef(key) ?: return
+                shopItemDefDao.updateShopItemDef(existing.copy(deleted = true))
             }
             PendingConfigChangeEntity.KIND_SAVE_RESURRECTION -> {
                 val name = change.name ?: return

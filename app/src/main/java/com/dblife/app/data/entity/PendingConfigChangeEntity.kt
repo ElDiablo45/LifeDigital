@@ -4,9 +4,9 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Borrador de edición hecho un lunes tras el setup (Fase 2; Fase 3 añade los
- * caprichos del mercado negro): se aplica el martes (`applyEpochDay` = martes
- * en día epoch). [kind] decide qué campos usar:
+ * Borrador de edición hecho el día de edición tras el setup (Fase 2; Fase 3
+ * añade los caprichos del mercado negro): se aplica al día siguiente
+ * (`applyEpochDay` = día siguiente en día epoch). [kind] decide qué campos usar:
  * CREATE_MISSION/UPDATE_MISSION llevan misión completa; DELETE_MISSION solo
  * `missionId`; ADD_PUNISHMENT solo `name`; DELETE_PUNISHMENT solo
  * `punishmentId`; SAVE_RESURRECTION lleva `name`/`iconKey`/`targetQty`;
@@ -47,6 +47,21 @@ data class PendingConfigChangeEntity(
     val timerMinutes: Int? = null,
     /** Fase 4: tipo de salud (STEPS/EXERCISE) en CREATE/UPDATE_MISSION. */
     val healthKind: String? = null,
+    /**
+     * BD v10: objeto propio afectado por CREATE/UPDATE/DELETE_CUSTOM_SHOP_ITEM
+     * (en CREATE es la clave `custom_<uuid>` pregenerada que se insertará al
+     * día siguiente). Van al final y anulables, sin valor por defecto: la migración
+     * 9→10 las añade con ALTER TABLE y los borradores antiguos quedan en null.
+     */
+    val shopItemKey: String? = null,
+    /** BD v10: descripción del objeto propio en CREATE/UPDATE. */
+    val description: String? = null,
+    /** BD v10: nº de límite del objeto propio en CREATE/UPDATE (1..5 semanal / 1..3 mensual). */
+    val limitCount: Int? = null,
+    /** BD v10: rareza del objeto propio (nombre del enum de dominio). */
+    val rarity: String? = null,
+    /** BD v10: efecto del objeto propio (nombre del enum de dominio). */
+    val effectType: String? = null,
 ) {
     companion object {
         const val KIND_CREATE_MISSION: String = "CREATE_MISSION"
@@ -58,5 +73,8 @@ data class PendingConfigChangeEntity(
         const val KIND_ADD_BLACK_ITEM: String = "ADD_BLACK_ITEM"
         const val KIND_UPDATE_BLACK_ITEM: String = "UPDATE_BLACK_ITEM"
         const val KIND_DELETE_BLACK_ITEM: String = "DELETE_BLACK_ITEM"
+        const val KIND_CREATE_CUSTOM_SHOP_ITEM: String = "CREATE_CUSTOM_SHOP_ITEM"
+        const val KIND_UPDATE_CUSTOM_SHOP_ITEM: String = "UPDATE_CUSTOM_SHOP_ITEM"
+        const val KIND_DELETE_CUSTOM_SHOP_ITEM: String = "DELETE_CUSTOM_SHOP_ITEM"
     }
 }

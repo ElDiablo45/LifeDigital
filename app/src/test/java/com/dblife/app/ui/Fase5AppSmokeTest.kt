@@ -12,8 +12,14 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.dblife.app.LifeDigitalApp
+import com.dblife.app.domain.BlackLimitType
+import com.dblife.app.domain.CustomShopItemDraft
+import com.dblife.app.domain.ShopEffectType
+import com.dblife.app.domain.ShopRarity
 import com.dblife.app.ui.theme.LocalPixelBreathing
 import com.dblife.app.ui.theme.PixelTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -39,8 +45,8 @@ import java.util.Locale
  * 2. Abre Calendario: cabecera del mes actual en español, el número de hoy
  *    y su descripción semántica «Hoy, día <hoy>, perfecto».
  * 3. Abre Estadísticas: «PRUEBA-5» con «Completadas: 1».
- * 4. Abre Mercado → «Ropa y estilo»: toca la fila «Mochila» y su detalle
- *    muestra «Nivel 2» con el «Comprar» DESHABILITADO (nivel 1 y saldo 10).
+ * 4. Abre Mercado: sin objetos propios se ve el estado vacío guía a
+ *    Configuración, sin «Ropa y estilo» ni objetos de serie.
  *
  * Guarda capturas fase5-*.png en build/test-screenshots/.
  */
@@ -157,6 +163,29 @@ class Fase5AppSmokeTest {
 
     private fun hayMonedas(cantidad: Int): Boolean =
         allNodes().any { descDe(it).contains("Monedas: $cantidad") }
+
+    /** Siembra un objeto propio vía repositorio (inicial: aplica al instante). */
+    private fun sembrarObjetoPropio(): String {
+        val repository =
+            (composeRule.activity.applicationContext as LifeDigitalApp).container.repository
+        val key = runBlocking {
+            repository.createCustomShopItem(
+                CustomShopItemDraft(
+                    title = "PRUEBA oscuro",
+                    description = "Objeto propio visible en oscuro.",
+                    priceCoins = 25,
+                    limitType = BlackLimitType.WEEKLY,
+                    limitCount = 2,
+                    rarity = ShopRarity.RARA,
+                    iconKey = "gem",
+                    effectType = ShopEffectType.DOUBLE_XP_TODAY,
+                ),
+            )
+        }
+        assertTrue("la clave propia debe empezar por custom_: $key", key.startsWith("custom_"))
+        pump()
+        return key
+    }
 
     private fun clickDesdeNodo(inicio: SemanticsNode?): Boolean {
         var actual = inicio
@@ -332,33 +361,34 @@ class Fase5AppSmokeTest {
         assertTrue("click en Inicio (barra inferior)", clickPorDescripcion("Inicio"))
         esperar({ existeTexto("Tus misiones") }, "que se vuelva a Inicio desde Estadísticas")
 
-        // 4) Mercado → «Ropa y estilo»: la fila «Mochila» abre su detalle,
-        // que muestra «Nivel 2» y el «Comprar» deshabilitado (nivel 1 y
-        // saldo 10).
+        // 4) Mercado: la tienda SOLO lista objetos propios; sin ninguno,
+        // estado vacío guía a Configuración y ni «Ropa y estilo» ni
+        // objetos de serie («Mochila», «Dado del destino») aparecen.
         assertTrue("click en Mercado", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Tienda del pueblo") }, "que se abra el Mercado")
-        esperar({ existeTexto("Ropa y estilo") }, "que se vea la sección «Ropa y estilo»")
-        esperar({ existeTexto("Mochila") }, "que la fila «Mochila» exista")
-
-        desplazar(4000f)
-        captura("fase5-2-ropa")
-
-        assertTrue(
-            "click en la fila de la Mochila",
-            clickPorDescripcion("Mochila, Rara, 80 monedas"),
+        esperar(
+            {
+                existeTexto(
+                    "Todavía no tienes objetos en la tienda. " +
+                        "Crea los tuyos en Configuración → Objetos de la tienda.",
+                )
+            },
+            "que sin objetos propios la tienda guíe a Configuración",
         )
-        esperar({ existeTexto("Nivel 2") }, "que el detalle de la Mochila muestre «Nivel 2»")
-
-        val botonMochila = nodoComprarTrasTitulo("Mochila")
-        assertTrue("debe localizarse el «Comprar» del detalle de la Mochila", botonMochila != null)
+        esperar({ hayMonedas(10) }, "que el HUD del Mercado pinte Monedas: 10")
         assertTrue(
-            "el «Comprar» del detalle de la Mochila debe estar DESHABILITADO (nivel 1, saldo 10)",
-            estaDeshabilitado(botonMochila!!),
+            "«Ropa y estilo» NO aparece en el Mercado",
+            allNodes().none { textosDe(it).contains("Ropa y estilo") },
         )
-        captura("fase5-2b-detalle-mochila")
-
-        assertTrue("click en Cerrar del detalle", clickPorDescripcion("Cerrar"))
-        esperar({ !existeTexto("Nivel 2") }, "que el detalle de la Mochila se cierre")
+        assertTrue(
+            "«Mochila» NO aparece en el Mercado",
+            allNodes().none { textosDe(it).contains("Mochila") },
+        )
+        assertTrue(
+            "«Dado del destino» (serie) NO aparece en la tienda",
+            allNodes().none { textosDe(it).contains("Dado del destino") },
+        )
+        captura("fase5-2-mercado-vacio")
 
         // 5) Perfil desde la barra solo iconos, por `contentDescription`:
         // título «Perfil» y sección «Equipado» visibles.
@@ -403,19 +433,28 @@ class Fase5AppSmokeTest {
         esperar({ existeTexto("Equipado") }, "que Perfil muestre «Equipado» en oscuro")
         captura("fase5-oscuro-2-perfil")
 
-        // Tienda por rarezas en oscuro: lista de filas y detalle al tocar.
+        // Tienda en oscuro: solo el objeto propio sembrado (sin serie);
+        // su fila se ve y su detalle abre al tocarla.
+        sembrarObjetoPropio()
         assertTrue("click en Mercado (oscuro)", clickPorDescripcion("Mercado"))
         esperar({ existeTexto("Tienda del pueblo") }, "que se abra el Mercado en oscuro")
-        esperar({ existeTexto("Escudo") }, "que la fila del Escudo se vea en oscuro")
+        esperar(
+            { existeTexto("PRUEBA oscuro") },
+            "que la fila del objeto propio se vea en oscuro",
+        )
+        assertTrue(
+            "«Escudo» (serie) NO aparece en oscuro",
+            allNodes().none { textosDe(it).contains("Escudo") },
+        )
         captura("fase5-oscuro-3-mercado")
         assertTrue(
-            "click en la fila del Escudo (oscuro)",
-            clickPorDescripcion("Escudo, Rara, 40 monedas"),
+            "click en la fila del objeto propio (oscuro)",
+            clickPorDescripcion("PRUEBA oscuro, Rara, 25 monedas"),
         )
         esperar(
-            { existeTexto("Anula un castigo pendiente al usarlo.") },
-            "que el detalle del Escudo se abra en oscuro",
+            { existeTexto("Objeto propio visible en oscuro.") },
+            "que el detalle del objeto propio se abra en oscuro",
         )
-        captura("fase5-oscuro-4-detalle-escudo")
+        captura("fase5-oscuro-4-detalle-propio")
     }
 }

@@ -62,18 +62,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dblife.app.R
 import com.dblife.app.core.GameConfig
 import com.dblife.app.domain.CosmeticCatalog
-import com.dblife.app.domain.CosmeticDef
-import com.dblife.app.domain.CosmeticSlot
-import com.dblife.app.domain.CosmeticState
+import com.dblife.app.domain.BlackLimitType
 import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.Player
 import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ShopCatalog
+import com.dblife.app.domain.ShopEffectType
 import com.dblife.app.domain.ShopItem
 import com.dblife.app.ui.components.PixelCrossIcon
 import com.dblife.app.ui.components.PixelHearts
 import com.dblife.app.ui.components.PixelHudCoinIcon
 import com.dblife.app.ui.components.PixelStreakSegment
+import com.dblife.app.ui.components.CustomShopIconCatalog
+import com.dblife.app.ui.components.PixelShopGalleryIcon
 import com.dblife.app.ui.components.PixelShopIcon
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
@@ -90,21 +91,92 @@ import com.dblife.app.ui.components.pixelCardElevation
 import com.dblife.app.ui.components.PixelActionButton
 import com.dblife.app.ui.components.PixelColoredButton
 import com.dblife.app.ui.components.PixelGoldButton
-import com.dblife.app.ui.components.PixelTonalButton
 import com.dblife.app.ui.components.pixelActionColor
 import com.dblife.app.ui.components.pixelOnActionColor
 
 /**
- * Rareza de presentación de la tienda (spec §9): solo capa UI, el dominio
- * no conoce el concepto. [label] es el texto literal del chip y [color]
- * sale de los tokens `Rarity*` de `PixelColors`.
+ * Rareza de tienda: desde BD v10 es el enum de dominio
+ * (`domain.ShopRarity`); la UI solo le aporta presentación por extensión:
+ * [label] es el texto literal del chip y [color] sale de los tokens
+ * `Rarity*` de `PixelColors`. Alias de tipo para no duplicar dos enums con
+ * la misma semántica en la capa `ui/`.
  */
-enum class ShopRarity(val label: String, val color: Color) {
-    BASICO("Básico", PixelColors.RarityBasico),
-    COMUN("Común", PixelColors.RarityComun),
-    RARA("Rara", PixelColors.RarityRara),
-    EPICA("Épica", PixelColors.RarityEpica),
-    LEGENDARIA("Legendaria", PixelColors.RarityLegendaria),
+typealias ShopRarity = com.dblife.app.domain.ShopRarity
+
+/** Etiqueta visible en español de cada rareza (texto literal del chip). */
+val ShopRarity.label: String
+    get() = when (this) {
+        ShopRarity.BASICO -> "Básico"
+        ShopRarity.COMUN -> "Común"
+        ShopRarity.RARA -> "Rara"
+        ShopRarity.EPICA -> "Épica"
+        ShopRarity.LEGENDARIA -> "Legendaria"
+    }
+
+/** Color de rareza de los tokens `Rarity*` de `PixelColors`. */
+val ShopRarity.color: Color
+    get() = when (this) {
+        ShopRarity.BASICO -> PixelColors.RarityBasico
+        ShopRarity.COMUN -> PixelColors.RarityComun
+        ShopRarity.RARA -> PixelColors.RarityRara
+        ShopRarity.EPICA -> PixelColors.RarityEpica
+        ShopRarity.LEGENDARIA -> PixelColors.RarityLegendaria
+    }
+
+/** Nombre legible en español de cada efecto del catálogo cerrado (13). */
+fun shopEffectLabel(effectType: ShopEffectType): String = when (effectType) {
+    ShopEffectType.REROLL_PUNISHMENT -> "Cambiar castigo por otro"
+    ShopEffectType.EXTEND_DEADLINE_24H -> "+24 h a un castigo"
+    ShopEffectType.DOUBLE_XP_TODAY -> "Doble XP hoy"
+    ShopEffectType.HALVE_PUNISHMENT -> "Castigo a la mitad"
+    ShopEffectType.PLANT_SEED -> "Plantar semilla"
+    ShopEffectType.ANNUL_PUNISHMENT -> "Anular castigo"
+    ShopEffectType.PROTECT_STREAK -> "Proteger la racha"
+    ShopEffectType.LIFE_OR_ANNUL -> "+1 vida o anular castigo"
+    ShopEffectType.REST_TOMORROW -> "Descanso mañana"
+    ShopEffectType.DOUBLE_COINS_TODAY -> "Doble monedas hoy"
+    ShopEffectType.PROTECTED_DAY -> "Día protegido"
+    ShopEffectType.COMPLETE_TODAY_NO_REWARD -> "Completar el día sin recompensa"
+    ShopEffectType.SACRIFICE_LIFE -> "Sacrificio de vida"
+}
+
+/** Descripción corta en español de cada efecto (selector del editor). */
+fun shopEffectDescription(effectType: ShopEffectType): String = when (effectType) {
+    ShopEffectType.REROLL_PUNISHMENT ->
+        "Sustituye un castigo pendiente por otro al azar de tu lista."
+    ShopEffectType.EXTEND_DEADLINE_24H ->
+        "Añade 24 horas al plazo de un castigo pendiente."
+    ShopEffectType.DOUBLE_XP_TODAY ->
+        "Doble de experiencia hasta el fin del día de activación."
+    ShopEffectType.HALVE_PUNISHMENT ->
+        "Marca un castigo pendiente como reducido a la mitad."
+    ShopEffectType.PLANT_SEED ->
+        "Planta la semilla: tras 3 días perfectos seguidos florece una maceta."
+    ShopEffectType.ANNUL_PUNISHMENT ->
+        "Anula un castigo pendiente al usarlo."
+    ShopEffectType.PROTECT_STREAK ->
+        "El próximo día no perfecto no romperá tu racha."
+    ShopEffectType.LIFE_OR_ANNUL ->
+        "Recupera 1 vida o anula un castigo, a elegir al usarlo."
+    ShopEffectType.REST_TOMORROW ->
+        "Reserva mañana de descanso: sin castigos ese día y la racha se conserva."
+    ShopEffectType.DOUBLE_COINS_TODAY ->
+        "Doble de monedas en las recompensas hasta el fin del día de activación."
+    ShopEffectType.PROTECTED_DAY ->
+        "Hoy no habrá castigos ni pérdida de vida, y la racha se conserva."
+    ShopEffectType.COMPLETE_TODAY_NO_REWARD ->
+        "Completa las misiones diarias de hoy sin cobrar recompensa."
+    ShopEffectType.SACRIFICE_LIFE ->
+        "Completa una misión o anula un castigo a cambio de 1 vida."
+}
+
+/**
+ * Texto del límite de compra de un objeto según su tipo: «2/semana» o
+ * «1/mes» (manda `limitType`+`limitCount`; `weeklyLimit` solo lo refleja).
+ */
+fun shopLimitLabel(item: ShopItem): String = when (item.limitType) {
+    BlackLimitType.WEEKLY -> "${item.limitCount}/semana"
+    BlackLimitType.MONTHLY -> "${item.limitCount}/mes"
 }
 
 /**
@@ -127,54 +199,32 @@ fun shopRarityForKey(key: String): ShopRarity = when (key) {
 /** Selección del detalle abierto al tocar una fila de la tienda. */
 private sealed interface ShopDetailSelection {
     data class ShopItemDetail(val key: String) : ShopDetailSelection
-    data class CosmeticDetail(val key: String) : ShopDetailSelection
 }
-
-/** Novedad de la tienda: la condición histórica de los objetos nuevos. */
-private fun isNewShopItem(key: String): Boolean =
-    key == ShopCatalog.DICE || key == ShopCatalog.CAMPING_DAY
-
-/** Acción usable de una fila del inventario. */
-private data class InventoryAction(
-    val label: String,
-    val enabled: Boolean,
-    val onClick: () -> Unit,
-)
-
-/**
- * Fila del inventario: objeto comprable con stock, el adorno equipable
- * `flower_pot` o un cosmético poseído. [showQuantity] es false solo para el
- * atuendo inicial «Pícaro», que se posee sin ocupar inventario.
- */
-private data class InventoryEntry(
-    val key: String,
-    val title: String,
-    val iconKey: String,
-    val quantity: Int,
-    val showQuantity: Boolean = true,
-)
 
 /**
  * Mercado profesional: fondo plano, saldo con vidas/monedas/racha, título
- * «Tienda del pueblo» y 1 columna de filas neutras oscuras por rareza con
- * los 9 objetos del [ShopCatalog] (el Escudo es una fila Rara más; la
- * rareza solo tiñe borde + resplandor de la loseta del icono y su etiqueta,
- * y el precio va en amarillo con moneda Lucide), tira de efectos activos,
- * sección «Ropa y estilo» (Fase 5, cosméticos comprables sin límite
- * semanal, sin preview, con las mismas filas) e Inventario al final con la
- * acción de uso de cada objeto y equipar/quitar de los cosméticos
- * poseídos. Tocar una fila abre el detalle en `Dialog` con la misma
- * tarjeta neutra en grande y la acción dentro.
+ * «Tienda del pueblo» y 1 columna de filas neutras oscuras por rareza SOLO
+ * con los objetos propios creados por el usuario (ver el filtro más abajo;
+ * los 9 de serie del [ShopCatalog] ya no se listan ni se venden aquí, y la
+ * antigua sección «Ropa y estilo» desapareció: los cosméticos ya comprados
+ * se equipan/quitan desde el Inventario). La rareza solo tiñe borde +
+ * resplandor de la loseta del icono y su etiqueta, y el precio va en
+ * amarillo con moneda Lucide. Si no hay ningún objeto propio se muestra el
+ * estado vacío que guía a Configuración → Objetos de la tienda. Tira de
+ * efectos activos arriba si los hay. El inventario de objetos poseídos
+ * vive en su propia pestaña (`InventoryScreen`). Tocar una fila abre el
+ * detalle en `Dialog` con la misma tarjeta neutra en grande y la acción
+ * dentro.
  *
  * Raíz con scroll vertical clásico (`Column` + `verticalScroll`), sin
  * `LazyColumn`: las filas se componen siempre (las pruebas de humo no
  * dependen de desplazar la lista para encontrarlas).
  *
  * «Comprar» (en el detalle) se deshabilita por objeto sin saldo, a 0 vidas
- * (cartel «Cerrado hasta resucitar»), con el límite semanal alcanzado según
- * `weeklyPurchaseCounts` o con esa compra en curso (`buyingKey`). Los usos
- * comparten un `usePending` global en pantalla. Los errores del repositorio
- * se muestran tal cual; un `false` se traduce a un texto honesto en español.
+ * (cartel «Cerrado hasta resucitar»), con el límite alcanzado según
+ * `weeklyPurchaseCounts`/`monthlyPurchaseCounts` o con esa compra en curso
+ * (`buyingKey`). Los errores del repositorio se muestran tal cual; un
+ * `false` se traduce a un texto honesto en español.
  */
 @Composable
 fun MarketScreen(
@@ -186,40 +236,49 @@ fun MarketScreen(
             coins = 0, xp = 0, level = 1, lives = GameConfig.maxLives, streakDays = 0,
         ),
     )
-    val inventory by repository.inventory.collectAsStateWithLifecycle(
-        initialValue = emptyList(),
-    )
-    val punishments by repository.punishments.collectAsStateWithLifecycle(
-        initialValue = emptyList(),
-    )
     val effects by repository.effects.collectAsStateWithLifecycle(
         initialValue = PlayerEffects(),
     )
     val weeklyCounts by repository.weeklyPurchaseCounts.collectAsStateWithLifecycle(
         initialValue = emptyMap(),
     )
-    val cosmetics by repository.cosmetics.collectAsStateWithLifecycle(
-        initialValue = CosmeticState(),
+    val monthlyCounts by repository.monthlyPurchaseCounts.collectAsStateWithLifecycle(
+        initialValue = emptyMap(),
     )
+    // Catálogo completo de la Tienda (BD v10): serie en orden + propios no
+    // borrados. La pantalla SOLO lista los propios: el repositorio genera
+    // sus claves con el prefijo `custom_` (`custom_<uuid>`), así que el
+    // filtro exige ese prefijo Y excluye las claves de serie de
+    // `ShopCatalog.items` (doble condición: si una clave de serie coincidiera
+    // con el prefijo, nunca se listaría; y un futuro cambio de prefijo en el
+    // repo quedaría a la vista en un solo sitio). (Los borrados con stock se
+    // resuelven en `InventoryScreen` vía `shopItemsIncludingDeleted`.)
+    val shopItemsState by repository.shopItems.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    )
+    val ownShopItems = shopItemsState.filter { item ->
+        item.key.startsWith("custom_") &&
+            ShopCatalog.items.none { seriesItem -> seriesItem.key == item.key }
+    }
 
     val scope = rememberCoroutineScope()
     var buyingKey by remember { mutableStateOf<String?>(null) }
-    var usePending by remember { mutableStateOf(false) }
-    // Pending global de cosméticos (Fase 5): comprar/equipar/quitar comparten
-    // un único bloqueo en pantalla.
-    var cosmeticPending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    // Detalle abierto al tocar una fila (objeto o cosmético); null = cerrado.
-    // Se cierra solo al comprar/equipar con éxito, para que el mensaje de
-    // confirmación de la lista quede a la vista.
+    // Detalle abierto al tocar una fila; null = cerrado. Se cierra solo al
+    // comprar con éxito, para que el mensaje de confirmación de la lista
+    // quede a la vista.
     var selectedDetail by remember { mutableStateOf<ShopDetailSelection?>(null) }
 
     val closed = player.lives <= 0
-    val firstPunishment = punishments.firstOrNull()
     // El café está activo si su fin está en el futuro (comparación solo de
     // presentación; la verdad la decide el repositorio al activar/usar).
     val coffeeActive = (effects.xpBoostUntilEpochMs ?: 0L) > System.currentTimeMillis()
+    // Dobles monedas y día protegido (BD v10): misma lectura de presentación
+    // que el café; la verdad de si el efecto aplica la decide el repositorio.
+    val coinsActive = (effects.coinsBoostUntilEpochMs ?: 0L) > System.currentTimeMillis()
+    val protectedToday = effects.protectedEpochDay != null &&
+        effects.protectedEpochDay == java.time.LocalDate.now().toEpochDay()
 
     fun buy(item: ShopItem) {
         if (buyingKey == item.key) return
@@ -238,7 +297,11 @@ fun MarketScreen(
                             "El mercado está cerrado hasta resucitar."
                         player.coins < item.priceCoins ->
                             "No tienes monedas suficientes para comprar ${item.title}."
-                        (weeklyCounts[item.key] ?: 0) >= item.weeklyLimit ->
+                        item.limitType == BlackLimitType.MONTHLY &&
+                            (monthlyCounts[item.key] ?: 0) >= item.limitCount ->
+                            "Ya has alcanzado el límite mensual de ${item.title}."
+                        item.limitType == BlackLimitType.WEEKLY &&
+                            (weeklyCounts[item.key] ?: 0) >= item.limitCount ->
                             "Ya has alcanzado el límite semanal de ${item.title}."
                         else ->
                             "No se pudo completar la compra de ${item.title}."
@@ -255,163 +318,21 @@ fun MarketScreen(
         }
     }
 
-    fun runUse(title: String, failureMessage: () -> String, action: suspend () -> Boolean) {
-        if (usePending) return
-        usePending = true
-        errorMessage = null
-        message = null
-        scope.launch {
-            try {
-                val done = action()
-                if (done) {
-                    message = "Objeto usado: $title."
-                } else {
-                    errorMessage = failureMessage()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                errorMessage = e.message?.takeIf { it.isNotBlank() }
-                    ?: "No se pudo usar $title."
-            } finally {
-                usePending = false
-            }
-        }
-    }
-
     fun canBuy(item: ShopItem): Boolean =
         !closed &&
             player.coins >= item.priceCoins &&
-            (weeklyCounts[item.key] ?: 0) < item.weeklyLimit &&
+            when (item.limitType) {
+                BlackLimitType.WEEKLY ->
+                    (weeklyCounts[item.key] ?: 0) < item.limitCount
+                BlackLimitType.MONTHLY ->
+                    (monthlyCounts[item.key] ?: 0) < item.limitCount
+            } &&
             buyingKey != item.key
-
-    // ---------- Cosméticos (Fase 5) ----------
-
-    fun isCosmeticOwned(def: CosmeticDef): Boolean =
-        def.key == CosmeticCatalog.ROGUE ||
-            (inventory.firstOrNull { it.itemKey == def.key }?.quantity ?: 0) > 0
-
-    fun isCosmeticEquipped(def: CosmeticDef): Boolean = when (def.slot) {
-        CosmeticSlot.CLOTHES -> cosmetics.equippedClothes == def.key
-        CosmeticSlot.ACCESSORY -> cosmetics.equippedAccessory == def.key
-    }
-
-    fun runCosmetic(
-        successMessage: String,
-        failureMessage: () -> String,
-        action: suspend () -> Boolean,
-    ) {
-        if (cosmeticPending) return
-        cosmeticPending = true
-        errorMessage = null
-        message = null
-        scope.launch {
-            try {
-                val done = action()
-                if (done) {
-                    message = successMessage
-                    selectedDetail = null
-                } else {
-                    errorMessage = failureMessage()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                errorMessage = e.message?.takeIf { it.isNotBlank() }
-                    ?: "No se pudo completar la acción de estilo."
-            } finally {
-                cosmeticPending = false
-            }
-        }
-    }
-
-    fun buyCosmeticItem(def: CosmeticDef) {
-        runCosmetic(
-            successMessage = "Compra realizada: ${def.title}.",
-            failureMessage = {
-                when {
-                    player.lives <= 0 ->
-                        "El mercado está cerrado hasta resucitar."
-                    player.level < def.requiredLevel ->
-                        "Necesitas nivel ${def.requiredLevel} para comprar ${def.title}."
-                    player.coins < def.priceCoins ->
-                        "No tienes monedas suficientes para comprar ${def.title}."
-                    isCosmeticOwned(def) ->
-                        "Ya tienes ${def.title} en el inventario."
-                    else ->
-                        "No se pudo completar la compra de ${def.title}."
-                }
-            },
-        ) {
-            repository.buyCosmetic(def.key)
-        }
-    }
-
-    fun equipCosmeticItem(def: CosmeticDef) {
-        val successMessage = if (def.slot == CosmeticSlot.CLOTHES) {
-            "Atuendo equipado: ${def.title}."
-        } else {
-            "Accesorio equipado: ${def.title}."
-        }
-        runCosmetic(
-            successMessage = successMessage,
-            failureMessage = { "No se pudo equipar ${def.title}." },
-        ) {
-            repository.equipCosmetic(def.key)
-        }
-    }
-
-    fun canBuyCosmetic(def: CosmeticDef): Boolean =
-        !closed &&
-            player.level >= def.requiredLevel &&
-            player.coins >= def.priceCoins &&
-            !cosmeticPending
-
-    val stockByKey = inventory.associate { it.itemKey to it.quantity }
-    val inventoryEntries = ShopCatalog.items.mapNotNull { item ->
-        val quantity = stockByKey[item.key]?.takeIf { it > 0 } ?: return@mapNotNull null
-        InventoryEntry(key = item.key, title = item.title, iconKey = item.iconKey, quantity = quantity)
-    } + listOfNotNull(
-        stockByKey[ShopCatalog.FLOWER_POT]
-            ?.takeIf { it > 0 }
-            ?.let {
-                InventoryEntry(
-                    key = ShopCatalog.FLOWER_POT,
-                    title = "Maceta",
-                    iconKey = ShopCatalog.FLOWER_POT,
-                    quantity = it,
-                )
-            },
-    ) + CosmeticCatalog.items.mapNotNull { def ->
-        // Cosméticos poseídos en el inventario. El «Pícaro» inicial solo
-        // aparece cuando no está equipado (para poder volver a él sin
-        // romper el inventario vacío de quien aún no ha comprado nada);
-        // el resto exige 1 unidad en stock.
-        if (def.key == CosmeticCatalog.ROGUE) {
-            if (cosmetics.equippedClothes == CosmeticCatalog.ROGUE) {
-                null
-            } else {
-                InventoryEntry(
-                    key = def.key,
-                    title = def.title,
-                    iconKey = def.iconKey,
-                    quantity = 1,
-                    showQuantity = false,
-                )
-            }
-        } else {
-            val quantity = stockByKey[def.key]?.takeIf { it > 0 } ?: return@mapNotNull null
-            InventoryEntry(
-                key = def.key,
-                title = def.title,
-                iconKey = def.iconKey,
-                quantity = quantity,
-            )
-        }
-    }
 
     val activeEffects = buildList {
         if (coffeeActive) add("Café activo: XP doble hoy")
+        if (coinsActive) add("Doble monedas hoy")
+        if (protectedToday) add("Día protegido hoy")
         if (effects.umbrellaArmed) add("Paraguas armado")
         if (effects.campingRestEpochDay != null) add("Acampada reservada")
         if (effects.seedPlantedEpochDay != null) {
@@ -602,80 +523,11 @@ fun MarketScreen(
                 }
             }
 
-            // Objetos del catálogo en 1 columna de filas oscuras por rareza
-            // (el Escudo es una fila Rara más, en su orden del catálogo).
-            // Tocar una fila abre el detalle con la acción de compra dentro.
-            ShopCatalog.items.forEach { item ->
-                RarityListRow(
-                    iconKey = item.iconKey,
-                    title = item.title,
-                    priceCoins = item.priceCoins,
-                    rarity = shopRarityForKey(item.key),
-                    isNew = isNewShopItem(item.key),
-                    onClick = {
-                        errorMessage = null
-                        selectedDetail = ShopDetailSelection.ShopItemDetail(item.key)
-                    },
-                )
-            }
-
-            // Sección «Ropa y estilo» (Fase 5): una tarjeta por cosmético
-            // comprable, tras la rejilla de objetos y antes del Inventario.
-            // Sus compras no cuentan para el límite semanal de la rejilla.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Ropa y estilo",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pixelPrimaryText(),
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(PixelColors.Border),
-                )
-            }
-            CosmeticCatalog.purchasableItems.forEach { def ->
-                // Mismas filas oscuras que los objetos; el detalle muestra
-                // además el nivel requerido y la acción según el estado.
-                RarityListRow(
-                    iconKey = def.iconKey,
-                    title = def.title,
-                    priceCoins = def.priceCoins,
-                    rarity = shopRarityForKey(def.key),
-                    isNew = false,
-                    onClick = {
-                        errorMessage = null
-                        selectedDetail = ShopDetailSelection.CosmeticDetail(def.key)
-                    },
-                )
-            }
-
-            // Sección Inventario: una fila por objeto en stock (y la maceta).
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Inventario",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pixelPrimaryText(),
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(PixelColors.Border),
-                )
-            }
-            if (inventoryEntries.isEmpty()) {
+            // Solo objetos propios del usuario en 1 columna de filas oscuras
+            // por rareza (filtro `ownShopItems`, arriba): la serie ya no se
+            // lista. Tocar una fila abre el detalle con la acción de compra
+            // dentro. Sin propios, estado vacío guía a Configuración.
+            if (ownShopItems.isEmpty()) {
                 Surface(
                     color = pixelCardColor(),
                     border = pixelSubtleBorder(),
@@ -684,184 +536,27 @@ fun MarketScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Todavía no tienes objetos en el inventario.",
+                        text = "Todavía no tienes objetos en la tienda. " +
+                            "Crea los tuyos en Configuración → Objetos de la tienda.",
                         fontSize = 14.sp,
                         lineHeight = 19.sp,
                         color = pixelSecondaryText(),
                         modifier = Modifier.padding(12.dp),
                     )
                 }
-            }
-            inventoryEntries.forEach { entry ->
-                val actions = buildList {
-                    when (entry.key) {
-                        ShopCatalog.SHIELD -> {
-                            val punishment = firstPunishment
-                            if (punishment != null) {
-                                add(
-                                    InventoryAction("Anular castigo", !usePending) {
-                                        runUse("Escudo", { "No se pudo anular el castigo con escudo." }) {
-                                            repository.useShieldOnPunishment(punishment.id)
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        ShopCatalog.LIFE_FLASK -> {
-                            add(
-                                InventoryAction(
-                                    "+1 vida",
-                                    !usePending && player.lives in 1 until GameConfig.maxLives,
-                                ) {
-                                    runUse("Frasco de vida", {
-                                        when {
-                                            player.lives <= 0 ->
-                                                "Con 0 vidas manda la misión de resurrección."
-                                            player.lives >= GameConfig.maxLives ->
-                                                "Ya tienes el máximo de vidas."
-                                            else -> "No se pudo usar el frasco de vida."
-                                        }
-                                    }) {
-                                        repository.useLifeFlaskForLife()
-                                    }
-                                },
-                            )
-                            val punishment = firstPunishment
-                            if (punishment != null) {
-                                add(
-                                    InventoryAction("Anular castigo", !usePending) {
-                                        runUse("Frasco de vida", { "No se pudo anular el castigo con el frasco." }) {
-                                            repository.useLifeFlaskOnPunishment(punishment.id)
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        ShopCatalog.DICE -> {
-                            val punishment = firstPunishment
-                            if (punishment != null) {
-                                add(
-                                    InventoryAction("Usar en el más próximo", !usePending) {
-                                        runUse("Dado del destino", { "No se pudo usar el dado del destino." }) {
-                                            repository.rerollPunishment(punishment.id)
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        ShopCatalog.HOURGLASS -> {
-                            val punishment = firstPunishment
-                            if (punishment != null) {
-                                add(
-                                    InventoryAction("Usar en el más próximo", !usePending) {
-                                        runUse("Reloj de arena", { "No se pudo usar el reloj de arena." }) {
-                                            repository.extendPunishment(punishment.id)
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        ShopCatalog.LIGHT_BOOTS -> {
-                            val punishment = firstPunishment
-                            if (punishment != null) {
-                                add(
-                                    InventoryAction(
-                                        "Usar en el más próximo",
-                                        !usePending && !punishment.reduced,
-                                    ) {
-                                        runUse("Botas ligeras", { "No se pudieron usar las botas ligeras." }) {
-                                            repository.halvePunishment(punishment.id)
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        ShopCatalog.COFFEE -> {
-                            add(
-                                InventoryAction(
-                                    "Activar hoy",
-                                    !usePending && entry.quantity > 0 && !coffeeActive,
-                                ) {
-                                    runUse("Café del granjero", { "No se pudo activar el café del granjero." }) {
-                                        repository.activateCoffee()
-                                    }
-                                },
-                            )
-                        }
-                        ShopCatalog.STREAK_UMBRELLA -> {
-                            add(
-                                InventoryAction(
-                                    "Activar",
-                                    !usePending && entry.quantity > 0 && !effects.umbrellaArmed,
-                                ) {
-                                    runUse("Paraguas de racha", { "No se pudo activar el paraguas de racha." }) {
-                                        repository.armUmbrella()
-                                    }
-                                },
-                            )
-                        }
-                        ShopCatalog.MYSTERY_SEED -> {
-                            add(
-                                InventoryAction(
-                                    "Plantar",
-                                    !usePending && entry.quantity > 0 && effects.seedPlantedEpochDay == null,
-                                ) {
-                                    runUse("Semilla misteriosa", { "No se pudo plantar la semilla misteriosa." }) {
-                                        repository.plantSeed()
-                                    }
-                                },
-                            )
-                        }
-                        ShopCatalog.CAMPING_DAY -> {
-                            add(
-                                InventoryAction(
-                                    "Reservar mañana",
-                                    !usePending && entry.quantity > 0 && effects.campingRestEpochDay == null,
-                                ) {
-                                    runUse("Día de acampada", { "No se pudo reservar el día de acampada." }) {
-                                        repository.scheduleCamping()
-                                    }
-                                },
-                            )
-                        }
-                        else -> {
-                            // Cosméticos poseídos (atuendos, accesorios y la
-                            // maceta de la semilla): equipar/equipado y, para
-                            // el accesorio equipado, «Quitar».
-                            val def = CosmeticCatalog.equippableDef(entry.key)
-                            if (def != null) {
-                                if (isCosmeticEquipped(def)) {
-                                    add(InventoryAction("Equipado", false) {})
-                                    if (def.slot == CosmeticSlot.ACCESSORY) {
-                                        add(
-                                            InventoryAction("Quitar", !cosmeticPending) {
-                                                runCosmetic(
-                                                    successMessage = "Accesorio quitado.",
-                                                    failureMessage = {
-                                                        "No había ningún accesorio equipado."
-                                                    },
-                                                ) {
-                                                    repository.unequipAccessory()
-                                                }
-                                            },
-                                        )
-                                    }
-                                } else {
-                                    add(
-                                        InventoryAction("Equipar", !cosmeticPending) {
-                                            equipCosmeticItem(def)
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
+            } else {
+                ownShopItems.forEach { item ->
+                    RarityListRow(
+                        iconKey = item.iconKey,
+                        title = item.title,
+                        priceCoins = item.priceCoins,
+                        rarity = item.rarity,
+                        onClick = {
+                            errorMessage = null
+                            selectedDetail = ShopDetailSelection.ShopItemDetail(item.key)
+                        },
+                    )
                 }
-                InventoryRow(
-                    entry = entry,
-                    actions = actions,
-                    isAdorn = entry.key == ShopCatalog.FLOWER_POT,
-                )
             }
 
             // Espaciador final de scroll: el último elemento nunca queda
@@ -871,34 +566,22 @@ fun MarketScreen(
     }
 
     // Detalle al tocar una fila: la misma carta oscura en grande, con la
-    // descripción y la acción (Comprar/Equipar) dentro del diálogo.
+    // descripción y la acción de compra dentro del diálogo. La selección se
+    // resuelve contra `shopItemsState` (el catálogo completo del repo).
+    // Solo se abre desde filas propias (la tienda ya no lista la serie):
+    // sin fallback de catálogo, la selección se resuelve contra el repo.
     val shopDetailItem = (selectedDetail as? ShopDetailSelection.ShopItemDetail)
-        ?.let { selection -> ShopCatalog.items.firstOrNull { it.key == selection.key } }
+        ?.let { selection ->
+            shopItemsState.firstOrNull { it.key == selection.key }
+        }
     if (shopDetailItem != null) {
         ShopDetailDialog(
             item = shopDetailItem,
-            rarity = shopRarityForKey(shopDetailItem.key),
-            isNew = isNewShopItem(shopDetailItem.key),
+            rarity = shopDetailItem.rarity,
             canBuy = canBuy(shopDetailItem),
             errorText = errorMessage,
             onDismiss = { selectedDetail = null },
             onBuy = { buy(shopDetailItem) },
-        )
-    }
-    val cosmeticDetailDef = (selectedDetail as? ShopDetailSelection.CosmeticDetail)
-        ?.let { selection -> CosmeticCatalog.items.firstOrNull { it.key == selection.key } }
-    if (cosmeticDetailDef != null) {
-        CosmeticDetailDialog(
-            def = cosmeticDetailDef,
-            rarity = shopRarityForKey(cosmeticDetailDef.key),
-            owned = isCosmeticOwned(cosmeticDetailDef),
-            equipped = isCosmeticEquipped(cosmeticDetailDef),
-            canBuy = canBuyCosmetic(cosmeticDetailDef),
-            cosmeticPending = cosmeticPending,
-            errorText = errorMessage,
-            onDismiss = { selectedDetail = null },
-            onBuy = { buyCosmeticItem(cosmeticDetailDef) },
-            onEquip = { equipCosmeticItem(cosmeticDetailDef) },
         )
     }
 }
@@ -907,10 +590,11 @@ fun MarketScreen(
  * Loseta del icono de tienda: el ÚNICO sitio con color de rareza. Borde de
  * 1,5 dp del color de la rareza y resplandor suave de ese color (sombra
  * ambiental/puntual tintada), icono Lucide blanco dentro sobre
- * `surfaceElevated`. La tarjeta que la envuelve es neutra.
+ * `surfaceElevated`. La tarjeta que la envuelve es neutra. La reutiliza
+ * el detalle del Inventario (`InventoryScreen`), con el mismo lenguaje.
  */
 @Composable
-private fun RarityIconTile(
+internal fun RarityIconTile(
     iconKey: String,
     rarity: ShopRarity,
     tileSize: Dp = 56.dp,
@@ -956,7 +640,7 @@ private fun RarityIconTile(
 
 /** Rareza como puntito + texto en su color (el color nunca va solo). */
 @Composable
-private fun RarityDotLabel(rarity: ShopRarity) {
+internal fun RarityDotLabel(rarity: ShopRarity) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1008,16 +692,23 @@ private fun PriceLabel(priceCoins: Int, fontSize: TextUnit = 16.sp) {
  * (misma forma, un color).
  */
 @Composable
-private fun WhiteShopIcon(iconKey: String, modifier: Modifier = Modifier) {
+internal fun WhiteShopIcon(iconKey: String, modifier: Modifier = Modifier) {
+    // Toda la galería de objetos propios (serie, misión y Lucide nuevos) se
+    // tiñe en blanco con el mismo render de `PixelShopGalleryIcon`; las
+    // botas y la maceta conservan su dibujo propio aplanado a blanco abajo.
+    val inGallery = CustomShopIconCatalog.any { it.key == iconKey }
+    if (inGallery &&
+        iconKey != ShopCatalog.LIGHT_BOOTS &&
+        iconKey != ShopCatalog.FLOWER_POT
+    ) {
+        PixelShopGalleryIcon(
+            iconKey = iconKey,
+            modifier = modifier,
+            tint = PixelColors.TextPrimary,
+        )
+        return
+    }
     val libraryIcon = when (iconKey) {
-        ShopCatalog.SHIELD -> R.drawable.ic_lucide_shield
-        ShopCatalog.HOURGLASS -> R.drawable.ic_lucide_hourglass
-        ShopCatalog.COFFEE -> R.drawable.ic_lucide_coffee
-        ShopCatalog.MYSTERY_SEED -> R.drawable.ic_lucide_sprout
-        ShopCatalog.STREAK_UMBRELLA -> R.drawable.ic_lucide_umbrella
-        ShopCatalog.LIFE_FLASK -> R.drawable.ic_lucide_flask_conical
-        ShopCatalog.CAMPING_DAY -> R.drawable.ic_lucide_tent
-        ShopCatalog.DICE -> R.drawable.ic_lucide_dices
         CosmeticCatalog.BACKPACK -> R.drawable.ic_lucide_backpack
         CosmeticCatalog.KNIGHT -> R.drawable.ic_lucide_hard_hat
         else -> null
@@ -1040,39 +731,9 @@ private fun WhiteShopIcon(iconKey: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Etiqueta «Nuevo»: píldora elevada con check Lucide en verde. */
-@Composable
-private fun NuevoPill(modifier: Modifier = Modifier) {
-    Surface(
-        color = PixelColors.SurfaceElevated,
-        border = BorderStroke(1.dp, PixelColors.Success),
-        shape = RoundedCornerShape(percent = 50),
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_lucide_check),
-                contentDescription = null,
-                tint = PixelColors.Success,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = "Nuevo",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = PixelColors.Success,
-            )
-        }
-    }
-}
-
 /** Botón de cierre del detalle (además del toque fuera y Atrás). */
 @Composable
-private fun CloseDetailButton(onClick: () -> Unit) {
+internal fun CloseDetailButton(onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
         modifier = Modifier.size(40.dp),
@@ -1094,12 +755,11 @@ private fun CloseDetailButton(onClick: () -> Unit) {
 }
 
 /**
- * Fila neutra de la tienda (objetos y ropa): loseta del icono con borde +
- * resplandor de rareza a la izquierda y, a su derecha, nombre en blanco,
- * puntito + texto de rareza en su color, precio amarillo con moneda y la
- * etiqueta «Nuevo» verde con check donde aplica. Panel `surface` con borde
- * fino `Border`, radio 16 dp. Semántica fusionada nombre + rareza + precio
- * (+ «Nuevo» si aplica) para TalkBack.
+ * Fila neutra de la tienda (solo objetos propios): loseta del icono con
+ * borde + resplandor de rareza a la izquierda y, a su derecha, nombre en
+ * blanco, puntito + texto de rareza en su color y precio amarillo con
+ * moneda. Panel `surface` con borde fino `Border`, radio 16 dp. Semántica
+ * fusionada nombre + rareza + precio para TalkBack.
  */
 @Composable
 private fun RarityListRow(
@@ -1107,7 +767,6 @@ private fun RarityListRow(
     title: String,
     priceCoins: Int,
     rarity: ShopRarity,
-    isNew: Boolean,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
@@ -1118,7 +777,6 @@ private fun RarityListRow(
         append(", ")
         append(priceCoins)
         append(" monedas")
-        if (isNew) append(", Nuevo")
     }
     Box(
         modifier = Modifier
@@ -1149,31 +807,23 @@ private fun RarityListRow(
                     color = PixelColors.TextPrimary,
                     maxLines = 2,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    RarityDotLabel(rarity)
-                    if (isNew) {
-                        NuevoPill()
-                    }
-                }
+                RarityDotLabel(rarity)
                 PriceLabel(priceCoins = priceCoins)
             }
         }
     }
 }
 
-/** Insignia neutra «<límite>/semana» del detalle de un objeto. */
+/** Insignia neutra del límite del detalle de un objeto («2/semana», «1/mes»). */
 @Composable
-private fun WeeklyBadge(weeklyLimit: Int) {
+private fun LimitBadge(label: String) {
     Surface(
         color = PixelColors.SurfaceElevated,
         border = BorderStroke(1.dp, PixelColors.Border),
         shape = RoundedCornerShape(percent = 50),
     ) {
         Text(
-            text = "$weeklyLimit/semana",
+            text = label,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = PixelColors.TextPrimary,
@@ -1186,7 +836,6 @@ private fun WeeklyBadge(weeklyLimit: Int) {
 private fun ShopDetailDialog(
     item: ShopItem,
     rarity: ShopRarity,
-    isNew: Boolean,
     canBuy: Boolean,
     errorText: String?,
     onDismiss: () -> Unit,
@@ -1227,9 +876,6 @@ private fun ShopDetailDialog(
                             maxLines = 2,
                         )
                     }
-                    if (isNew) {
-                        NuevoPill()
-                    }
                     CloseDetailButton(onDismiss)
                 }
                 Text(
@@ -1254,7 +900,7 @@ private fun ShopDetailDialog(
                     Box(modifier = Modifier.weight(1f)) {
                         PriceLabel(priceCoins = item.priceCoins, fontSize = 18.sp)
                     }
-                    WeeklyBadge(weeklyLimit = item.weeklyLimit)
+                    LimitBadge(label = shopLimitLabel(item))
                     PixelPrimaryButton(
                         text = "Comprar",
                         onClick = onBuy,
@@ -1267,223 +913,4 @@ private fun ShopDetailDialog(
             }
         }
     }
-}
-
-/**
- * Detalle de un cosmético: la misma tarjeta neutra en grande, con el nivel
- * requerido junto al precio y la acción según el estado (Comprar si no se
- * posee, Equipar si está en el inventario, Equipado si ya va puesto).
- */
-/**
- * Detalle de un cosmético: la misma carta grande, con el nivel requerido
- * junto al precio y la acción según el estado (Comprar si no se posee,
- * Equipar si está en el inventario, Equipado si ya va puesto).
- */
-@Composable
-private fun CosmeticDetailDialog(
-    def: CosmeticDef,
-    rarity: ShopRarity,
-    owned: Boolean,
-    equipped: Boolean,
-    canBuy: Boolean,
-    cosmeticPending: Boolean,
-    errorText: String?,
-    onDismiss: () -> Unit,
-    onBuy: () -> Unit,
-    onEquip: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            color = PixelColors.SurfaceElevated,
-            border = BorderStroke(1.dp, PixelColors.Border),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    RarityIconTile(iconKey = def.iconKey, rarity = rarity, tileSize = 72.dp, iconSize = 40.dp)
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        RarityDotLabel(rarity)
-                        Text(
-                            text = def.title,
-                            fontSize = 20.sp,
-                            lineHeight = 25.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = PixelColors.TextPrimary,
-                            maxLines = 2,
-                        )
-                    }
-                    CloseDetailButton(onDismiss)
-                }
-                Text(
-                    text = def.description,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                    color = PixelColors.TextSecondary,
-                )
-                if (errorText != null) {
-                    Text(
-                        text = errorText,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = PixelColors.Danger,
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        PriceLabel(priceCoins = def.priceCoins, fontSize = 18.sp)
-                    }
-                    LevelBadge(requiredLevel = def.requiredLevel)
-                    when {
-                        !owned -> {
-                            PixelPrimaryButton(
-                                text = "Comprar",
-                                onClick = onBuy,
-                                modifier = Modifier
-                                    .width(104.dp)
-                                    .height(PixelSpacing.ButtonHeight),
-                                enabled = canBuy,
-                            )
-                        }
-                        equipped -> {
-                            PixelTonalButton(
-                                text = "Equipado",
-                                onClick = {},
-                                modifier = Modifier
-                                    .width(104.dp)
-                                    .height(PixelSpacing.ButtonHeight),
-                                enabled = false,
-                            )
-                        }
-                        else -> {
-                            PixelPrimaryButton(
-                                text = "Equipar",
-                                onClick = onEquip,
-                                modifier = Modifier
-                                    .width(104.dp)
-                                    .height(PixelSpacing.ButtonHeight),
-                                enabled = !cosmeticPending,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Insignia neutra «Nivel <n>» de una tarjeta de ropa y estilo. */
-@Composable
-private fun LevelBadge(requiredLevel: Int) {
-    Surface(
-        color = PixelColors.SurfaceElevated,
-        border = BorderStroke(1.dp, PixelColors.Border),
-        shape = RoundedCornerShape(percent = 50),
-    ) {
-        Text(
-            text = "Nivel $requiredLevel",
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = PixelColors.TextPrimary,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
-    }
-}
-
-@Composable
-private fun InventoryRow(
-    entry: InventoryEntry,
-    actions: List<InventoryAction>,
-    isAdorn: Boolean,
-) {
-    // Misma fila neutra: el resplandor de rareza va solo en la loseta del
-    // icono; los botones Usar/Equipar/Quitar y sus textos no cambian.
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(PixelColors.Surface, shape)
-            .border(1.dp, PixelColors.Border, shape)
-            .clip(shape),
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            RarityIconTile(iconKey = entry.iconKey, rarity = shopRarityForKey(entry.key))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = if (entry.showQuantity) {
-                        "${entry.title}: ${entry.quantity}"
-                    } else {
-                        entry.title
-                    },
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PixelColors.TextPrimary,
-                )
-                if (isAdorn) {
-                    Surface(
-                        color = PixelColors.SurfaceElevated,
-                        border = BorderStroke(1.dp, PixelColors.Border),
-                        shape = RoundedCornerShape(percent = 50),
-                    ) {
-                        Text(
-                            text = "Adorno",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PixelColors.TextPrimary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
-                }
-                actions.forEach { action ->
-                    MarketActionButton(
-                        text = action.label,
-                        enabled = action.enabled,
-                        onClick = action.onClick,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarketActionButton(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    // Botón tonal neutro del kit, a todo ancho de la fila del inventario.
-    PixelTonalButton(
-        text = text,
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(PixelSpacing.ButtonHeight),
-        enabled = enabled,
-    )
 }

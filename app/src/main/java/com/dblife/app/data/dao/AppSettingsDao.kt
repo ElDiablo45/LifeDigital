@@ -8,8 +8,9 @@ import com.dblife.app.data.entity.AppSettingsEntity
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Ajustes singleton de la app: la ruta de la imagen del personaje (BD v7) y
- * el estado del chequeo de actualización (BD v9).
+ * Ajustes singleton de la app: la ruta de la imagen del personaje (BD v7),
+ * el estado del chequeo de actualización (BD v9) y el día de edición
+ * configurable (BD v11).
  */
 @Dao
 interface AppSettingsDao {

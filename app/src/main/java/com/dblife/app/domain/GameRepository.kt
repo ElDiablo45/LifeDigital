@@ -39,6 +39,28 @@ interface GameRepository {
      */
     val weeklyPurchaseCounts: Flow<Map<String, Int>>
 
+    /**
+     * Compras del mes actual por `itemKey`, contadas desde `purchase_logs`
+     * (para el límite MENSUAL de los objetos propios; BD v10).
+     */
+    val monthlyPurchaseCounts: Flow<Map<String, Int>>
+
+    /**
+     * Catálogo visible de la Tienda (BD v10): los 9 de serie en orden de
+     * catálogo seguidos de los objetos propios no borrados en orden de
+     * creación. Antes el catálogo era estático y síncrono en
+     * [ShopCatalog.items] (que se conserva para la serie); este Flow es la
+     * fuente mixta que consume la UI.
+     */
+    val shopItems: Flow<List<ShopItem>>
+
+    /**
+     * Como [shopItems] pero incluyendo los propios borrados (soft delete):
+     * el Inventario resuelve así título/icono/rareza/efecto de una copia
+     * borrada mientras le quede stock. Sin stock la definición queda dormida.
+     */
+    val shopItemsIncludingDeleted: Flow<List<ShopItem>>
+
     /** Misión de resurrección y su progreso actual. */
     val resurrection: Flow<ResurrectionMission>
 
@@ -46,14 +68,16 @@ interface GameRepository {
      * Crea una misión manual (Fase 2: `verifyType = MANUAL`).
      *
      * Sin configuración inicial el alta es inmediata. Tras el setup, solo el
-     * lunes y queda programada para el martes (en ese caso
-     * [MissionCreateResult.missionId] es null y `scheduledTuesday` es true).
+     * [editWeekday] guardado (por defecto lunes) y queda programada para el
+     * día siguiente a las 00:00 (en ese caso [MissionCreateResult.missionId]
+     * es null y `scheduledTuesday` es true; nombre histórico del campo).
      *
      * @throws IllegalArgumentException si el nombre está vacío tras `trim`,
      *         si `targetQty < 1` o si una misión TIMER pide menos de 1
      *         minuto. Textos de error en español.
      * @throws IllegalStateException tras el setup en cualquier día que no
-     *         sea lunes.
+     *         sea el [editWeekday] guardado. El mensaje nombra ese día y el
+     *         siguiente, en español.
      */
     suspend fun createMission(
         name: String,
@@ -89,9 +113,11 @@ interface GameRepository {
 
     /**
      * Añade un reto castigo a la lista. Sin setup devuelve el id nuevo;
-     * programado para el martes devuelve -1 (el id real se asigna al aplicar).
+     * programado para el día siguiente devuelve -1 (el id real se asigna al
+     * aplicar).
      *
-     * @throws IllegalStateException tras el setup fuera del lunes.
+     * @throws IllegalStateException tras el setup fuera del día de edición
+     *         ([editWeekday]).
      */
     suspend fun addPunishment(name: String): Long
 
@@ -105,14 +131,92 @@ interface GameRepository {
     suspend fun completePunishment(id: Long): Boolean
 
     /**
-     * Compra un objeto del catálogo ([ShopCatalog]). Bloqueada con 0 vidas,
-     * si no hay monedas suficientes o si ya se alcanzó el límite semanal ISO
-     * del objeto en esta semana: en esos casos no descuenta nada.
+     * Compra un objeto de serie ([ShopCatalog]) o propio por clave (propio
+     * borrado: false). Bloqueada con 0 vidas, si no hay monedas suficientes
+     * o si ya se alcanzó su límite del periodo actual (semanal ISO o mensual
+     * según su `limitType`, contado desde `purchase_logs`): en esos casos no
+     * descuenta nada.
      *
      * @return true solo si la compra se aplicó (monedas, inventario y
      *         registro idempotente en la misma transacción).
      */
     suspend fun buyItem(itemKey: String): Boolean
+
+    // ------------------------------------------------------------------
+    // Objetos propios de tienda (BD v10)
+    // ------------------------------------------------------------------
+
+    /**
+     * Crea un objeto propio (`custom_<uuid>`, devuelto siempre, también si
+     * queda programado: la clave ya existe como borrador y se aplica al día
+     * siguiente con esa clave). Sin setup, inmediato; tras el setup, solo el
+     * día de edición ([editWeekday]) y aplica al día siguiente a las 00:00,
+     * como misiones/castigos/caprichos.
+     * Liquidación previa: tras validar los campos (sin tocar la BD si son
+     * inválidos), liquida los periodos vencidos como el resto de mutaciones.
+     *
+     * @throws IllegalArgumentException nombre vacío, precio < 1, límite fuera
+     *         de 1..5 semanal / 1..3 mensual o icono fuera de
+     *         [ShopCatalog.customIconKeys]. Textos en español.
+     * @throws IllegalStateException tras el setup en un día que no sea el
+     *         de edición.
+     */
+    suspend fun createCustomShopItem(draft: CustomShopItemDraft): String
+
+    /**
+     * Edita un objeto propio existente (solo propios: los de serie y las
+     * claves inexistentes o ya borradas lanzan [IllegalArgumentException]).
+     * @return cuándo se aplica (inmediato sin setup; día siguiente si se
+     *         hizo el día de edición).
+     */
+    suspend fun updateCustomShopItem(key: String, draft: CustomShopItemDraft): ChangeScheduling
+
+    /**
+     * Borra un objeto propio con soft delete: sale de la Tienda al día
+     * siguiente (o ya, sin setup), pero las copias en Inventario siguen
+     * siendo usables
+     * hasta agotar el stock. Los de serie no se pueden borrar.
+     * @return cuándo se aplica el borrado.
+     */
+    suspend fun deleteCustomShopItem(key: String): ChangeScheduling
+
+    /**
+     * Activa un efecto instantáneo sin objetivo sobre el OBJETO ELEGIDO
+     * ([DOUBLE_XP_TODAY], [DOUBLE_COINS_TODAY], [PLANT_SEED],
+     * [PROTECT_STREAK], [REST_TOMORROW], [PROTECTED_DAY] y
+     * [COMPLETE_TODAY_NO_REWARD]): consume 1 unidad de esa clave solo si el
+     * efecto se aplica de verdad. Los efectos dirigidos (anular, dado,
+     * reloj, botas, frasco, sacrificio) devuelven false sin consumir. Los
+     * métodos dedicados de serie ([activateCoffee] y familia) delegan en la
+     * misma lógica pero consumen por efecto (serie primero, luego propios).
+     * [COMPLETE_TODAY_NO_REWARD] marca las diarias del periodo actual a
+     * objetivo con la barrera de recompensa cerrada (`rewarded = true`
+     * interno con el qty a objetivo; nunca paga: sin monedas ni XP ahora
+     * ni después, tampoco si Health Connect baja y re-cruza el objetivo).
+     * @return false sin stock, con clave desconocida o si el efecto ya
+     *         estaba activo / no había nada que completar.
+     */
+    suspend fun activateItem(itemKey: String): Boolean
+
+    /**
+     * Sacrificio sobre una misión: exige que el objeto tenga efecto
+     * [SACRIFICE_LIFE], stock y vidas ≥ 1; consume 1 unidad y resta 1 vida
+     * en la misma transacción, y completa la misión de cualquier tipo
+     * (también temporizador/salud, saltándose su verificación a propósito)
+     * cobrando su recompensa normal una sola vez vía el núcleo común de
+     * completado. A 0 vidas no se puede usar (no revive ni consume).
+     * @return false sin stock/vidas, efecto incorrecto, misión inexistente
+     *         o ya completada en el periodo.
+     */
+    suspend fun sacrificeCompleteMission(itemKey: String, missionId: Long): Boolean
+
+    /**
+     * Sacrificio sobre un castigo (firma dedicada, sin parámetro extra en
+     * los gestos existentes): mismas exigencias que
+     * [sacrificeCompleteMission], pero anula el castigo pendiente sin pagar
+     * nada. Coste: 1 unidad del objeto elegido y 1 vida.
+     */
+    suspend fun sacrificeAnnulPunishment(itemKey: String, punishmentId: Long): Boolean
 
     /**
      * Usa el dado para cambiar un castigo pendiente por otro reto al azar
@@ -187,7 +291,8 @@ interface GameRepository {
 
     /**
      * Guarda la configuración de la misión de resurrección.
-     * @return cuándo se aplica (inmediato sin setup; martes si se hizo el lunes tras el setup).
+     * @return cuándo se aplica (inmediato sin setup; día siguiente si se
+     *         hizo el día de edición tras el setup).
      */
     suspend fun saveResurrectionConfig(
         name: String,
@@ -268,13 +373,14 @@ interface GameRepository {
 
     /**
      * Añade un capricho al mercado negro. Sin setup devuelve el id nuevo de
-     * inmediato; programado para el martes (lunes tras el setup) devuelve -1.
+     * inmediato; programado para el día siguiente (día de edición tras el
+     * setup) devuelve -1.
      * El icono desconocido cae a la estrella por defecto, como en las misiones.
      *
      * @throws IllegalArgumentException si el nombre está vacío tras `trim`
      *         o si `priceCoins < 1`. Textos de error en español.
      * @throws IllegalStateException tras el setup en cualquier día que no
-     *         sea lunes.
+     *         sea el de edición.
      */
     suspend fun addBlackItem(
         name: String,
@@ -440,8 +546,8 @@ interface GameRepository {
      * personaje, o la quita si [path] es null, sin pisar el estado del
      * chequeo de actualización. Es un ajuste cosmético sin
      * efecto de juego (no crea/edita misiones, castigos, caprichos ni la
-     * resurrección, así que no está sujeto al lunes→martes) y se puede
-     * cambiar cualquier día. Como las demás mutaciones de estado (p. ej.
+     * resurrección, así que no está sujeto al gating del día de edición) y
+     * se puede cambiar cualquier día. Como las demás mutaciones de estado (p. ej.
      * [equipCosmetic]), liquida primero los periodos vencidos
      * ([settleElapsedPeriods]) y escribe en una transacción.
      */
@@ -470,8 +576,8 @@ interface GameRepository {
      * pisar [dismissedUpdateVersionCode] ni [characterImagePath]: si aún no
      * hay fila, se crea con la ruta a null y el descartado a 0. Es un
      * metadato sin efecto de juego (no crea/edita misiones, castigos,
-     * caprichos ni la resurrección, así que no está sujeto al lunes→martes)
-     * y se puede guardar cualquier día.
+     * caprichos ni la resurrección, así que no está sujeto al gating del
+     * día de edición) y se puede guardar cualquier día.
      *
      * Decisión de liquidación (como en [setCharacterImagePath]): liquida
      * primero los periodos vencidos ([settleElapsedPeriods]) y escribe en
@@ -483,8 +589,8 @@ interface GameRepository {
      * Guarda (upsert de la fila singleton) la versión descartada sin pisar
      * [lastUpdateCheckEpochMs] ni [characterImagePath]: si aún no hay fila,
      * se crea con la ruta a null y el último chequeo a 0. Es un metadato
-     * sin efecto de juego (no está sujeto al lunes→martes) y se puede
-     * guardar cualquier día.
+     * sin efecto de juego (no está sujeto al gating del día de edición) y
+     * se puede guardar cualquier día.
      *
      * Decisión de liquidación (como en [setCharacterImagePath]): liquida
      * primero los periodos vencidos ([settleElapsedPeriods]) y escribe en
@@ -501,8 +607,8 @@ interface GameRepository {
      * ([Player.displayName]): recorta los espacios y persiste el nombre
      * recortado. Es un ajuste sin efecto de juego (no crea/edita misiones,
      * castigos, caprichos ni la resurrección, así que no está sujeto al
-     * lunes→martes) y se puede cambiar cualquier día; el asistente de
-     * configuración inicial lo pide con `setupCompleted == false`.
+     * gating del día de edición) y se puede cambiar cualquier día; el
+     * asistente de configuración inicial lo pide con `setupCompleted == false`.
      *
      * Decisión de liquidación (como en [setCharacterImagePath] y
      * `equipCosmetic`): tras validar, liquida primero los periodos vencidos
@@ -515,4 +621,39 @@ interface GameRepository {
      *         Texto de error en español.
      */
     suspend fun setPlayerDisplayName(name: String)
+
+    // ------------------------------------------------------------------
+    // Día de edición configurable (BD v11)
+    // ------------------------------------------------------------------
+
+    /**
+     * Día de la semana en que se pueden hacer cambios de configuración
+     * tras la configuración inicial (crear/editar/borrar misiones, retos,
+     * caprichos, objetos de la tienda y la misión de resurrección), en
+     * numeración ISO: 1 = lunes … 7 = domingo. Lo guardado ese día se
+     * aplica al día siguiente a las 00:00. Sin fila en `settings` todavía
+     * emite 1 (lunes), el defecto histórico.
+     */
+    val editWeekday: Flow<Int>
+
+    /**
+     * Guarda (upsert de la fila singleton) el día de edición sin pisar
+     * [characterImagePath] ni el estado del chequeo de actualización
+     * ([lastUpdateCheckEpochMs] / [dismissedUpdateVersionCode]): si aún no
+     * hay fila, se crea con la ruta a null y el chequeo a cero. Es un
+     * meta-ajuste: se aplica al momento, sin restricción de día (no está
+     * sujeto a la programación del propio día de edición) y se puede
+     * guardar cualquier día.
+     *
+     * Decisión de liquidación (como en [setCharacterImagePath] y
+     * [setDismissedUpdateVersionCode]): tras validar, liquida primero los
+     * periodos vencidos ([settleElapsedPeriods]) y escribe en una
+     * transacción. La validación va ANTES de liquidar, como en
+     * [setPlayerDisplayName]: si el valor está fuera de rango, lanza sin
+     * tocar la BD (ni siquiera la liquidación previa llega a ejecutarse).
+     *
+     * @throws IllegalArgumentException si [weekday] está fuera de 1..7.
+     *         Texto de error en español.
+     */
+    suspend fun setEditWeekday(weekday: Int)
 }
