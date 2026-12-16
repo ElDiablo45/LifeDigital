@@ -54,6 +54,7 @@ jobs:
           ACTUAL=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk '/SHA256:/ {print $2}')
           [ "$ACTUAL" = "$EXPECTED" ] || { echo "La clave restaurada no coincide con la huella estable; abortando."; exit 1; }
           ls -la "$HOME/.android/debug.keystore"
+          echo "DBLIFE_KEYSTORE_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
 
       - name: Tests y APK de release
         env:
@@ -65,6 +66,16 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           cp "$APK" "dblife-${{ steps.ver.outputs.tag }}.apk"
           ls -la "dblife-${{ steps.ver.outputs.tag }}.apk"
+          # Puerta de certificado: antes de publicar, comprobar que la APK
+          # lleva la huella estable (pública: viaja en cada APK). Si no hay
+          # apksigner o el certificado no coincide, el paso falla y no se
+          # publica ninguna release mal firmada.
+          APKSIGNER=$(ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          [ -n "$APKSIGNER" ] || { echo "No se encontró apksigner bajo ${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools; abortando para no publicar una APK mal firmada."; exit 1; }
+          EXPECTED_CERT="315f370515961117dedfad45502cefb43ebd11bd8b446597b22bc2354fc79a3c"
+          ACTUAL_CERT=$("$APKSIGNER" verify --print-certs "dblife-${{ steps.ver.outputs.tag }}.apk" | awk '/SHA-256 digest/ {print $NF}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          [ "$ACTUAL_CERT" = "$EXPECTED_CERT" ] || { echo "El certificado de la APK ($ACTUAL_CERT) no coincide con la huella estable esperada ($EXPECTED_CERT); abortando."; exit 1; }
+          echo "Certificado verificado: $ACTUAL_CERT"
 
       - name: Crear release en GitHub
         uses: softprops/action-gh-release@v2
