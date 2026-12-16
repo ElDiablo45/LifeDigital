@@ -1,6 +1,6 @@
 {
-  "latestVersionCode": 1007,
-  "latestVersionName": "0.8.0",
-  "downloadUrl": "https://github.com/ElDiablo45/LifeDigital/releases/download/v0.8.0/dblife-v0.8.0.apk",
-  "releaseNotes": "## What's Changed * v0.8.0: dia de edicion configurable, Inventario rehecho, tienda solo propios, bloqueo por castigo, actualizacion manual y firma estable by @ElDiablo45 in https://github.com/ElDiablo45/LifeDigital/pull/12 **Full Changelog**: https://github.com/ElDiablo45/LifeDi"
+  "latestVersionCode": 1008,
+  "latestVersionName": "0.8.1",
+  "downloadUrl": "https://github.com/ElDiablo45/LifeDigital/releases/download/v0.8.1/dblife-v0.8.1.apk",
+  "releaseNotes": "## What's Changed * Fix firma: signingConfig estable por entorno + puerta de certificado en CI (v0.8.1) by @ElDiablo45 in https://github.com/ElDiablo45/LifeDigital/pull/13 **Full Changelog**: https://github.com/ElDiablo45/LifeDigital/compare/v0.8.0...v0.8.1"
 }
