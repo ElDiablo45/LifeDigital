@@ -1,6 +1,8 @@
 package com.dblife.app.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -9,13 +11,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import com.dblife.app.R
 import com.dblife.app.ui.theme.PixelColors
 
@@ -606,4 +611,66 @@ fun PixelBottomIcon(
         },
         modifier = modifier,
     )
+}
+
+/**
+ * Icono coherente del atuendo equipado en Perfil: cada clase tiene su propio
+ * icono de línea Lucide (`rogue` → camiseta/capa ligera, `knight` → escudo,
+ * `barbarian` → espada, `mage` → destellos), evitando el mismo icono
+ * genérico para todos.
+ */
+@Composable
+fun PixelOutfitIcon(
+    clothesKey: String,
+    modifier: Modifier = Modifier,
+    tint: Color = PixelColors.TextPrimary,
+) {
+    val drawable = when (clothesKey) {
+        "knight" -> R.drawable.ic_lucide_shield
+        "barbarian" -> R.drawable.ic_lucide_sword
+        "mage" -> R.drawable.ic_lucide_sparkles
+        else -> R.drawable.ic_lucide_shirt
+    }
+    Icon(
+        painter = painterResource(drawable),
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Icono coherente del accesorio equipado en Perfil: `backpack` y `flower_pot`
+ * usan Lucide puro (`ic_lucide_backpack` / `ic_lucide_sprout`); otros
+ * accesorios como `hat` aplanan su silueta vectorial al tinte monocromo del
+ * tema para no romper la estética oscura profesional.
+ */
+@Composable
+fun PixelAccessoryIcon(
+    accessoryKey: String,
+    iconKey: String,
+    modifier: Modifier = Modifier,
+    tint: Color = PixelColors.TextPrimary,
+) {
+    val libraryIcon = when (accessoryKey) {
+        "backpack" -> R.drawable.ic_lucide_backpack
+        "flower_pot" -> R.drawable.ic_lucide_sprout
+        else -> null
+    }
+    if (libraryIcon != null) {
+        Icon(
+            painter = painterResource(libraryIcon),
+            contentDescription = null,
+            tint = tint,
+            modifier = modifier,
+        )
+        return
+    }
+    Box(
+        modifier = modifier.graphicsLayer {
+            colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn)
+        },
+    ) {
+        PixelShopIcon(iconKey = iconKey, modifier = Modifier.fillMaxSize())
+    }
 }

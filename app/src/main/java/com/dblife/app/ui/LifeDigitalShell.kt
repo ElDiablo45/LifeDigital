@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -55,8 +59,10 @@ import com.dblife.app.domain.GameRepository
 import com.dblife.app.domain.PunishmentStatus
 import com.dblife.app.ui.components.BottomDestination
 import com.dblife.app.ui.components.PixelActionButton
+import com.dblife.app.ui.components.ObsidianCard
 import com.dblife.app.ui.components.PixelBottomIcon
 import com.dblife.app.ui.components.PixelLockIcon
+import com.dblife.app.ui.components.PixelTonalButton
 import com.dblife.app.ui.components.pixelPrimaryText
 import com.dblife.app.ui.components.pixelSecondaryText
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +77,7 @@ import com.dblife.app.ui.screens.MarketScreen
 import com.dblife.app.ui.screens.OnboardingScreen
 import com.dblife.app.ui.screens.ProfileScreen
 import com.dblife.app.ui.screens.StatsScreen
+import com.dblife.app.ui.theme.LocalPixelBreathing
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import com.dblife.app.ui.components.pixelScreenColor
@@ -140,6 +147,9 @@ fun LifeDigitalShell(
     // (Fase 5) siguen el mismo patrón desde Perfil: ocultan la barra
     // inferior y vuelven con «Volver» o con el Atrás del sistema.
     var showConfig by rememberSaveable { mutableStateOf(false) }
+    // Sección inicial de Configuración al abrirla desde el CTA del estado
+    // vacío del Mercado («objetos-header»); se resetea al volver.
+    var configInitialSectionKey by rememberSaveable { mutableStateOf<String?>(null) }
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     var showStatistics by rememberSaveable { mutableStateOf(false) }
     val showOverlay = showConfig || showCalendar || showStatistics
@@ -237,7 +247,10 @@ fun LifeDigitalShell(
     // abrió (Perfil), no de la app.
     BackHandler(enabled = showOverlay) {
         when {
-            showConfig -> showConfig = false
+            showConfig -> {
+                showConfig = false
+                configInitialSectionKey = null
+            }
             showCalendar -> showCalendar = false
             showStatistics -> showStatistics = false
         }
@@ -289,12 +302,17 @@ fun LifeDigitalShell(
                 // (también si el castigo aparece estando ya dentro).
                 PunishmentLockScreen(
                     onViewPunishment = { selectDestination(BottomDestination.HOME) },
+                    onOpenInventory = { selectDestination(BottomDestination.INVENTORY) },
                 )
             } else if (showConfig) {
                 ConfigScreen(
                     repository = repository,
-                    onBack = { showConfig = false },
+                    onBack = {
+                        showConfig = false
+                        configInitialSectionKey = null
+                    },
                     updateChecker = updateChecker,
+                    initialSectionKey = configInitialSectionKey,
                 )
             } else if (showCalendar) {
                 CalendarScreen(
@@ -307,19 +325,42 @@ fun LifeDigitalShell(
                     onBack = { showStatistics = false },
                 )
             } else {
-                when (destination) {
-                    BottomDestination.HOME -> HomeScreen(
-                        repository = repository,
-                    )
-                    BottomDestination.MARKET -> MarketScreen(repository = repository)
-                    BottomDestination.BLACK_MARKET -> BlackMarketScreen(repository = repository)
-                    BottomDestination.INVENTORY -> InventoryScreen(repository = repository)
-                    BottomDestination.PROFILE -> ProfileScreen(
-                        repository = repository,
-                        onOpenStats = { showStatistics = true },
-                        onOpenCalendar = { showCalendar = true },
-                        onOpenConfig = { showConfig = true },
-                    )
+                Crossfade(
+                    targetState = destination,
+                    animationSpec = if (LocalPixelBreathing.current) {
+                        tween(durationMillis = 180)
+                    } else {
+                        snap()
+                    },
+                    label = "shellDestination",
+                ) { dest ->
+                    when (dest) {
+                        BottomDestination.HOME -> HomeScreen(
+                            repository = repository,
+                        )
+                        BottomDestination.MARKET -> MarketScreen(
+                            repository = repository,
+                            onOpenShopConfig = {
+                                configInitialSectionKey = "objetos-header"
+                                showConfig = true
+                            },
+                        )
+                        BottomDestination.BLACK_MARKET -> BlackMarketScreen(
+                            repository = repository,
+                        )
+                        BottomDestination.INVENTORY -> InventoryScreen(
+                            repository = repository,
+                            onOpenMarket = {
+                                selectDestination(BottomDestination.MARKET)
+                            },
+                        )
+                        BottomDestination.PROFILE -> ProfileScreen(
+                            repository = repository,
+                            onOpenStats = { showStatistics = true },
+                            onOpenCalendar = { showCalendar = true },
+                            onOpenConfig = { showConfig = true },
+                        )
+                    }
                 }
             }
         }
@@ -432,16 +473,32 @@ private fun PixelBottomBar(
                                 this.selected = selected
                                 contentDescription = dest.label
                             }
-                            .padding(top = 6.dp, bottom = 4.dp),
+                            .padding(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        PixelBottomIcon(
-                            destination = dest,
-                            selected = selected,
-                            modifier = Modifier.size(24.dp),
-                            locked = locked,
-                        )
+                        // Halo translúcido tras el icono activo (el punto azul
+                        // bajo la etiqueta se conserva tal cual).
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(
+                                    color = if (selected) {
+                                        PixelColors.Accent.copy(alpha = 0.14f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    shape = RoundedCornerShape(percent = 50),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PixelBottomIcon(
+                                destination = dest,
+                                selected = selected,
+                                modifier = Modifier.size(24.dp),
+                                locked = locked,
+                            )
+                        }
                         Text(
                             text = dest.label,
                             fontSize = 11.sp,
@@ -483,7 +540,10 @@ private fun PixelBottomBar(
  * castigo). El Inventario no pasa por aquí nunca.
  */
 @Composable
-private fun PunishmentLockScreen(onViewPunishment: () -> Unit) {
+private fun PunishmentLockScreen(
+    onViewPunishment: () -> Unit,
+    onOpenInventory: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -495,13 +555,34 @@ private fun PunishmentLockScreen(onViewPunishment: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        // Columna centrada con huecos fijos entre candado, título, texto y
-        // botón (el Arrangement centra el bloque completo).
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepLarge),
+        // Centro elevado en tarjeta obsidiana: el bloque completo (candado,
+        // título, texto y botones) va dentro con huecos fijos.
+        ObsidianCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PixelSpacing.StepLarge,
         ) {
-            PixelLockIcon(modifier = Modifier.size(72.dp))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(PixelSpacing.StepLarge),
+            ) {
+                // Halo carmesí sutil tras el candado.
+                Box(
+                    modifier = Modifier
+                        .size(112.dp)
+                        .drawBehind {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        PixelColors.Danger.copy(alpha = 0.22f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PixelLockIcon(modifier = Modifier.size(72.dp))
+                }
             Text(
                 text = "Castigo pendiente",
                 fontSize = 24.sp,
@@ -526,6 +607,14 @@ private fun PunishmentLockScreen(onViewPunishment: () -> Unit) {
                     .fillMaxWidth()
                     .height(PixelSpacing.ButtonHeight),
             )
+            PixelTonalButton(
+                text = "Ir al Inventario",
+                onClick = onOpenInventory,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(PixelSpacing.ButtonHeight),
+            )
+            }
         }
     }
 }
@@ -553,6 +642,7 @@ private fun PunishmentBloom(modifier: Modifier = Modifier) {
                         colorStops = arrayOf(
                             0f to Color.Transparent,
                             0.45f to Color.Transparent,
+                            0.62f to danger.copy(alpha = 0.08f),
                             0.75f to danger.copy(alpha = 0.20f),
                             1f to danger.copy(alpha = 0.42f),
                         ),
@@ -560,18 +650,21 @@ private fun PunishmentBloom(modifier: Modifier = Modifier) {
                         radius = maxOf(size.width, size.height) * 0.72f,
                     ),
                 )
-                val glowWidth = 10.dp.toPx()
-                drawRect(
+                val glowWidth = 12.dp.toPx()
+                val glowCorner = CornerRadius(18.dp.toPx(), 18.dp.toPx())
+                drawRoundRect(
                     color = danger.copy(alpha = 0.16f),
                     topLeft = Offset(glowWidth / 2f, glowWidth / 2f),
                     size = Size(size.width - glowWidth, size.height - glowWidth),
+                    cornerRadius = glowCorner,
                     style = Stroke(width = glowWidth),
                 )
                 val edgeWidth = 3.dp.toPx()
-                drawRect(
+                drawRoundRect(
                     color = danger.copy(alpha = 0.55f),
                     topLeft = Offset(edgeWidth / 2f, edgeWidth / 2f),
                     size = Size(size.width - edgeWidth, size.height - edgeWidth),
+                    cornerRadius = glowCorner,
                     style = Stroke(width = edgeWidth),
                 )
             },

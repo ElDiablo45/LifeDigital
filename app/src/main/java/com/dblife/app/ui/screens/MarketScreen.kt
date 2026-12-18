@@ -1,5 +1,7 @@
 package com.dblife.app.ui.screens
 
+import com.dblife.app.ui.components.ObsidianCard
+import com.dblife.app.ui.components.PixelBannerSurface
 import com.dblife.app.ui.components.PixelPrimaryButton
 import com.dblife.app.ui.components.pixelCardColor
 import androidx.compose.foundation.BorderStroke
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,7 +49,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -230,6 +233,7 @@ private sealed interface ShopDetailSelection {
 fun MarketScreen(
     repository: GameRepository,
     modifier: Modifier = Modifier,
+    onOpenShopConfig: () -> Unit = {},
 ) {
     val player by repository.player.collectAsStateWithLifecycle(
         initialValue = Player(
@@ -329,14 +333,28 @@ fun MarketScreen(
             } &&
             buyingKey != item.key
 
+    // Icono Lucide + texto exacto de cada efecto activo.
     val activeEffects = buildList {
-        if (coffeeActive) add("Café activo: XP doble hoy")
-        if (coinsActive) add("Doble monedas hoy")
-        if (protectedToday) add("Día protegido hoy")
-        if (effects.umbrellaArmed) add("Paraguas armado")
-        if (effects.campingRestEpochDay != null) add("Acampada reservada")
+        if (coffeeActive) {
+            add(R.drawable.ic_lucide_coffee to "Café activo: XP doble hoy")
+        }
+        if (coinsActive) {
+            add(R.drawable.ic_lucide_circle_dollar_sign to "Doble monedas hoy")
+        }
+        if (protectedToday) {
+            add(R.drawable.ic_lucide_shield to "Día protegido hoy")
+        }
+        if (effects.umbrellaArmed) {
+            add(R.drawable.ic_lucide_umbrella to "Paraguas armado")
+        }
+        if (effects.campingRestEpochDay != null) {
+            add(R.drawable.ic_lucide_tent to "Acampada reservada")
+        }
         if (effects.seedPlantedEpochDay != null) {
-            add("Semilla: ${effects.seedPerfectDays}/3 días perfectos")
+            add(
+                R.drawable.ic_lucide_sprout to
+                    "Semilla: ${effects.seedPerfectDays}/3 días perfectos",
+            )
         }
     }
 
@@ -369,8 +387,8 @@ fun MarketScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    color = pixelCardColor(),
-                    border = pixelSubtleBorder(),
+                    color = PixelColors.SurfaceElevated,
+                    border = BorderStroke(1.dp, PixelColors.BorderStrong),
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier
                         .height(PixelSpacing.HudPillHeight)
@@ -388,11 +406,10 @@ fun MarketScreen(
                     }
                 }
                 Surface(
-                    color = pixelCardColor(),
-                    border = pixelSubtleBorder(),
+                    color = PixelColors.SurfaceElevated,
+                    border = BorderStroke(1.dp, PixelColors.BorderStrong),
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier
-                        .widthIn(max = 200.dp)
                         .height(PixelSpacing.HudPillHeight)
                         .semantics {
                             contentDescription = "Monedas: ${player.coins}"
@@ -401,16 +418,20 @@ fun MarketScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .padding(horizontal = PixelSpacing.StepSmall),
+                            .padding(horizontal = PixelSpacing.StepMedium),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        PixelHudCoinIcon(modifier = Modifier.size(18.dp))
+                        PixelHudCoinIcon(
+                            modifier = Modifier.size(18.dp),
+                            tint = PixelColors.PriceGold,
+                        )
                         Text(
                             text = "Monedas: ${player.coins}",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = pixelPrimaryText(),
+                            style = TextStyle(fontFeatureSettings = "tnum"),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -426,7 +447,9 @@ fun MarketScreen(
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = pixelPrimaryText(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { heading() },
             )
 
             // Cartel de cierre a 0 vidas (compras deshabilitadas en toda la pantalla).
@@ -464,38 +487,18 @@ fun MarketScreen(
             }
 
             if (errorMessage != null) {
-                Surface(
-                    color = pixelCardColor(),
-                    border = BorderStroke(1.dp, pixelErrorText()),
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = pixelCardElevation(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = pixelErrorText(),
-                        modifier = Modifier.padding(10.dp),
-                    )
-                }
+                PixelBannerSurface(
+                    text = errorMessage.orEmpty(),
+                    isError = true,
+                    onDismiss = { errorMessage = null },
+                )
             }
             if (message != null) {
-                Surface(
-                    color = pixelCardColor(),
-                    border = BorderStroke(1.dp, pixelGreenText()),
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = pixelCardElevation(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = message.orEmpty(),
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = pixelGreenText(),
-                        modifier = Modifier.padding(10.dp),
-                    )
-                }
+                PixelBannerSurface(
+                    text = message.orEmpty(),
+                    isError = false,
+                    onDismiss = { message = null },
+                )
             }
 
             // Tira de efectos activos (solo los que aplican).
@@ -509,15 +512,36 @@ fun MarketScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        activeEffects.forEach { effectText ->
-                            Text(
-                                text = effectText,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = pixelPrimaryText(),
-                            )
+                        activeEffects.forEach { (iconRes, effectText) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .background(
+                                            PixelColors.AccentSoft,
+                                            RoundedCornerShape(8.dp),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        painter = painterResource(iconRes),
+                                        contentDescription = null,
+                                        tint = PixelColors.TextPrimary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                                Text(
+                                    text = effectText,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = pixelPrimaryText(),
+                                )
+                            }
                         }
                     }
                 }
@@ -528,21 +552,51 @@ fun MarketScreen(
             // lista. Tocar una fila abre el detalle con la acción de compra
             // dentro. Sin propios, estado vacío guía a Configuración.
             if (ownShopItems.isEmpty()) {
-                Surface(
-                    color = pixelCardColor(),
-                    border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = pixelCardElevation(),
+                ObsidianCard(
                     modifier = Modifier.fillMaxWidth(),
+                    contentPadding = 20.dp,
                 ) {
-                    Text(
-                        text = "Todavía no tienes objetos en la tienda. " +
-                            "Crea los tuyos en Configuración → Objetos de la tienda.",
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = pixelSecondaryText(),
-                        modifier = Modifier.padding(12.dp),
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .background(
+                                    PixelColors.AccentSoft,
+                                    RoundedCornerShape(16.dp),
+                                )
+                                .border(
+                                    1.dp,
+                                    PixelColors.Accent.copy(alpha = 0.35f),
+                                    RoundedCornerShape(16.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_lucide_store),
+                                contentDescription = null,
+                                tint = PixelColors.TextPrimary,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                        Text(
+                            text = "Todavía no tienes objetos en la tienda. " +
+                                "Crea los tuyos en Configuración → Objetos de la tienda.",
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = pixelSecondaryText(),
+                            textAlign = TextAlign.Center,
+                        )
+                        PixelPrimaryButton(
+                            text = "Crear objeto en Configuración",
+                            onClick = onOpenShopConfig,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(PixelSpacing.ButtonHeight),
+                        )
+                    }
                 }
             } else {
                 ownShopItems.forEach { item ->
@@ -551,6 +605,7 @@ fun MarketScreen(
                         title = item.title,
                         priceCoins = item.priceCoins,
                         rarity = item.rarity,
+                        limitLabel = shopLimitLabel(item),
                         onClick = {
                             errorMessage = null
                             selectedDetail = ShopDetailSelection.ShopItemDetail(item.key)
@@ -575,13 +630,27 @@ fun MarketScreen(
             shopItemsState.firstOrNull { it.key == selection.key }
         }
     if (shopDetailItem != null) {
+        val item = shopDetailItem
+        val limitReached = when (item.limitType) {
+            BlackLimitType.WEEKLY -> (weeklyCounts[item.key] ?: 0) >= item.limitCount
+            BlackLimitType.MONTHLY -> (monthlyCounts[item.key] ?: 0) >= item.limitCount
+        }
+        val disabledReason = when {
+            !canBuy(item) && closed -> "El mercado está cerrado hasta resucitar."
+            !canBuy(item) && player.coins < item.priceCoins ->
+                "Te faltan ${item.priceCoins - player.coins} monedas."
+            !canBuy(item) && limitReached ->
+                "Ya alcanzaste el límite (${shopLimitLabel(item)})."
+            else -> null
+        }
         ShopDetailDialog(
-            item = shopDetailItem,
-            rarity = shopDetailItem.rarity,
-            canBuy = canBuy(shopDetailItem),
+            item = item,
+            rarity = item.rarity,
+            canBuy = canBuy(item),
+            disabledReason = disabledReason,
             errorText = errorMessage,
             onDismiss = { selectedDetail = null },
-            onBuy = { buy(shopDetailItem) },
+            onBuy = { buy(item) },
         )
     }
 }
@@ -678,6 +747,7 @@ private fun PriceLabel(priceCoins: Int, fontSize: TextUnit = 16.sp) {
             fontSize = fontSize,
             fontWeight = FontWeight.Bold,
             color = PixelColors.PriceGold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -736,7 +806,7 @@ internal fun WhiteShopIcon(iconKey: String, modifier: Modifier = Modifier) {
 internal fun CloseDetailButton(onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(40.dp),
+        modifier = Modifier.size(48.dp),
     ) {
         Box(
             modifier = Modifier
@@ -767,9 +837,9 @@ private fun RarityListRow(
     title: String,
     priceCoins: Int,
     rarity: ShopRarity,
+    limitLabel: String,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
     val rowDescription = buildString {
         append(title)
         append(", ")
@@ -778,19 +848,16 @@ private fun RarityListRow(
         append(priceCoins)
         append(" monedas")
     }
-    Box(
+    ObsidianCard(
         modifier = Modifier
             .fillMaxWidth()
-            .background(PixelColors.Surface, shape)
-            .border(1.dp, PixelColors.Border, shape)
-            .clip(shape)
             .semantics(mergeDescendants = true) {
                 contentDescription = rowDescription
             }
             .clickable { onClick() },
+        contentPadding = 12.dp,
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -809,6 +876,35 @@ private fun RarityListRow(
                 )
                 RarityDotLabel(rarity)
                 PriceLabel(priceCoins = priceCoins)
+            }
+            // Chip sutil del límite + chevron: la semántica fusionada sigue
+            // siendo exactamente «nombre, rareza, N monedas».
+            Surface(
+                color = PixelColors.SurfaceHighlight,
+                border = BorderStroke(1.dp, PixelColors.BorderStrong),
+                shape = RoundedCornerShape(percent = 50),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = limitLabel,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PixelColors.TextSecondary,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lucide_chevron_right),
+                        contentDescription = null,
+                        tint = PixelColors.TextSecondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }
@@ -837,6 +933,7 @@ private fun ShopDetailDialog(
     item: ShopItem,
     rarity: ShopRarity,
     canBuy: Boolean,
+    disabledReason: String?,
     errorText: String?,
     onDismiss: () -> Unit,
     onBuy: () -> Unit,
@@ -847,8 +944,8 @@ private fun ShopDetailDialog(
     ) {
         Surface(
             color = PixelColors.SurfaceElevated,
-            border = BorderStroke(1.dp, PixelColors.Border),
-            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, PixelColors.BorderStrong),
+            shape = RoundedCornerShape(20.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -884,12 +981,25 @@ private fun ShopDetailDialog(
                     lineHeight = 21.sp,
                     color = PixelColors.TextSecondary,
                 )
-                if (errorText != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(PixelColors.Border),
+                )
+                if (!canBuy && disabledReason != null) {
                     Text(
+                        text = disabledReason,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = PixelColors.TextSecondary,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+                if (errorText != null) {
+                    PixelBannerSurface(
                         text = errorText,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = PixelColors.Danger,
+                        isError = true,
                     )
                 }
                 Row(

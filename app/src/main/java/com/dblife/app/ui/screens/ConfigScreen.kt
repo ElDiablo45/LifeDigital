@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -155,6 +156,7 @@ fun ConfigScreen(
     repository: GameRepository,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialSectionKey: String? = null,
     updateChecker: UpdateChecker = UpdateChecker(),
     apkDownloaderProvider: (Context) -> ApkDownloader = { context -> ApkDownloader(context) },
     apkInstaller: ApkInstaller = ApkInstaller(),
@@ -885,6 +887,41 @@ fun ConfigScreen(
         }
     }
 
+    // Apertura en una sección concreta (CTA del Mercado vacío): se espera a
+    // las colecciones reales de Room y se desplaza al índice calculado de
+    // «objetos-header» contando los items previos de esta misma lista.
+    val listState = rememberLazyListState()
+    LaunchedEffect(initialSectionKey) {
+        if (initialSectionKey == "objetos-header") {
+            val missionsCount = runCatching { repository.missions.first().size }
+                .getOrDefault(missions.size)
+            val punishmentCount = runCatching { repository.punishmentDefs.first().size }
+                .getOrDefault(punishmentDefs.size)
+            val blackCount = runCatching { repository.blackItemDefs.first().size }
+                .getOrDefault(blackItemDefs.size)
+            var index = 1 // tras «header»
+            if (errorMessage != null) index++
+            if (infoMessage != null) index++
+            index += 2 // inicial (cabecera + tarjeta)
+            index += 2 // día de edición (cabecera + tarjeta)
+            index += 2 // actualizaciones (cabecera + tarjeta)
+            index += 2 // personaje (cabecera + tarjeta)
+            index += 1 // misiones-header
+            index += if (missionsCount == 0) 1 else missionsCount
+            index += 2 // retos-header + retos-form
+            index += if (punishmentCount == 0) 1 else punishmentCount
+            index += 2 // caprichos-header + caprichos-form
+            index += if (blackCount == 0) 1 else blackCount
+            try {
+                listState.scrollToItem(index)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Si los datos cambian entre medias, se abre arriba sin scroll.
+            }
+        }
+    }
+
     // Fondo plano profesional: las secciones van en paneles neutros
     // `surface`; campos, switches, selectores y steppers conservan sus tokens.
     Box(
@@ -893,6 +930,7 @@ fun ConfigScreen(
             .background(pixelScreenColor()),
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = PixelSpacing.ScreenMargin,

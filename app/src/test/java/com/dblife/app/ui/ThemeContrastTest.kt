@@ -101,6 +101,52 @@ class ThemeContrastTest {
             "Danger/Surface",
             PixelColors.Danger, PixelColors.Surface, 4.5,
         )
+        // Superficies semánticas suaves del kit premium (tarjetas elevadas,
+        // insignias y botones destructivos/de acento).
+        assertContraste(
+            "TextPrimary/SurfaceHighlight",
+            PixelColors.TextPrimary, PixelColors.SurfaceHighlight, 4.5,
+        )
+        assertContraste(
+            "TextSecondary/SurfaceHighlight",
+            PixelColors.TextSecondary, PixelColors.SurfaceHighlight, 4.5,
+        )
+        assertContraste(
+            "TextPrimary/InventoryTile",
+            PixelColors.TextPrimary, PixelColors.InventoryTile, 4.5,
+        )
+        assertContraste(
+            "TextPrimary/AccentSoft",
+            PixelColors.TextPrimary, PixelColors.AccentSoft, 4.5,
+        )
+        assertContraste(
+            "AccentText/AccentSoft",
+            PixelColors.AccentText, PixelColors.AccentSoft, 4.5,
+        )
+        assertContraste(
+            "TextPrimary/SuccessSoft",
+            PixelColors.TextPrimary, PixelColors.SuccessSoft, 4.5,
+        )
+        assertContraste(
+            "Success/SuccessSoft",
+            PixelColors.Success, PixelColors.SuccessSoft, 4.5,
+        )
+        assertContraste(
+            "TextPrimary/DangerSoft",
+            PixelColors.TextPrimary, PixelColors.DangerSoft, 4.5,
+        )
+        assertContraste(
+            "Danger/DangerSoft",
+            PixelColors.Danger, PixelColors.DangerSoft, 4.5,
+        )
+        assertContraste(
+            "TextPrimary/GoldSoft",
+            PixelColors.TextPrimary, PixelColors.GoldSoft, 4.5,
+        )
+        assertContraste(
+            "PriceGold/GoldSoft",
+            PixelColors.PriceGold, PixelColors.GoldSoft, 4.5,
+        )
     }
 
     /**

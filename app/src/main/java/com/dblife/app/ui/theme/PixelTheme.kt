@@ -81,18 +81,26 @@ object PixelColors {
     val Background = Color(0xFF0A0A0B)
     val Surface = Color(0xFF141416)
     val SurfaceElevated = Color(0xFF1B1B1E)
+    val SurfaceHighlight = Color(0xFF222227)
+    val InventoryTile = Color(0xFF101012)
     val Border = Color(0xFF262628)
+    val BorderSubtle = Color(0xFF1D1D21)
+    val BorderStrong = Color(0xFF34343B)
     val TextPrimary = Color(0xFFF5F5F5)
     val TextSecondary = Color(0xFFA1A1AA)
     // TextMuted (#8E8E96) está definido más arriba, junto a los tokens de
     // tienda: ver su comentario (solo texto grande/pesado).
     val Accent = Color(0xFF2563EB)
     val AccentText = Color(0xFF60A5FA)
+    val AccentSoft = Color(0xFF15223D)
     val PriceGold = Color(0xFFFACC15)
+    val GoldSoft = Color(0xFF241E0D)
     val Danger = Color(0xFFF2555A)
+    val DangerSoft = Color(0xFF261216)
     // Mismo hex que RarityComun por decisión del spec §2 («Nuevo»,
     // completadas): token semántico propio, no alias de rareza.
     val Success = Color(0xFF22C55E)
+    val SuccessSoft = Color(0xFF102518)
 
     // Fondo de la barra inferior pegada (spec §3: #0E0E10, un tono entre
     // Background y Surface para separarla del fondo con el borde fino).

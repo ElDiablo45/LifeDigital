@@ -1,7 +1,12 @@
 package com.dblife.app.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,8 +41,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,7 +63,11 @@ import com.dblife.app.domain.Player
 import com.dblife.app.domain.PlayerEffects
 import com.dblife.app.domain.ShopCatalog
 import com.dblife.app.domain.ShopEffectType
+import com.dblife.app.R
 import com.dblife.app.ui.components.CharacterImage
+import com.dblife.app.ui.components.HeroSpotlightStage
+import com.dblife.app.ui.components.ObsidianCard
+import com.dblife.app.ui.components.PixelBannerSurface
 import com.dblife.app.ui.components.PixelPrimaryButton
 import com.dblife.app.ui.components.PixelTonalButton
 import com.dblife.app.ui.components.pixelCardColor
@@ -64,6 +78,7 @@ import com.dblife.app.ui.components.pixelPrimaryText
 import com.dblife.app.ui.components.pixelScreenColor
 import com.dblife.app.ui.components.pixelSecondaryText
 import com.dblife.app.ui.components.pixelSubtleBorder
+import com.dblife.app.ui.theme.LocalPixelBreathing
 import com.dblife.app.ui.theme.PixelColors
 import com.dblife.app.ui.theme.PixelSpacing
 import kotlinx.coroutines.CancellationException
@@ -119,6 +134,7 @@ private data class InventoryEntry(
 fun InventoryScreen(
     repository: GameRepository,
     modifier: Modifier = Modifier,
+    onOpenMarket: () -> Unit = {},
 ) {
     val player by repository.player.collectAsStateWithLifecycle(
         initialValue = Player(
@@ -687,74 +703,107 @@ fun InventoryScreen(
             // el personaje entero (cabeza→pies, `Fit` en `CharacterImage`)
             // sobre el fondo plano, como en la foto de referencia y en la
             // cabecera de Inicio.
-            Box(
+            HeroSpotlightStage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(140.dp),
-                contentAlignment = Alignment.Center,
             ) {
                 CharacterImage(
                     path = characterImagePath,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            Text(
-                text = "Inventario",
-                fontSize = 32.sp,
-                lineHeight = 38.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = pixelPrimaryText(),
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
-            if (errorMessage != null) {
-                Surface(
-                    color = pixelCardColor(),
-                    border = BorderStroke(1.dp, pixelErrorText()),
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = pixelCardElevation(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = pixelErrorText(),
-                        modifier = Modifier.padding(10.dp),
-                    )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Inventario",
+                    fontSize = 32.sp,
+                    lineHeight = 38.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = pixelPrimaryText(),
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (inventoryEntries.isNotEmpty()) {
+                    Surface(
+                        color = PixelColors.SurfaceElevated,
+                        border = BorderStroke(1.dp, PixelColors.BorderStrong),
+                        shape = RoundedCornerShape(percent = 50),
+                    ) {
+                        Text(
+                            text = "${inventoryEntries.size} ${if (inventoryEntries.size == 1) "objeto" else "objetos"}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PixelColors.TextSecondary,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.padding(
+                                horizontal = 10.dp,
+                                vertical = 5.dp,
+                            ),
+                        )
+                    }
                 }
+            }
+            if (errorMessage != null) {
+                PixelBannerSurface(
+                    text = errorMessage.orEmpty(),
+                    isError = true,
+                    onDismiss = { errorMessage = null },
+                )
             }
             if (message != null) {
-                Surface(
-                    color = pixelCardColor(),
-                    border = BorderStroke(1.dp, pixelGreenText()),
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = pixelCardElevation(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = message.orEmpty(),
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = pixelGreenText(),
-                        modifier = Modifier.padding(10.dp),
-                    )
-                }
+                PixelBannerSurface(
+                    text = message.orEmpty(),
+                    isError = false,
+                    onDismiss = { message = null },
+                )
             }
             if (inventoryEntries.isEmpty()) {
-                Surface(
-                    color = pixelCardColor(),
-                    border = pixelSubtleBorder(),
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = pixelCardElevation(),
+                ObsidianCard(
                     modifier = Modifier.fillMaxWidth(),
+                    contentPadding = 20.dp,
                 ) {
-                    Text(
-                        text = "Todavía no tienes objetos en el inventario.",
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = pixelSecondaryText(),
-                        modifier = Modifier.padding(12.dp),
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .background(
+                                    PixelColors.AccentSoft,
+                                    RoundedCornerShape(16.dp),
+                                )
+                                .border(
+                                    1.dp,
+                                    PixelColors.Accent.copy(alpha = 0.35f),
+                                    RoundedCornerShape(16.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_lucide_backpack),
+                                contentDescription = null,
+                                tint = PixelColors.TextPrimary,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                        Text(
+                            text = "Todavía no tienes objetos en el inventario.",
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = pixelSecondaryText(),
+                        )
+                        PixelTonalButton(
+                            text = "Ir al Mercado",
+                            onClick = onOpenMarket,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(PixelSpacing.ButtonHeight),
+                        )
+                    }
                 }
             } else {
                 // Rejilla de solo iconos: 5 columnas fijas con hueco de 8 dp.
@@ -796,9 +845,6 @@ fun InventoryScreen(
         }
     }
 }
-
-/** Fondo plano de la loseta de la rejilla: casi negro, apenas más claro que el fondo de pantalla (`#0A0A0B`) para que se distinga sin borde de tarjeta, como en la foto de referencia. */
-private val ColorLosetaInventario = Color(0xFF101012)
 
 /**
  * Loseta cuadrada de la rejilla (solo icono, sin nombre visible), recompuesta
@@ -853,6 +899,17 @@ private fun InventoryTile(
         // fuera a dentro, componen la caída acumulada 0,03 → 0,28.
         val haloExtent = (tile * 0.07f).coerceIn(3.dp, 5.dp)
         val haloAlphas = listOf(0.030f, 0.031f, 0.043f, 0.056f, 0.071f, 0.089f)
+        // Feedback de presión sutil (0.96) sin cambiar el diseño de la loseta.
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val breathing = LocalPixelBreathing.current
+        val targetScale = if (pressed) 0.96f else 1f
+        val animatedScale by animateFloatAsState(
+            targetValue = targetScale,
+            animationSpec = if (breathing) tween(durationMillis = 120) else snap(),
+            label = "inventoryTilePress",
+        )
+        val pressScale = if (breathing) animatedScale else targetScale
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -872,13 +929,20 @@ private fun InventoryTile(
                         )
                     }
                 }
-                .background(ColorLosetaInventario, shape)
+                .background(PixelColors.InventoryTile, shape)
                 .border(1.dp, entry.rarity.color, shape)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
                 .semantics(mergeDescendants = true) {
                     contentDescription =
                         "${entry.title}, ${entry.rarity.label}, ×${entry.quantity}"
                 }
-                .clickable { onClick() },
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                ) { onClick() },
         ) {
             // Loseta limpia: solo el icono, centrado en toda la loseta
             // (sin píldora «×N» ni reserva superior). La cantidad se ve
@@ -920,8 +984,8 @@ private fun InventoryDetailDialog(
     ) {
         Surface(
             color = PixelColors.SurfaceElevated,
-            border = BorderStroke(1.dp, PixelColors.Border),
-            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, PixelColors.BorderStrong),
+            shape = RoundedCornerShape(20.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -948,12 +1012,24 @@ private fun InventoryDetailDialog(
                             color = PixelColors.TextPrimary,
                             maxLines = 2,
                         )
-                        Text(
-                            text = "Tienes ${entry.quantity}",
-                            fontSize = 14.sp,
-                            lineHeight = 19.sp,
-                            color = PixelColors.TextSecondary,
-                        )
+                        Surface(
+                            color = PixelColors.SurfaceHighlight,
+                            border = BorderStroke(1.dp, PixelColors.BorderStrong),
+                            shape = RoundedCornerShape(percent = 50),
+                        ) {
+                            Text(
+                                text = "Tienes ${entry.quantity}",
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PixelColors.TextPrimary,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.padding(
+                                    horizontal = 10.dp,
+                                    vertical = 4.dp,
+                                ),
+                            )
+                        }
                     }
                     CloseDetailButton(onDismiss)
                 }
@@ -964,20 +1040,47 @@ private fun InventoryDetailDialog(
                     color = PixelColors.TextSecondary,
                 )
                 if (effectLine != null) {
+                    Surface(
+                        color = PixelColors.AccentSoft,
+                        border = BorderStroke(
+                            1.dp,
+                            PixelColors.Accent.copy(alpha = 0.35f),
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "Efecto",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PixelColors.AccentText,
+                            )
+                            Text(
+                                text = effectLine,
+                                fontSize = 15.sp,
+                                lineHeight = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PixelColors.TextPrimary,
+                            )
+                        }
+                    }
+                }
+                if (entry.effectType == ShopEffectType.SACRIFICE_LIFE) {
                     Text(
-                        text = effectLine,
-                        fontSize = 15.sp,
-                        lineHeight = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PixelColors.TextPrimary,
+                        text = "Úsalo desde cualquier misión pendiente o castigo en Inicio.",
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = PixelColors.TextSecondary,
                     )
                 }
                 if (errorText != null) {
-                    Text(
+                    PixelBannerSurface(
                         text = errorText,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        color = PixelColors.Danger,
+                        isError = true,
                     )
                 }
                 actions.forEach { action ->

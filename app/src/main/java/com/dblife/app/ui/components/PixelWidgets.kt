@@ -3,14 +3,22 @@ package com.dblife.app.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,12 +27,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,16 +78,18 @@ fun PixelHearts(
 }
 
 /**
- * Moneda Lucide (`circle-dollar-sign`) para el saldo: línea fina en blanco
- * del tema. Decorativa junto a la cifra: el sentido lo da el texto visible
- * y la semántica «Monedas: N» del contenedor.
+ * Moneda Lucide (`circle-dollar-sign`) para el saldo: línea fina en el tinte
+ * elegido (blanco del tema por defecto, o `PriceGold` en destacados).
  */
 @Composable
-fun PixelHudCoinIcon(modifier: Modifier = Modifier) {
+fun PixelHudCoinIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = pixelPrimaryText(),
+) {
     Icon(
         painter = painterResource(R.drawable.ic_lucide_circle_dollar_sign),
         contentDescription = null,
-        tint = pixelPrimaryText(),
+        tint = tint,
         modifier = modifier,
     )
 }
@@ -90,10 +103,8 @@ internal fun streakFullText(streakDays: Int): String {
 
 /**
  * Segmento de racha del saldo: fuego Lucide (`flame`) en gris secundario +
- * número de días y, si aplica el bonus, «+X%» en azul de acento. La fila
- * lleva la semántica completa ([streakFullText]: «Racha: N días» + bonus);
- * los textos visibles van en una línea con elipsis para no empujar la fila
- * fuera de pantalla a 320 dp / fuente ×1.3.
+ * número de días con dígitos tabulares y, si aplica el bonus, «+X%» en azul
+ * de acento. La fila lleva la semántica completa ([streakFullText]).
  */
 @Composable
 fun PixelStreakSegment(
@@ -114,7 +125,7 @@ fun PixelStreakSegment(
         Icon(
             painter = painterResource(R.drawable.ic_lucide_flame),
             contentDescription = null,
-            tint = PixelColors.TextSecondary,
+            tint = if (streakDays > 0) PixelColors.PriceGold else PixelColors.TextSecondary,
             modifier = Modifier.size(18.dp),
         )
         Text(
@@ -122,6 +133,7 @@ fun PixelStreakSegment(
             fontSize = fontSize,
             fontWeight = FontWeight.Bold,
             color = pixelPrimaryText(),
+            style = TextStyle(fontFeatureSettings = "tnum"),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -132,6 +144,7 @@ fun PixelStreakSegment(
                 fontSize = fontSize,
                 fontWeight = FontWeight.Bold,
                 color = PixelColors.AccentText,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -141,10 +154,10 @@ fun PixelStreakSegment(
 }
 
 /**
- * Barra de progreso fina profesional: pista del token `outline` y relleno
- * sólido (azul de acento en curso, verde `Success` al completar), extremos
- * redondos. El relleno anima solo el valor (tween 350 ms, sin animar
- * medidas); con el movimiento reducido apagado se muestra el final.
+ * Barra de progreso fina profesional: pista del token `SurfaceHighlight` y
+ * relleno sólido (azul de acento en curso, verde `Success` al completar),
+ * extremos redondos y brillo sutil superior. El relleno anima solo el valor
+ * (tween 350 ms); con el movimiento reducido apagado salta directo.
  */
 @Composable
 fun PixelProgressBar(
@@ -152,6 +165,8 @@ fun PixelProgressBar(
     targetQty: Int,
     completed: Boolean,
     modifier: Modifier = Modifier,
+    height: Dp = 6.dp,
+    fillColorOverride: Color? = null,
 ) {
     val targetFraction = if (targetQty <= 0) {
         0f
@@ -166,12 +181,12 @@ fun PixelProgressBar(
     )
     // Movimiento reducido (tests): valor final directo, sin esperar frames.
     val fraction = if (breathing) animatedFraction else targetFraction
-    val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = if (completed) PixelColors.Success else PixelColors.Accent
+    val trackColor = PixelColors.SurfaceHighlight
+    val fillColor = fillColorOverride ?: if (completed) PixelColors.Success else PixelColors.Accent
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(6.dp),
+            .height(height),
     ) {
         val corner = CornerRadius(size.height / 2f, size.height / 2f)
         drawRoundRect(
@@ -188,6 +203,87 @@ fun PixelProgressBar(
                 size = Size(fillW, size.height),
                 cornerRadius = corner,
             )
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                ),
+                topLeft = Offset(0f, 0f),
+                size = Size(fillW, size.height * 0.55f),
+                cornerRadius = corner,
+            )
+        }
+    }
+}
+
+/**
+ * Banner de estado o error limpio con icono semántico, superficie suave y
+ * botón de cierre opcional (48 dp) para evitar mensajes pegados sin salida.
+ */
+@Composable
+fun PixelBannerSurface(
+    text: String,
+    isError: Boolean,
+    modifier: Modifier = Modifier,
+    onDismiss: (() -> Unit)? = null,
+) {
+    val bgColor = if (isError) PixelColors.DangerSoft else PixelColors.SuccessSoft
+    val borderColor = if (isError) {
+        PixelColors.Danger.copy(alpha = 0.55f)
+    } else {
+        PixelColors.Success.copy(alpha = 0.55f)
+    }
+    val textColor = if (isError) PixelColors.Danger else PixelColors.Success
+    val iconRes = if (isError) R.drawable.ic_lucide_x else R.drawable.ic_lucide_check
+    Surface(
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                start = 12.dp,
+                end = if (onDismiss != null) 4.dp else 12.dp,
+                top = 10.dp,
+                bottom = 10.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .background(textColor.copy(alpha = 0.16f), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+            Text(
+                text = text,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor,
+                modifier = Modifier.weight(1f),
+            )
+            if (onDismiss != null) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lucide_x),
+                        contentDescription = "Cerrar aviso",
+                        tint = textColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
     }
 }
